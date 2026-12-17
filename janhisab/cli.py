@@ -5,6 +5,7 @@
   import-mla-works FILE [--lakhs] [--url URL]   MLA fund works (e.g. typed-in RTI reply)
   import-purchases FILE --source GEM|CPPP|MPTENDERS|RTI [--lakhs] [--url URL]
   import-benchmarks FILE
+  import-esakshi-limit FILE --as-of YYYY-MM-DD   eSAKSHI 'Allocated Limit for Hon'ble MPs' export
   fetch-state-mplads           MPLADS state totals for MP from data.gov.in
   categorise                   re-run item categorisation after editing config/categories.json
   flags                        run all anomaly rules and print a summary
@@ -18,7 +19,7 @@ from pathlib import Path
 
 from . import anomalies, boundaries, categorise
 from .db import DEFAULT_DB, ROOT, connect
-from .ingest import datagovin, mplads, procurement
+from .ingest import datagovin, esakshi, mplads, procurement
 
 
 def main(argv=None):
@@ -34,6 +35,7 @@ def main(argv=None):
     p.add_argument("file"); p.add_argument("--source", required=True)
     p.add_argument("--lakhs", action="store_true"); p.add_argument("--url")
     b = sub.add_parser("import-benchmarks"); b.add_argument("file")
+    el = sub.add_parser("import-esakshi-limit"); el.add_argument("file"); el.add_argument("--as-of", required=True)
     sub.add_parser("fetch-state-mplads")
     sub.add_parser("categorise")
     sub.add_parser("flags")
@@ -55,6 +57,11 @@ def main(argv=None):
         print(f"Imported {procurement.import_purchases(con, a.file, a.source.upper(), unit, a.url)} purchase lines.")
     elif a.cmd == "import-benchmarks":
         print(f"Imported {procurement.import_benchmarks(con, a.file)} benchmark prices.")
+    elif a.cmd == "import-esakshi-limit":
+        n, unmatched = esakshi.import_allocated_limit(con, a.file, a.as_of)
+        print(f"Loaded allocated limits for {n} Madhya Pradesh MPs.")
+        if unmatched:
+            print("Unmatched constituencies:", ", ".join(unmatched))
     elif a.cmd == "fetch-state-mplads":
         print(f"Loaded {datagovin.import_mplads_statewise(con)} years of MPLADS state totals from data.gov.in.")
     elif a.cmd == "categorise":
@@ -84,6 +91,8 @@ def export(con, out: Path):
                                                "rules": rules}, indent=1))
     for f in ["mp_assembly.geojson", "mp_parliamentary.geojson"]:
         shutil.copy(ROOT / "data" / "boundaries" / f, out / f)
+    (out / "allocations.json").write_text(json.dumps(
+        q("SELECT * EXCLUDE (fetched_at) FROM allocation ORDER BY constituency_id, financial_year"), ensure_ascii=False, indent=1))
     (out / "works.json").write_text(json.dumps(q("SELECT * EXCLUDE (fetched_at) FROM work"), ensure_ascii=False))
     (out / "purchases.json").write_text(json.dumps(q("SELECT * EXCLUDE (fetched_at) FROM purchase"), ensure_ascii=False))
     (out / "flags.json").write_text(json.dumps(q("SELECT * FROM flag ORDER BY severity, score DESC"), ensure_ascii=False))

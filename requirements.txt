@@ -1,6 +1,7 @@
 duckdb>=1.1
 pandas>=2.2
 openpyxl>=3.1
+python-calamine>=0.2   # reads eSAKSHI exports
 pytest>=8
 # only needed to rebuild boundary files from DataMeet shapefiles
 geopandas>=1.0

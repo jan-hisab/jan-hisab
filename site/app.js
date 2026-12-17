@@ -34,6 +34,7 @@ const T = {
     reserved: "Reserved for", district: "District", lsSeat: "Lok Sabha seat", assemblySeats: "Assembly seats",
     noWorks: "No work-by-work data for this constituency yet. Constituency-level MPLADS and MLA fund records are being collected from the eSAKSHI portal and RTI replies.",
     works: "works", flagsHere: "flags",
+    mpName: "MP", allocLimit: "MPLADS allocated limit", asOn: "as on", viaParent: "for the Lok Sabha seat",
     noFlags: "No flags yet. Flags will appear here as purchase records, tenders and works for Madhya Pradesh are loaded. Each will say exactly why it was raised and link to the source.",
     sev: { high: "High", medium: "Medium", info: "Note" },
     gen: "General", SC: "Scheduled Castes", ST: "Scheduled Tribes",
@@ -80,6 +81,7 @@ const T = {
     reserved: "आरक्षित", district: "ज़िला", lsSeat: "लोकसभा सीट", assemblySeats: "विधानसभा सीटें",
     noWorks: "इस क्षेत्र के कार्यवार आँकड़े अभी उपलब्ध नहीं हैं। ई-साक्षी पोर्टल और RTI जवाबों से सांसद व विधायक निधि के रिकॉर्ड जुटाए जा रहे हैं।",
     works: "कार्य", flagsHere: "फ़्लैग",
+    mpName: "सांसद", allocLimit: "सांसद निधि आवंटित सीमा", asOn: "दिनांक", viaParent: "लोकसभा सीट के लिए",
     noFlags: "अभी कोई फ़्लैग नहीं। मध्य प्रदेश की ख़रीद, निविदा और कार्यों का डेटा जुड़ने पर फ़्लैग यहाँ दिखेंगे। हर फ़्लैग बताएगा कि वह क्यों लगा और स्रोत से जुड़ा होगा।",
     sev: { high: "गंभीर", medium: "मध्यम", info: "सूचना" },
     gen: "सामान्य", SC: "अनुसूचित जाति", ST: "अनुसूचित जनजाति",
@@ -109,9 +111,10 @@ const cr = (r) => `₹${crore(r)} ${t("crore")}`;
 
 async function load() {
   const get = (f) => fetch(`data/${f}`).then((r) => r.json());
-  [state.cons, state.alloc, state.flags, state.works, state.meta, state.pcGeo, state.acGeo] = await Promise.all([
+  [state.cons, state.alloc, state.flags, state.works, state.meta, state.pcGeo, state.acGeo, state.cAlloc] = await Promise.all([
     get("constituencies.json"), get("state_allocation.json"), get("flags.json"), get("works.json"),
     get("meta.json"), get("mp_parliamentary.geojson"), get("mp_assembly.geojson"),
+    get("allocations.json").catch(() => []),
   ]);
   state.byId = Object.fromEntries(state.cons.map((c) => [c.id, c]));
   render();
@@ -255,9 +258,14 @@ function renderPanel() {
     const pc = state.byId[c.pc_id];
     extra = `<dt>${t("district")}</dt><dd>${esc(c.district)}</dd><dt>${t("lsSeat")}</dt><dd><div class="chips"><button type="button" data-go="${pc.id}">${esc(label(pc))}</button></div></dd>`;
   }
+  const pcId = c.kind === "PC" ? c.id : c.pc_id;
+  const al = state.cAlloc.find((a) => a.constituency_id === pcId && a.financial_year === "cumulative");
+  const alloc = al ? `<dt>${t("mpName")}</dt><dd>${esc(al.representative || "")}</dd>
+    <dt>${t("allocLimit")}</dt><dd>${cr(al.entitled)}${c.kind === "AC" ? ` <span class="muted">(${t("viaParent")})</span>` : ""}<br>
+    <span class="muted">${t("asOn")} ${esc(al.as_of)} · <a href="${esc(al.source_url)}">eSAKSHI</a></span></dd>` : "";
   $("#panel").innerHTML = `<h3>${esc(label(c))}</h3>
     <dl class="kv"><dt>${c.kind === "PC" ? t("lokSabha") : t("vidhanSabha")}</dt><dd>#${c.number}</dd>
-    <dt>${t("reserved")}</dt><dd>${esc(res)}</dd>${extra}</dl>
+    <dt>${t("reserved")}</dt><dd>${esc(res)}</dd>${alloc}${extra}</dl>
     ${works.length ? `<p>${works.length} ${t("works")} · ${flags.length} ${t("flagsHere")}</p>` : `<p class="empty">${t("noWorks")}</p>`}`;
   $("#panel").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
 }

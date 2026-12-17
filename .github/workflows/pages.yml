@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install duckdb pandas openpyxl requests pytest
+      - run: pip install duckdb pandas openpyxl python-calamine requests pytest
       - run: pytest -q
   deploy:
     needs: test

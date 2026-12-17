@@ -92,3 +92,13 @@ def test_mla_works_import(con, tmp_path):
     assert n == 2 and unmatched == ["Not A Seat"]
     row = con.execute("SELECT constituency_id, scheme FROM work WHERE id = 'MLALADS:1'").fetchone()
     assert row[0].startswith("MP-AC-") and row[1] == "MLALADS"
+
+
+def test_esakshi_allocated_limit(con):
+    from janhisab.ingest import esakshi
+
+    f = Path(__file__).parent.parent / "data" / "sources" / "esakshi" / "allocated_limit_rewa_2026-12-17.xlsx"
+    n, unmatched = esakshi.import_allocated_limit(con, f, "2026-12-17")
+    assert n == 1 and not unmatched
+    rep, amt = con.execute("SELECT representative, entitled FROM allocation WHERE constituency_id='MP-PC-10'").fetchone()
+    assert rep == "Janardan Mishra" and round(amt) == 147064372

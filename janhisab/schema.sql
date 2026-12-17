@@ -18,10 +18,11 @@ CREATE TABLE IF NOT EXISTS allocation (
     scheme          TEXT NOT NULL,     -- MPLADS | MLALADS
     constituency_id TEXT NOT NULL,
     representative  TEXT,
-    financial_year  TEXT NOT NULL,     -- '2024-25'
+    financial_year  TEXT NOT NULL,     -- '2024-25', or 'cumulative' for running totals
     entitled        DOUBLE,
     released        DOUBLE,
     spent           DOUBLE,
+    as_of           TEXT,              -- date of the download, for running totals
     source_url      TEXT,
     fetched_at      TIMESTAMP DEFAULT current_timestamp,
     PRIMARY KEY (scheme, constituency_id, financial_year)
