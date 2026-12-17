@@ -69,6 +69,13 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 | GeM orders | gem.gov.in | CSV import ready; blocks non-Indian IPs, scraper must run from India |
 | Audit findings | CAG reports on MP | planned |
 
+## Collecting data
+
+* **RTI toolkit** (`docs/rti/`): bilingual Hindi/English templates for MLA fund works, MPLADS works,
+  an office's purchase register (the "₹ lakhs sofa" question) and first appeals, with filing guidance for MP.
+* **Data-entry templates** (`templates/`): spreadsheets whose columns load straight into the importers.
+* **CPPP** award results need a captcha per search, so they are collected by hand, not scraped.
+
 ## Principles
 
 1. **Source everything.** Every row keeps `source_url`; archive the original documents.

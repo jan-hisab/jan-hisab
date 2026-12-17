@@ -63,3 +63,32 @@ def test_flags_on_synthetic_data(con):
     stalled = {w.split(":")[1] for w in by_rule["stalled_work"]}
     assert stalled == {"W3", "W10"}
     assert "MPLADS:W10" in by_rule["work_cost_outlier"]
+
+
+def test_templates_map_every_column():
+    """Every column in the data-entry templates must be understood by an importer."""
+    import re
+
+    import pandas as pd
+
+    from janhisab.ingest.mplads import WORK_ALIASES
+    from janhisab.ingest.procurement import ALIASES
+
+    key = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+    tdir = Path(__file__).parent.parent / "templates"
+    for name, aliases in [("purchases_template.csv", ALIASES), ("mla_works_template.csv", WORK_ALIASES),
+                          ("mplads_works_template.csv", WORK_ALIASES)]:
+        known = {key(n) for t, a in aliases.items() for n in [t, *a]}
+        for col in pd.read_csv(tdir / name).columns:
+            assert key(col) in known, f"{name}: column '{col}' is not mapped"
+
+
+def test_mla_works_import(con, tmp_path):
+    f = tmp_path / "mla.csv"
+    f.write_text("work_id,state,assembly_constituency,work_name,sanctioned_amount,status,sanction_date\n"
+                 "1,Madhya Pradesh,Huzur,CC road ward 5,500000,completed,01/04/2024\n"
+                 "2,Madhya Pradesh,Not A Seat,Hand pump,80000,sanctioned,01/04/2024\n")
+    n, unmatched = mplads.import_works(con, f, scheme="MLALADS")
+    assert n == 2 and unmatched == ["Not A Seat"]
+    row = con.execute("SELECT constituency_id, scheme FROM work WHERE id = 'MLALADS:1'").fetchone()
+    assert row[0].startswith("MP-AC-") and row[1] == "MLALADS"

@@ -2,6 +2,7 @@
 
   init                         create the database and load MP constituencies
   import-mplads FILE [--lakhs] [--url URL]
+  import-mla-works FILE [--lakhs] [--url URL]   MLA fund works (e.g. typed-in RTI reply)
   import-purchases FILE --source GEM|CPPP|MPTENDERS|RTI [--lakhs] [--url URL]
   import-benchmarks FILE
   fetch-state-mplads           MPLADS state totals for MP from data.gov.in
@@ -27,6 +28,8 @@ def main(argv=None):
     sub.add_parser("init")
     m = sub.add_parser("import-mplads")
     m.add_argument("file"); m.add_argument("--lakhs", action="store_true"); m.add_argument("--url")
+    w = sub.add_parser("import-mla-works")
+    w.add_argument("file"); w.add_argument("--lakhs", action="store_true"); w.add_argument("--url")
     p = sub.add_parser("import-purchases")
     p.add_argument("file"); p.add_argument("--source", required=True)
     p.add_argument("--lakhs", action="store_true"); p.add_argument("--url")
@@ -42,9 +45,10 @@ def main(argv=None):
     if a.cmd == "init":
         pcs, acs = boundaries.load(con)
         print(f"Loaded {pcs} Lok Sabha and {acs} Vidhan Sabha constituencies for Madhya Pradesh.")
-    elif a.cmd == "import-mplads":
-        n, unmatched = mplads.import_works(con, a.file, unit, source_url=a.url)
-        print(f"Imported {n} MPLADS works.")
+    elif a.cmd in ("import-mplads", "import-mla-works"):
+        scheme = "MPLADS" if a.cmd == "import-mplads" else "MLALADS"
+        n, unmatched = mplads.import_works(con, a.file, unit, source_url=a.url, scheme=scheme)
+        print(f"Imported {n} {scheme} works.")
         if unmatched:
             print("Could not match these constituency names (add aliases or fix spelling):", ", ".join(unmatched))
     elif a.cmd == "import-purchases":

@@ -3,3 +3,4 @@ data/*.duckdb.wal
 data/raw/
 __pycache__/
 .pytest_cache/
+templates/rti_log*.csv

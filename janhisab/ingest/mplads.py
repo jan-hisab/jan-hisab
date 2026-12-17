@@ -19,9 +19,10 @@ from . import map_columns, read_table, to_date, to_rupees, upsert
 
 WORK_ALIASES = {
     "official_id": ["work id", "work code", "workid", "work no"],
-    "constituency": ["constituency", "constituency name", "lok sabha constituency", "pc name"],
+    "constituency": ["constituency", "constituency name", "lok sabha constituency", "pc name",
+                     "assembly constituency", "ac name", "vidhan sabha"],
     "state": ["state", "state name"],
-    "representative": ["mp name", "member name", "name of mp", "hon'ble mp"],
+    "representative": ["mp name", "member name", "name of mp", "hon'ble mp", "mla name", "name of mla"],
     "financial_year": ["year", "financial year", "fy"],
     "title": ["work name", "name of work", "work description", "work title"],
     "sector": ["sector", "work sector", "category"],
@@ -41,27 +42,29 @@ WORK_ALIASES = {
 
 
 def import_works(con, path: str, amount_unit: str = "rupees", state: str = "Madhya Pradesh",
-                 source_url: str | None = None) -> tuple[int, list[str]]:
+                 source_url: str | None = None, scheme: str = "MPLADS") -> tuple[int, list[str]]:
+    """Load a works list. scheme='MPLADS' matches Lok Sabha seats, 'MLALADS' assembly seats."""
+    kind = {"MPLADS": "PC", "MLALADS": "AC"}[scheme]
     raw = map_columns(read_table(path), WORK_ALIASES)
     if raw.state.notna().any():
         raw = raw[raw.state.astype(str).str.lower().str.strip() == state.lower()]
 
     ids, unmatched = [], set()
     for name in raw.constituency:
-        cid = resolve(con, str(name), "PC")
+        cid = resolve(con, str(name), kind)
         if cid is None and pd.notna(name):
             unmatched.add(str(name))
         ids.append(cid)
 
     def wid(r):
         if pd.notna(r.official_id):
-            return f"MPLADS:{r.official_id}"
+            return f"{scheme}:{r.official_id}"
         h = hashlib.sha1(f"{r.constituency}|{r.financial_year}|{r.title}".encode()).hexdigest()[:12]
-        return f"MPLADS:h{h}"
+        return f"{scheme}:h{h}"
 
     df = pd.DataFrame({
         "id": raw.apply(wid, axis=1),
-        "scheme": "MPLADS",
+        "scheme": scheme,
         "constituency_id": ids,
         "representative": raw.representative,
         "financial_year": raw.financial_year.astype("string"),
