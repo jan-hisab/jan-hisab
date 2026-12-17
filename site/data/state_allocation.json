@@ -1,0 +1,62 @@
+[
+ {
+  "scheme": "MPLADS",
+  "state": "Madhya Pradesh",
+  "financial_year": "2021-22",
+  "as_of": null,
+  "released": 710000000.0,
+  "recommended": 609800000.0,
+  "sanctioned": 502200000.0,
+  "spent": 580900000.0,
+  "source_title": "State/UT-wise Details of Total Funds Released/Authorized and Expenditure under Member of Parliament Local Area Development (MPLADS) Scheme in the Country from 2021-22 to 2025-26",
+  "source_url": "https://www.data.gov.in/resource/27089ac0-ecc6-4527-b58c-52900cd2041b"
+ },
+ {
+  "scheme": "MPLADS",
+  "state": "Madhya Pradesh",
+  "financial_year": "2022-23",
+  "as_of": null,
+  "released": 1005000000.0,
+  "recommended": 1412300000.0,
+  "sanctioned": 1213000000.0,
+  "spent": 1133000000.0,
+  "source_title": "State/UT-wise Details of Total Funds Released/Authorized and Expenditure under Member of Parliament Local Area Development (MPLADS) Scheme in the Country from 2021-22 to 2025-26",
+  "source_url": "https://www.data.gov.in/resource/27089ac0-ecc6-4527-b58c-52900cd2041b"
+ },
+ {
+  "scheme": "MPLADS",
+  "state": "Madhya Pradesh",
+  "financial_year": "2023-24",
+  "as_of": null,
+  "released": 3270500000.0,
+  "recommended": 3320200000.0,
+  "sanctioned": 2923300000.0,
+  "spent": 2550400000.0,
+  "source_title": "State/UT-wise Details of Total Funds Released/Authorized and Expenditure under Member of Parliament Local Area Development (MPLADS) Scheme in the Country from 2021-22 to 2025-26",
+  "source_url": "https://www.data.gov.in/resource/27089ac0-ecc6-4527-b58c-52900cd2041b"
+ },
+ {
+  "scheme": "MPLADS",
+  "state": "Madhya Pradesh",
+  "financial_year": "2024-25",
+  "as_of": null,
+  "released": 1935500000.0,
+  "recommended": 1380800000.0000002,
+  "sanctioned": 1287100000.0,
+  "spent": 1035400000.0000001,
+  "source_title": "State/UT-wise Details of Total Funds Released/Authorized and Expenditure under Member of Parliament Local Area Development (MPLADS) Scheme in the Country from 2021-22 to 2025-26",
+  "source_url": "https://www.data.gov.in/resource/27089ac0-ecc6-4527-b58c-52900cd2041b"
+ },
+ {
+  "scheme": "MPLADS",
+  "state": "Madhya Pradesh",
+  "financial_year": "2025-26",
+  "as_of": "2026-03-16",
+  "released": 1960000000.0,
+  "recommended": 1890700000.0,
+  "sanctioned": 1185200000.0,
+  "spent": 734400000.0,
+  "source_title": "State/UT-wise Details of Total Funds Released/Authorized and Expenditure under Member of Parliament Local Area Development (MPLADS) Scheme in the Country from 2021-22 to 2025-26",
+  "source_url": "https://www.data.gov.in/resource/27089ac0-ecc6-4527-b58c-52900cd2041b"
+ }
+]

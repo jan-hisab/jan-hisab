@@ -125,3 +125,20 @@ CREATE TABLE IF NOT EXISTS citizen_report (
     moderated   BOOLEAN DEFAULT FALSE,
     created_at  TIMESTAMP DEFAULT current_timestamp
 );
+
+-- State totals, e.g. data.gov.in "State/UT-wise funds released and expenditure
+-- under MPLADS". Amounts stored in rupees.
+CREATE TABLE IF NOT EXISTS state_allocation (
+    scheme          TEXT NOT NULL,
+    state           TEXT NOT NULL,
+    financial_year  TEXT NOT NULL,
+    as_of           TEXT,              -- set when the year was still running
+    released        DOUBLE,            -- 'Fund Released' or 'Authorization'
+    recommended     DOUBLE,
+    sanctioned      DOUBLE,
+    spent           DOUBLE,
+    source_title    TEXT,
+    source_url      TEXT,
+    fetched_at      TIMESTAMP DEFAULT current_timestamp,
+    PRIMARY KEY (scheme, state, financial_year)
+);

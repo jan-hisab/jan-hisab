@@ -28,13 +28,26 @@ public-fund data for every constituency, starting with **Madhya Pradesh**
 | `stalled_work` | Works sanctioned long ago, still not complete |
 | `work_cost_outlier` | Works costing far more than similar works |
 
-* Exports JSON for a static website
+* Fetches official MPLADS state totals for MP from data.gov.in
+* Exports JSON for a static, bilingual (English/हिंदी) website in `site/`: MPLADS chart,
+  clickable map of all Lok Sabha and Vidhan Sabha seats, flags and methodology
+
+## Website
+
+```bash
+python -m janhisab export site/data
+cd site && python -m http.server 8000   # open http://localhost:8000
+```
+
+Pushing to `main` on GitHub deploys `site/` to GitHub Pages (`.github/workflows/pages.yml`).
+Enable it once under Settings → Pages → Source: GitHub Actions.
 
 ## Quick start
 
 ```bash
 pip install -r requirements.txt
 python -m janhisab init
+python -m janhisab fetch-state-mplads      # real data from data.gov.in
 python -m janhisab import-mplads data/samples/demo_mplads_works_SYNTHETIC.csv
 python -m janhisab import-purchases data/samples/demo_purchases_SYNTHETIC.csv --source DEMO
 python -m janhisab flags
@@ -48,11 +61,12 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 
 | Data | Source | Status |
 |---|---|---|
-| MP funds | mplads.mospi.gov.in (eSAKSHI), data.gov.in | CSV import ready, live fetch pending |
+| MP funds | data.gov.in (state totals) | **live** |
+| MP funds by constituency / work | mplads.mospi.gov.in (eSAKSHI) | CSV import ready; dashboard data is obfuscated, use its Excel export |
 | MLA funds (₹3 crore/MLA/year since 2022) | MP Vidhan Sabha / Planning, Economics & Statistics Dept., district collectorates, RTI | to investigate |
-| State tenders & awards | mptenders.gov.in | CSV import ready, scraper pending |
+| State tenders & awards | mptenders.gov.in | CSV import ready; site appears to block non-Indian IPs, scraper must run from India |
 | Central tenders & awards | eprocure.gov.in (CPPP) | CSV import ready, scraper pending |
-| GeM orders | gem.gov.in | CSV import ready, scraper pending |
+| GeM orders | gem.gov.in | CSV import ready; blocks non-Indian IPs, scraper must run from India |
 | Audit findings | CAG reports on MP | planned |
 
 ## Principles

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jan Hisab · जन हिसाब — Madhya Pradesh public funds</title>
+<meta name="description" content="Where public money goes in every Madhya Pradesh constituency, and what needs an explanation. Free, open data, open source.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <div>
+      <h1><span lang="hi">जन हिसाब</span> <span class="sep">·</span> Jan Hisab</h1>
+      <p class="tagline" data-i18n="tagline">Where public money goes in Madhya Pradesh, constituency by constituency.</p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिंदी</button>
+    </div>
+  </div>
+</header>
+
+<div class="notice wrap" role="note">
+  <strong data-i18n="previewTitle">Early preview.</strong>
+  <span data-i18n="previewBody">Data is still being added. A flag on this site is a question that deserves an answer, never an accusation. Every figure links to its official source.</span>
+</div>
+
+<main class="wrap">
+
+  <section aria-labelledby="h-funds" class="card">
+    <h2 id="h-funds" data-i18n="fundsTitle">MP funds (MPLADS) in Madhya Pradesh</h2>
+    <p class="muted" data-i18n="fundsIntro">Each Member of Parliament can recommend ₹5 crore of local works a year. Madhya Pradesh has 29 Lok Sabha and 11 Rajya Sabha MPs.</p>
+    <div class="stats" id="stats"></div>
+    <div class="legend" id="fund-legend"></div>
+    <div class="chart" id="fund-chart" role="img" aria-label="Bar chart of MPLADS funds released and spent in Madhya Pradesh by year"></div>
+    <details class="table-view">
+      <summary data-i18n="showTable">Show as table</summary>
+      <div id="fund-table"></div>
+    </details>
+    <p class="source" id="fund-source"></p>
+  </section>
+
+  <section aria-labelledby="h-map" class="card">
+    <h2 id="h-map" data-i18n="mapTitle">Find your constituency</h2>
+    <div class="map-controls">
+      <div class="seg" role="group" aria-label="Constituency type">
+        <button type="button" data-kind="PC" aria-pressed="true" data-i18n="lokSabha">Lok Sabha (MP)</button>
+        <button type="button" data-kind="AC" aria-pressed="false" data-i18n="vidhanSabha">Vidhan Sabha (MLA)</button>
+      </div>
+      <label class="search">
+        <span class="visually-hidden" data-i18n="searchLabel">Search constituency</span>
+        <input id="search" list="cons-list" autocomplete="off" data-i18n-placeholder="searchPlaceholder" placeholder="Search by name or district…">
+        <datalist id="cons-list"></datalist>
+      </label>
+    </div>
+    <div class="map-layout">
+      <div class="map" id="map"></div>
+      <aside class="panel" id="panel" aria-live="polite"></aside>
+    </div>
+    <p class="source" data-i18n-html="mapSource">Boundaries: <a href="https://github.com/datameet/maps">DataMeet</a> (CC BY 2.5 IN / CC0). 2008 delimitation.</p>
+  </section>
+
+  <section aria-labelledby="h-flags" class="card">
+    <h2 id="h-flags" data-i18n="flagsTitle">Needs an explanation</h2>
+    <div id="flags"></div>
+  </section>
+
+  <section aria-labelledby="h-how" class="card">
+    <h2 id="h-how" data-i18n="howTitle">How we flag things</h2>
+    <p class="muted" data-i18n="howIntro">Simple rules anyone can check. Officials and vendors can send a reply, which we show beside the flag.</p>
+    <ul class="rules" id="rules"></ul>
+  </section>
+
+  <section aria-labelledby="h-help" class="card">
+    <h2 id="h-help" data-i18n="helpTitle">Help bring the data out</h2>
+    <ul class="help">
+      <li data-i18n-html="help1">Download your MP's works list from the <a href="https://mplads.mospi.gov.in/">MPLADS eSAKSHI dashboard</a> and send it to us.</li>
+      <li data-i18n-html="help2">File an RTI with your district collectorate for MLA fund (Vidhayak Nidhi) works and payments.</li>
+      <li data-i18n-html="help3">Check a project on the ground and report whether it exists. <em>(coming soon)</em></li>
+      <li data-i18n-html="help4">Code and data are open. Contribute on GitHub.</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer class="wrap foot">
+  <p data-i18n-html="footer">Code: MIT licence. Government data reused under the <a href="https://data.gov.in/government-open-data-license-india">Government Open Data License – India</a>. Not affiliated with any government body or political party.</p>
+  <p class="muted" id="generated"></p>
+</footer>
+
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
