@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Jan Hisab works · Methodology, right of reply and disclaimer</title>
+<meta name="description" content="Where Jan Hisab's data comes from, how flags are raised, how to reply or report an error, and the limits of what the site says.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <div>
+      <h1><a href="./" class="home"><span lang="hi">जन हिसाब</span> <span class="sep">·</span> Jan Hisab</a></h1>
+      <p class="tagline"><span class="l-en">How the site works</span><span class="l-hi" lang="hi">साइट कैसे काम करती है</span></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिंदी</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap prose">
+
+<nav class="card toc" aria-label="Contents">
+  <ol class="l-en">
+    <li><a href="#what">What Jan Hisab is</a></li>
+    <li><a href="#data">Where the data comes from</a></li>
+    <li><a href="#flags">How flags are raised</a></li>
+    <li><a href="#meaning">What a flag means, and what it does not</a></li>
+    <li><a href="#names">Names in the data</a></li>
+    <li><a href="#reply">Right of reply and corrections</a></li>
+    <li><a href="#limits">Limits of the data</a></li>
+    <li><a href="#disclaimer">Disclaimer</a></li>
+    <li><a href="#licence">Licences and independence</a></li>
+  </ol>
+  <ol class="l-hi" lang="hi">
+    <li><a href="#what">जन हिसाब क्या है</a></li>
+    <li><a href="#data">डेटा कहाँ से आता है</a></li>
+    <li><a href="#flags">फ़्लैग कैसे लगते हैं</a></li>
+    <li><a href="#meaning">फ़्लैग का मतलब क्या है, और क्या नहीं</a></li>
+    <li><a href="#names">डेटा में नाम</a></li>
+    <li><a href="#reply">जवाब देने का अधिकार और सुधार</a></li>
+    <li><a href="#limits">डेटा की सीमाएँ</a></li>
+    <li><a href="#disclaimer">अस्वीकरण</a></li>
+    <li><a href="#licence">लाइसेंस और स्वतंत्रता</a></li>
+  </ol>
+</nav>
+
+<section class="card" id="what">
+  <div class="l-en">
+    <h2>1. What Jan Hisab is</h2>
+    <p>Jan Hisab (“the people’s account”) is a free, non-commercial, open-source website that puts official records of public spending in Madhya Pradesh in one place, constituency by constituency, and points out patterns that deserve an explanation. It starts with the Members of Parliament Local Area Development Scheme (MPLADS), under which each MP can recommend ₹5 crore of local works a year.</p>
+    <p>It is run by volunteers. It is not affiliated with any government body, political party, candidate or company, and takes no money from any of them.</p>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>1. जन हिसाब क्या है</h2>
+    <p>जन हिसाब एक मुफ़्त, गैर-व्यावसायिक, ओपन-सोर्स वेबसाइट है जो मध्य प्रदेश में सार्वजनिक ख़र्च के सरकारी रिकॉर्ड हर निर्वाचन क्षेत्र के हिसाब से एक जगह दिखाती है, और ऐसे पैटर्न बताती है जिनका जवाब मिलना चाहिए। शुरुआत सांसद स्थानीय क्षेत्र विकास योजना (MPLADS) से है, जिसमें हर सांसद हर साल ₹5 करोड़ के स्थानीय कार्यों की सिफ़ारिश कर सकता है।</p>
+    <p>इसे स्वयंसेवक चलाते हैं। यह किसी सरकारी संस्था, राजनीतिक दल, उम्मीदवार या कंपनी से जुड़ी नहीं है और इनमें से किसी से पैसा नहीं लेती।</p>
+  </div>
+</section>
+
+<section class="card" id="data">
+  <div class="l-en">
+    <h2>2. Where the data comes from</h2>
+    <ul>
+      <li><strong>MPLADS works and payments</strong>: the Ministry of Statistics and Programme Implementation’s public eSAKSHI dashboard, <a href="https://mplads.mospi.gov.in/">mplads.mospi.gov.in</a>. We read the same public tables a visitor sees there (works recommended, sanctioned and completed, payments to vendors, and each MP’s allocated limit) for the 17th and 18th Lok Sabha. The site refreshes this <strong>every 6 hours</strong>.</li>
+      <li><strong>State totals</strong>: the MPLADS state-wise dataset on <a href="https://data.gov.in/">data.gov.in</a>.</li>
+      <li><strong>Constituency boundaries</strong>: <a href="https://github.com/datameet/maps">DataMeet</a> (2008 delimitation). New districts such as Mauganj may not yet be reflected.</li>
+    </ul>
+    <p>We do not change the figures. Every refresh’s raw download is archived publicly, one file per day, on the project’s <a href="https://github.com/jan-hisab/jan-hisab/releases">GitHub Releases page</a>, so anyone can check what the official source said on a given day. The date and time of the data are shown at the bottom of every page.</p>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>2. डेटा कहाँ से आता है</h2>
+    <ul>
+      <li><strong>सांसद निधि के कार्य और भुगतान</strong>: सांख्यिकी और कार्यक्रम कार्यान्वयन मंत्रालय का सार्वजनिक ई-साक्षी डैशबोर्ड, <a href="https://mplads.mospi.gov.in/">mplads.mospi.gov.in</a>। हम वही सार्वजनिक तालिकाएँ पढ़ते हैं जो वहाँ कोई भी देख सकता है (अनुशंसित, स्वीकृत और पूर्ण कार्य, विक्रेताओं को भुगतान, और हर सांसद की आवंटित सीमा), 17वीं और 18वीं लोकसभा के लिए। साइट इसे <strong>हर 6 घंटे</strong> में अपडेट करती है।</li>
+      <li><strong>राज्य के कुल आँकड़े</strong>: <a href="https://data.gov.in/">data.gov.in</a> पर MPLADS का राज्यवार डेटा।</li>
+      <li><strong>क्षेत्रों की सीमाएँ</strong>: <a href="https://github.com/datameet/maps">DataMeet</a> (2008 परिसीमन)। मऊगंज जैसे नए ज़िले शायद अभी इसमें न दिखें।</li>
+    </ul>
+    <p>हम आँकड़े नहीं बदलते। हर अपडेट का मूल डाउनलोड प्रोजेक्ट के <a href="https://github.com/jan-hisab/jan-hisab/releases">GitHub Releases पेज</a> पर रोज़ एक फ़ाइल के रूप में सार्वजनिक रूप से सुरक्षित रखा जाता है, ताकि कोई भी देख सके कि किसी दिन सरकारी स्रोत में क्या लिखा था। डेटा की तारीख़ और समय हर पेज के नीचे दिखता है।</p>
+  </div>
+</section>
+
+<section class="card" id="flags">
+  <div class="l-en">
+    <h2>3. How flags are raised</h2>
+    <p>Flags come from a small number of simple, published rules. No one picks which constituency or person to flag: the same rules run on every constituency, every time the data refreshes. The rules and their thresholds are in the open-source code (<a href="https://github.com/jan-hisab/jan-hisab/blob/main/config/rules.json">config/rules.json</a>) and anyone can re-run them.</p>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>3. फ़्लैग कैसे लगते हैं</h2>
+    <p>फ़्लैग कुछ सरल, सार्वजनिक नियमों से लगते हैं। कोई व्यक्ति यह तय नहीं करता कि किस क्षेत्र या व्यक्ति पर फ़्लैग लगे: हर बार डेटा अपडेट होने पर वही नियम हर क्षेत्र पर चलते हैं। नियम और उनकी सीमाएँ ओपन-सोर्स कोड में हैं (<a href="https://github.com/jan-hisab/jan-hisab/blob/main/config/rules.json">config/rules.json</a>) और कोई भी उन्हें दोबारा चला सकता है।</p>
+  </div>
+  <div class="scroll"><table class="tbl" id="rule-table"><thead><tr>
+    <th><span class="l-en">Flag</span><span class="l-hi" lang="hi">फ़्लैग</span></th>
+    <th><span class="l-en">When it is raised (current thresholds)</span><span class="l-hi" lang="hi">कब लगता है (मौजूदा सीमाएँ)</span></th>
+  </tr></thead><tbody></tbody></table></div>
+  <p class="muted"><span class="l-en">“Medium” flags are patterns notably stronger than the state average or far outside the usual range; “Note” flags are context worth knowing. There is no flag that says anyone did something wrong.</span><span class="l-hi" lang="hi">“मध्यम” फ़्लैग ऐसे पैटर्न हैं जो राज्य औसत से काफ़ी ज़्यादा या सामान्य दायरे से बहुत बाहर हैं; “सूचना” फ़्लैग जानने लायक संदर्भ हैं। ऐसा कोई फ़्लैग नहीं है जो कहे कि किसी ने ग़लत किया।</span></p>
+</section>
+
+<section class="card" id="meaning">
+  <div class="l-en">
+    <h2>4. What a flag means, and what it does not</h2>
+    <p><strong>A flag is a question, not an accusation.</strong> It means a public record shows a pattern that a reasonable citizen would want explained. It does <strong>not</strong> mean that money was misused, that any law or rule was broken, or that any official, MP, agency or vendor acted improperly. Most flags will have ordinary explanations: a record not updated, a work that covers many villages, a large project, or a delay for good reasons.</p>
+    <p>The best next step on a flag is to ask: visit the work, ask the gram panchayat or the district office, or file an RTI application (templates are in the project’s repository). When those responsible send an explanation, we publish it beside the flag.</p>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>4. फ़्लैग का मतलब क्या है, और क्या नहीं</h2>
+    <p><strong>फ़्लैग एक सवाल है, आरोप नहीं।</strong> इसका मतलब है कि सरकारी रिकॉर्ड में ऐसा पैटर्न है जिसका स्पष्टीकरण कोई भी समझदार नागरिक चाहेगा। इसका मतलब यह <strong>नहीं</strong> है कि पैसे का दुरुपयोग हुआ, कोई क़ानून या नियम टूटा, या किसी अधिकारी, सांसद, एजेंसी या विक्रेता ने ग़लत किया। ज़्यादातर फ़्लैग के सामान्य कारण होंगे: रिकॉर्ड अपडेट न होना, एक कार्य में कई गाँव शामिल होना, बड़ी परियोजना, या उचित कारण से देरी।</p>
+    <p>किसी फ़्लैग पर अगला कदम है पूछना: कार्य स्थल पर जाएँ, ग्राम पंचायत या ज़िला कार्यालय से पूछें, या RTI आवेदन लगाएँ (प्रारूप प्रोजेक्ट की रिपॉज़िटरी में हैं)। जब ज़िम्मेदार लोग स्पष्टीकरण भेजते हैं, तो हम उसे फ़्लैग के साथ प्रकाशित करते हैं।</p>
+  </div>
+</section>
+
+<section class="card" id="names">
+  <div class="l-en">
+    <h2>5. Names in the data</h2>
+    <p>The official records name MPs, implementing agencies and the vendors who were paid; some vendors are individuals. We show these names exactly as the government publishes them, because who was paid with public money is itself public information. We add nothing to them: no addresses, phone numbers, photos or other personal details, and we do not combine them with other sources.</p>
+    <p>A vendor appearing on this site, or in a flag, says nothing about that vendor’s conduct. If you are named and believe the record is wrong, or that showing your name causes you specific harm, write to us (section 6) and we will review it promptly.</p>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>5. डेटा में नाम</h2>
+    <p>सरकारी रिकॉर्ड में सांसदों, कार्यान्वयन एजेंसियों और भुगतान पाने वाले विक्रेताओं के नाम होते हैं; कुछ विक्रेता व्यक्ति हैं। हम ये नाम वैसे ही दिखाते हैं जैसे सरकार प्रकाशित करती है, क्योंकि सार्वजनिक पैसा किसे मिला, यह अपने आप में सार्वजनिक जानकारी है। हम इनमें कुछ नहीं जोड़ते: कोई पता, फ़ोन नंबर, फ़ोटो या अन्य निजी जानकारी नहीं, और इन्हें दूसरे स्रोतों से नहीं जोड़ते।</p>
+    <p>इस साइट पर या किसी फ़्लैग में किसी विक्रेता का नाम आना उसके आचरण के बारे में कुछ नहीं कहता। अगर आपका नाम है और आपको लगता है कि रिकॉर्ड ग़लत है, या नाम दिखने से आपको कोई ख़ास नुक़सान होता है, तो हमें लिखें (भाग 6) — हम जल्द समीक्षा करेंगे।</p>
+  </div>
+</section>
+
+<section class="card" id="reply">
+  <div class="l-en">
+    <h2>6. Right of reply and corrections</h2>
+    <p>Officials, MPs, agencies, vendors and anyone else can reply to a flag or report an error at <a href="mailto:janhisab@proton.me">janhisab@proton.me</a>. Each flag has a “Reply or report an error” link that fills in which flag you mean.</p>
+    <ul>
+      <li><strong>Replies</strong> from those responsible are published beside the flag, unedited except to remove personal details of third parties. We aim to publish within 7 days.</li>
+      <li><strong>Errors</strong>: if we have misread or mis-processed an official record, we correct it as soon as we can confirm it and note the correction on the site and in the project’s public history.</li>
+      <li><strong>If the official record itself is wrong</strong> (for example a work marked incomplete that is finished), the lasting fix is to update eSAKSHI; the flag then clears itself at the next refresh. Until then we will show your explanation.</li>
+    </ul>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>6. जवाब देने का अधिकार और सुधार</h2>
+    <p>अधिकारी, सांसद, एजेंसियाँ, विक्रेता और कोई भी व्यक्ति <a href="mailto:janhisab@proton.me">janhisab@proton.me</a> पर किसी फ़्लैग का जवाब दे सकता है या ग़लती बता सकता है। हर फ़्लैग पर “जवाब दें या ग़लती बताएँ” लिंक है जो बता देता है कि आप किस फ़्लैग की बात कर रहे हैं।</p>
+    <ul>
+      <li><strong>जवाब</strong>: ज़िम्मेदार लोगों के जवाब फ़्लैग के साथ प्रकाशित होते हैं, बिना बदलाव के (सिवाय तीसरे लोगों की निजी जानकारी हटाने के)। हमारा लक्ष्य 7 दिनों में प्रकाशित करना है।</li>
+      <li><strong>ग़लतियाँ</strong>: अगर हमने किसी सरकारी रिकॉर्ड को ग़लत पढ़ा या संसाधित किया है, तो पुष्टि होते ही हम उसे सुधारते हैं और सुधार साइट पर तथा प्रोजेक्ट के सार्वजनिक इतिहास में दर्ज करते हैं।</li>
+      <li><strong>अगर सरकारी रिकॉर्ड ही ग़लत है</strong> (जैसे पूरा हो चुका कार्य अधूरा दर्ज है), तो स्थायी सुधार ई-साक्षी में अपडेट करना है; अगले अपडेट पर फ़्लैग अपने आप हट जाएगा। तब तक हम आपका स्पष्टीकरण दिखाएँगे।</li>
+    </ul>
+  </div>
+</section>
+
+<section class="card" id="limits">
+  <div class="l-en">
+    <h2>7. Limits of the data</h2>
+    <ul>
+      <li>The site is only as accurate and as current as eSAKSHI. Records there change when district offices enter them, which can lag the work on the ground by weeks or months.</li>
+      <li>eSAKSHI records MP fund works by Lok Sabha seat, not assembly seat, and does not record quantities. Cost comparisons therefore read quantities from free-text descriptions where they are written, and are approximate.</li>
+      <li>Some descriptions appear as “????” because that is how eSAKSHI stores text typed in Hindi.</li>
+      <li>MLA funds (Vidhayak Nidhi), state tenders and GeM purchases are not yet covered.</li>
+    </ul>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>7. डेटा की सीमाएँ</h2>
+    <ul>
+      <li>साइट उतनी ही सटीक और ताज़ा है जितना ई-साक्षी। वहाँ रिकॉर्ड तब बदलते हैं जब ज़िला कार्यालय उन्हें दर्ज करते हैं, जो ज़मीनी काम से हफ़्तों या महीनों पीछे हो सकता है।</li>
+      <li>ई-साक्षी सांसद निधि के कार्य लोकसभा सीट के हिसाब से दर्ज करता है, विधानसभा सीट के हिसाब से नहीं, और मात्रा दर्ज नहीं करता। इसलिए लागत की तुलना में मात्रा विवरण से पढ़ी जाती है (जहाँ लिखी हो), और यह अनुमानित है।</li>
+      <li>कुछ विवरण “????” दिखते हैं क्योंकि ई-साक्षी हिंदी में लिखे पाठ को इसी रूप में रखता है।</li>
+      <li>विधायक निधि, राज्य की निविदाएँ और GeM ख़रीद अभी शामिल नहीं हैं।</li>
+    </ul>
+  </div>
+</section>
+
+<section class="card" id="disclaimer">
+  <div class="l-en">
+    <h2>8. Disclaimer</h2>
+    <p>This site reproduces and summarises information published by the Government of India and presents automated, rule-based observations about it, in good faith and in the public interest. It is provided “as is”, without warranty of accuracy or completeness. Nothing on it is a finding of fact about any person’s conduct, an allegation of wrongdoing, or legal, financial or professional advice. Always check the official source linked from each figure before relying on it. The volunteers behind the site are not liable for decisions made on the basis of its content.</p>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>8. अस्वीकरण</h2>
+    <p>यह साइट भारत सरकार द्वारा प्रकाशित जानकारी को दोहराती और संक्षेप में बताती है, और उस पर नियम-आधारित स्वचालित टिप्पणियाँ सद्भावना से और जनहित में प्रस्तुत करती है। यह “जैसी है वैसी” दी जाती है, सटीकता या पूर्णता की किसी गारंटी के बिना। इसमें कुछ भी किसी व्यक्ति के आचरण के बारे में तथ्य का निष्कर्ष, ग़लत काम का आरोप, या क़ानूनी, वित्तीय या पेशेवर सलाह नहीं है। किसी आँकड़े पर भरोसा करने से पहले उससे जुड़े सरकारी स्रोत को ज़रूर देखें। साइट के पीछे के स्वयंसेवक इसकी सामग्री के आधार पर लिए गए निर्णयों के लिए ज़िम्मेदार नहीं हैं।</p>
+  </div>
+</section>
+
+<section class="card" id="licence">
+  <div class="l-en">
+    <h2>9. Licences and independence</h2>
+    <p>Government data is reused under the <a href="https://data.gov.in/government-open-data-license-india">Government Open Data License – India</a>, with attribution to the source on every figure. Constituency boundaries are © DataMeet contributors (CC BY 2.5 India / CC0). The site’s code is open source under the MIT licence: <a href="https://github.com/jan-hisab/jan-hisab">github.com/jan-hisab/jan-hisab</a>.</p>
+  </div>
+  <div class="l-hi" lang="hi">
+    <h2>9. लाइसेंस और स्वतंत्रता</h2>
+    <p>सरकारी डेटा <a href="https://data.gov.in/government-open-data-license-india">भारत सरकार मुक्त डेटा लाइसेंस</a> के तहत, हर आँकड़े पर स्रोत के उल्लेख के साथ, दोबारा इस्तेमाल किया गया है। क्षेत्रों की सीमाएँ © DataMeet योगदानकर्ता (CC BY 2.5 India / CC0)। साइट का कोड MIT लाइसेंस के तहत ओपन सोर्स है: <a href="https://github.com/jan-hisab/jan-hisab">github.com/jan-hisab/jan-hisab</a>।</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <p><a href="./"><span class="l-en">← Back to the map</span><span class="l-hi" lang="hi">← नक़्शे पर वापस</span></a> · <a href="mailto:janhisab@proton.me">janhisab@proton.me</a></p>
+  <p class="muted" id="generated"></p>
+</footer>
+
+<script>
+"use strict";
+// Rule descriptions with the live thresholds from data/meta.json, so this page never drifts from the code.
+const RULES = {
+  paid_not_completed: (c) => [
+    `At least ${c.min_works} MPLADS works in a constituency were paid at least ${c.min_paid_share * 100}% of their sanctioned amount more than ${c.months} months ago but are still not marked complete. Medium when the constituency’s share is at least 1.5× the state’s.`,
+    `किसी क्षेत्र के कम से कम ${c.min_works} कार्यों को ${c.months} महीने से पहले स्वीकृत राशि का कम से कम ${c.min_paid_share * 100}% मिल चुका, पर वे अब भी पूरे दर्ज नहीं। “मध्यम” जब क्षेत्र का हिस्सा राज्य के 1.5 गुना या ज़्यादा हो।`],
+  stalled_work: (c) => [
+    `At least ${c.min_works} works in a constituency were sanctioned more than ${c.months} months ago, are not complete, and have received at most ${c.max_paid_share * 100}% of their money. (90% of completed MPLADS works in Madhya Pradesh finish within 24 months.) Medium when the constituency’s share is at least 1.5× the state’s.`,
+    `किसी क्षेत्र के कम से कम ${c.min_works} कार्य ${c.months} महीने से पहले स्वीकृत हुए, पूरे नहीं हुए, और उन्हें ${c.max_paid_share * 100}% से ज़्यादा राशि नहीं मिली। (मध्य प्रदेश में 90% पूरे कार्य 24 महीने में ख़त्म होते हैं।) “मध्यम” जब क्षेत्र का हिस्सा राज्य के 1.5 गुना या ज़्यादा हो।`],
+  work_cost_outlier: (c) => [
+    `A work costs at least ${c.min_ratio}× the state median for the same type of work and at least ₹${(c.min_amount / 1e5).toLocaleString("en-IN")} lakh, compared with at least ${c.min_peers} other works. Cost is taken per item where the description gives a quantity; amounts that are exact multiples of a standard price are treated as several items and not flagged.`,
+    `किसी कार्य की लागत उसी तरह के कार्यों की राज्य माध्यिका का कम से कम ${c.min_ratio} गुना और कम से कम ₹${(c.min_amount / 1e5).toLocaleString("en-IN")} लाख हो (कम से कम ${c.min_peers} दूसरे कार्यों से तुलना)। जहाँ विवरण में मात्रा लिखी हो, लागत प्रति नग ली जाती है; मानक दर के ठीक गुणज वाली राशि कई नग मानी जाती है।`],
+  same_day_cluster: (c) => [
+    `One vendor was paid on the same day for at least ${c.min_works} separate works of the same type, totalling at least ₹${(c.min_total / 1e5).toLocaleString("en-IN")} lakh.`,
+    `एक विक्रेता को एक ही दिन एक ही तरह के कम से कम ${c.min_works} अलग कार्यों का भुगतान, कुल कम से कम ₹${(c.min_total / 1e5).toLocaleString("en-IN")} लाख।`],
+  vendor_share: (c) => [
+    `One vendor received at least ${c.min_share * 100}% of all MPLADS payments in a constituency, across at least ${c.min_payments} payments.`,
+    `किसी क्षेत्र के सांसद निधि के कुल भुगतान का कम से कम ${c.min_share * 100}% एक विक्रेता को, कम से कम ${c.min_payments} भुगतानों में।`],
+  overpaid_work: (c) => [
+    `Payments against a work exceed its sanctioned amount by more than ${c.tolerance * 100}% and at least ₹${c.min_amount.toLocaleString("en-IN")} (smaller differences are rounding).`,
+    `किसी कार्य पर भुगतान स्वीकृत राशि से ${c.tolerance * 100}% और कम से कम ₹${c.min_amount.toLocaleString("en-IN")} ज़्यादा (इससे छोटे अंतर पूर्णांकन हैं)।`],
+};
+const NAMES = {
+  paid_not_completed: ["Paid but not marked complete", "भुगतान हुआ, पर कार्य पूरा दर्ज नहीं"],
+  stalled_work: ["Works stuck for two years", "दो साल से अटके कार्य"],
+  work_cost_outlier: ["Unusually costly work", "असामान्य रूप से महँगा कार्य"],
+  same_day_cluster: ["Bulk same-day payments", "एक ही दिन थोक भुगतान"],
+  vendor_share: ["Large vendor share", "एक विक्रेता का बड़ा हिस्सा"],
+  overpaid_work: ["Paid more than sanctioned", "स्वीकृति से ज़्यादा भुगतान"],
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function setLang(l) {
+  document.documentElement.dataset.lang = l;
+  document.documentElement.lang = l;
+  document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === l));
+  localStorage.setItem("jh-lang", l);
+}
+document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
+setLang(localStorage.getItem("jh-lang") || "en");
+fetch("data/meta.json").then((r) => r.json()).then((meta) => {
+  document.querySelector("#rule-table tbody").innerHTML = Object.entries(RULES).filter(([k]) => meta.rules[k])
+    .map(([k, f]) => { const [en, hi] = f(meta.rules[k]);
+      return `<tr><td><span class="l-en">${esc(NAMES[k][0])}</span><span class="l-hi" lang="hi">${esc(NAMES[k][1])}</span></td>
+        <td><span class="l-en">${esc(en)}</span><span class="l-hi" lang="hi">${esc(hi)}</span></td></tr>`; }).join("");
+  document.getElementById("generated").textContent = `Data updated / डेटा अद्यतन: ${(meta.updated_at || meta.generated_at).replace("T", " ")}`;
+}).catch(() => {});
+</script>
+</body>
+</html>

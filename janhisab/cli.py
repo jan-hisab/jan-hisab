@@ -148,7 +148,7 @@ def export(con, out: Path):
     dump("summary.json", {"seats": seats, "rules": rules}, separators=(",", ":"))
     cfg = json.loads((ROOT / "config" / "rules.json").read_text())
     dump("meta.json", {"generated_at": date.today().isoformat(),
-                       "updated_at": __import__("datetime").datetime.now().astimezone().isoformat(timespec="minutes"),
+                       "updated_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes"),
                        "rules": cfg}, indent=1)
     print(f"Wrote site data for {len(seats)} seats to {out}")
 

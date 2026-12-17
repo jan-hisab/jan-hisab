@@ -16,7 +16,10 @@ const T = {
     mapSource: 'Boundaries: <a href="https://github.com/datameet/maps">DataMeet</a> (CC BY 2.5 IN / CC0). 2008 delimitation.',
     flagsTitle: "Needs an explanation",
     howTitle: "How we flag things",
-    howIntro: "Simple rules anyone can check. Officials and vendors can send a reply, which we show beside the flag.",
+    howIntro: "Simple rules anyone can check. A flag is a question, not an accusation.",
+    aboutLink: "How it works", fullMethod: "Full methodology, thresholds and limits →", disclaimerLink: "Disclaimer",
+    replyNote: 'Named in a flag, or spotted an error? Write to <a href="mailto:janhisab@proton.me">janhisab@proton.me</a>. Replies are published beside the flag.',
+    replyLink: "Reply or report an error",
     helpTitle: "Help bring the data out",
     help1: 'Download your MP\'s works list from the <a href="https://mplads.mospi.gov.in/">MPLADS eSAKSHI dashboard</a> and send it to us.',
     help2: "File an RTI with your district collectorate for MLA fund (Vidhayak Nidhi) works and payments.",
@@ -82,7 +85,10 @@ const T = {
     mapSource: 'सीमाएँ: <a href="https://github.com/datameet/maps">DataMeet</a> (CC BY 2.5 IN / CC0)। 2008 परिसीमन।',
     flagsTitle: "जिनका जवाब चाहिए",
     howTitle: "हम फ़्लैग कैसे लगाते हैं",
-    howIntro: "सरल नियम जिन्हें कोई भी जाँच सकता है। अधिकारी और विक्रेता जवाब भेज सकते हैं, जो फ़्लैग के साथ दिखाया जाएगा।",
+    howIntro: "सरल नियम जिन्हें कोई भी जाँच सकता है। फ़्लैग एक सवाल है, आरोप नहीं।",
+    aboutLink: "साइट कैसे काम करती है", fullMethod: "पूरी कार्यप्रणाली, सीमाएँ और कमियाँ →", disclaimerLink: "अस्वीकरण",
+    replyNote: 'किसी फ़्लैग में आपका नाम है, या कोई ग़लती दिखी? <a href="mailto:janhisab@proton.me">janhisab@proton.me</a> पर लिखें। जवाब फ़्लैग के साथ प्रकाशित होते हैं।',
+    replyLink: "जवाब दें या ग़लती बताएँ",
     helpTitle: "डेटा सामने लाने में मदद करें",
     help1: 'अपने सांसद के कार्यों की सूची <a href="https://mplads.mospi.gov.in/">MPLADS ई-साक्षी डैशबोर्ड</a> से डाउनलोड करके हमें भेजें।',
     help2: "विधायक निधि के कार्यों और भुगतानों के लिए अपने ज़िला कलेक्टर कार्यालय में RTI लगाएँ।",
@@ -376,10 +382,18 @@ function renderDetail(c, seat) {
   box.querySelector("#flagged-only").addEventListener("change", (e) => { flaggedOnly = e.target.checked; renderDetail(c, seat); box.querySelector("details.works").open = true; });
 }
 
+function replyHref(f) {
+  const seat = state.byId[f.ev.constituency_id];
+  const subject = `Reply / correction: ${f.rule} — ${seat ? label(seat) : ""} — ${f.entity_id}`;
+  const body = `Flag: ${f.rule}\nRecord: ${f.entity_id}\nPage: ${location.href.split("#")[0]}\n\nYour reply or correction:\n`;
+  return `mailto:janhisab@proton.me?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 function flagCard(f, seat) {
   const c = seat && state.byId[f.ev.constituency_id];
   return `<div class="flag ${esc(f.severity)}"><span class="sev">${esc(t("sev")[f.severity] || f.severity)}</span>${c ? ` · <button type="button" class="linkish" data-go="${c.id}">${esc(label(c))}</button>` : ""}
-      <div>${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</div>${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}</div>`;
+      <div>${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</div>${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}
+      <a class="reply" href="${replyHref(f)}">${t("replyLink")}</a></div>`;
 }
 
 function groupFlags(flags, seat = false) {
