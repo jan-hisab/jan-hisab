@@ -1,0 +1,23 @@
+{
+  "_note": "Thresholds for the anomaly rules. Defaults are starting points to be reviewed against Madhya Pradesh rules (MP Bhandar Kray tatha Seva Upaarjan Niyam) and GFR 2017 before publishing anything.",
+  "price_outlier": {
+    "min_peers": 5,
+    "medium_ratio": 2.0,
+    "high_ratio": 4.0,
+    "robust_z": 3.5
+  },
+  "single_bid": {"min_value": 500000},
+  "short_bid_window": {"min_days": 14, "min_value": 500000},
+  "split_purchase": {
+    "threshold": 50000,
+    "window_days": 30,
+    "min_orders": 3,
+    "min_fraction_of_threshold": 0.8,
+    "_threshold_note": "Placeholder: the direct-purchase / quotation limit that applies to the buyer. Check the MP Bhandar Kray Niyam for the current figure."
+  },
+  "march_rush": {"min_value": 1000000},
+  "vendor_concentration": {"min_share": 0.5, "min_contracts": 5},
+  "unspent_funds": {"min_unspent_share": 0.5, "min_released": 1000000},
+  "stalled_work": {"months": 18},
+  "work_cost_outlier": {"min_peers": 8, "medium_ratio": 2.5, "high_ratio": 5.0}
+}

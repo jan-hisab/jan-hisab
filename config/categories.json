@@ -1,0 +1,21 @@
+{
+  "_note": "First match wins, so put specific categories before general ones. Keywords are regular expressions matched against the lower-cased item description. Extend freely; every change should be reviewed by a second person.",
+  "categories": [
+    {"category": "furniture:sofa", "keywords": ["\\bsofa", "settee", "सोफा", "सोफ़ा"]},
+    {"category": "furniture:office_chair", "keywords": ["office chair", "revolving chair", "executive chair", "रिवॉल्विंग चेयर", "कुर्सी"], "exclude": ["plastic"]},
+    {"category": "furniture:plastic_chair", "keywords": ["plastic chair", "प्लास्टिक कुर्सी"]},
+    {"category": "furniture:table", "keywords": ["office table", "executive table", "\\btable\\b", "टेबल", "मेज"], "exclude": ["tablet", "time ?table"]},
+    {"category": "furniture:almirah", "keywords": ["almirah", "steel cupboard", "अलमारी"]},
+    {"category": "it:laptop", "keywords": ["laptop", "notebook computer", "लैपटॉप"]},
+    {"category": "it:desktop", "keywords": ["desktop", "all.in.one pc", "personal computer", "डेस्कटॉप"]},
+    {"category": "it:printer", "keywords": ["printer", "प्रिंटर"], "exclude": ["cartridge", "toner"]},
+    {"category": "electrical:air_conditioner", "keywords": ["air conditioner", "split ac", "window ac", "एयर कंडीशनर"]},
+    {"category": "electrical:ceiling_fan", "keywords": ["ceiling fan", "छत का पंखा", "पंखा"]},
+    {"category": "electrical:led_street_light", "keywords": ["street ?light", "led luminaire", "स्ट्रीट लाइट"]},
+    {"category": "electrical:solar_high_mast", "keywords": ["high ?mast", "हाई मास्ट"]},
+    {"category": "security:cctv_camera", "keywords": ["cctv", "ip camera", "dome camera", "bullet camera", "सीसीटीवी"]},
+    {"category": "water:ro_purifier", "keywords": ["\\bro\\b.*(purifier|plant)", "water purifier", "water cooler", "वाटर कूलर"]},
+    {"category": "water:handpump", "keywords": ["hand ?pump", "हैंडपंप", "हेण्डपंप"]},
+    {"category": "vehicle:car_hire", "keywords": ["vehicle hir", "taxi", "car on rent", "वाहन किराये"]}
+  ]
+}

@@ -1,0 +1,28 @@
+order_id,buyer,item_description,quantity,unit,unit_price,vendor,number_of_bids,published_date,closing_date,order_date
+D1,Demo Office B,Sofa set 3 seater fabric,2,set,28468,Vendor 6,3,01/06/2025,25/06/2025,10/07/2025
+D2,Demo Office A,Sofa set 3 seater fabric,1,set,27991,Vendor 5,3,01/06/2025,25/06/2025,10/07/2025
+D3,Demo Office C,Sofa set 3 seater fabric,2,set,22614,Vendor 1,6,01/06/2025,25/06/2025,10/07/2025
+D4,Demo Office B,Sofa set 3 seater fabric,1,set,25943,Vendor 1,7,01/06/2025,25/06/2025,10/07/2025
+D5,Demo Office B,Sofa set 3 seater fabric,1,set,35547,Vendor 5,3,01/06/2025,25/06/2025,10/07/2025
+D6,Demo Office A,Sofa set 3 seater fabric,1,set,31455,Vendor 5,6,01/06/2025,25/06/2025,10/07/2025
+D7,Demo Office A,Sofa set 3 seater fabric,2,set,22763,Vendor 5,4,01/06/2025,25/06/2025,10/07/2025
+D8,Demo Office B,Sofa set 3 seater fabric,4,set,24363,Vendor 5,3,01/06/2025,25/06/2025,10/07/2025
+D9,Demo Office C,Sofa set 3 seater fabric,3,set,31179,Vendor 6,4,01/06/2025,25/06/2025,10/07/2025
+D10,Demo Office A,Sofa set 3 seater fabric,2,set,28101,Vendor 1,7,01/06/2025,25/06/2025,10/07/2025
+D11,Demo Office C,Sofa set 3 seater fabric,1,set,31246,Vendor 1,7,01/06/2025,25/06/2025,10/07/2025
+D12,Demo Office A,Sofa set 3 seater fabric,4,set,33147,Vendor 5,6,01/06/2025,25/06/2025,10/07/2025
+D13,Demo Office B,Revolving office chair with arms,19,no,6898,Vendor 4,5,01/08/2025,20/08/2025,01/09/2025
+D14,Demo Office B,Revolving office chair with arms,12,no,5236,Vendor 6,4,01/08/2025,20/08/2025,01/09/2025
+D15,Demo Office A,Revolving office chair with arms,14,no,6651,Vendor 4,5,01/08/2025,20/08/2025,01/09/2025
+D16,Demo Office C,Revolving office chair with arms,19,no,5679,Vendor 5,3,01/08/2025,20/08/2025,01/09/2025
+D17,Demo Office A,Revolving office chair with arms,18,no,5175,Vendor 3,4,01/08/2025,20/08/2025,01/09/2025
+D18,Demo Office B,Revolving office chair with arms,18,no,4660,Vendor 6,3,01/08/2025,20/08/2025,01/09/2025
+D19,Demo Office C,Revolving office chair with arms,15,no,5893,Vendor 6,5,01/08/2025,20/08/2025,01/09/2025
+D20,Demo Office C,Revolving office chair with arms,20,no,6875,Vendor 4,3,01/08/2025,20/08/2025,01/09/2025
+D21,Demo Office A,Revolving office chair with arms,13,no,6441,Vendor 6,3,01/08/2025,20/08/2025,01/09/2025
+D22,Demo Office A,Revolving office chair with arms,14,no,7150,Vendor 5,6,01/08/2025,20/08/2025,01/09/2025
+D23,Demo Office B,Sofa set 3 seater leatherette,6,set,260000,Vendor 9,1,02/03/2026,06/03/2026,20/03/2026
+D24,Demo Office C,Steel almirah,1,no,46000,Vendor 8,1,,,03/11/2025
+D25,Demo Office C,Steel almirah,1,no,46000,Vendor 8,1,,,10/11/2025
+D26,Demo Office C,Steel almirah,1,no,46000,Vendor 8,1,,,18/11/2025
+D27,Demo Office C,Steel almirah,1,no,46000,Vendor 8,1,,,25/11/2025

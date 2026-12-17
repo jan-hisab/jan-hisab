@@ -1,0 +1,65 @@
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from janhisab import anomalies, boundaries
+from janhisab.anomalies import inr
+from janhisab.categorise import categorise
+from janhisab.db import connect
+from janhisab.ingest import mplads, procurement
+
+SAMPLES = Path(__file__).parent.parent / "data" / "samples"
+
+
+@pytest.fixture
+def con(tmp_path):
+    c = connect(tmp_path / "t.duckdb")
+    boundaries.load(c)
+    return c
+
+
+def test_boundaries(con):
+    n = dict(con.execute("SELECT kind, count(*) FROM constituency GROUP BY kind").fetchall())
+    assert n["PC"] == 29 and n["AC"] >= 220
+    assert boundaries.resolve(con, "BHOPAL", "PC") == "MP-PC-19"
+    assert boundaries.resolve(con, "Bhind (SC)", "PC") == "MP-PC-02"
+
+
+def test_inr():
+    assert inr(260000) == "₹2,60,000"
+    assert inr(12345678) == "₹1,23,45,678"
+    assert inr(999) == "₹999"
+
+
+@pytest.mark.parametrize("text,cat", [
+    ("Sofa set 3 seater", "furniture:sofa"),
+    ("सोफा सेट", "furniture:sofa"),
+    ("Revolving office chair", "furniture:office_chair"),
+    ("Plastic chair moulded", "furniture:plastic_chair"),
+    ("Android tablet 10 inch", None),
+    ("Toner cartridge for printer", None),
+])
+def test_categorise(text, cat):
+    assert categorise(text) == cat
+
+
+def test_flags_on_synthetic_data(con):
+    procurement.import_purchases(con, SAMPLES / "demo_purchases_SYNTHETIC.csv", "DEMO")
+    n, unmatched = mplads.import_works(con, SAMPLES / "demo_mplads_works_SYNTHETIC.csv")
+    assert n == 10 and not unmatched
+    df = anomalies.run(con, today=date(2026, 12, 17))
+    by_rule = df.groupby("rule").entity_id.apply(set).to_dict()
+
+    sofa = con.execute("SELECT id FROM purchase WHERE unit_price = 260000").fetchone()[0]
+    assert sofa in by_rule["price_outlier"]
+    assert df[(df.entity_id == sofa) & (df.rule == "price_outlier")].severity.item() == "high"
+    assert sofa in by_rule["single_bid"] and sofa in by_rule["short_bid_window"] and sofa in by_rule["march_rush"]
+    # ordinary sofas and chairs are not flagged
+    assert len(by_rule["price_outlier"]) == 1
+    # four almirah orders just under the limit from one vendor
+    assert len(by_rule["split_purchase"]) == 4
+    # Indore road sanctioned 2023 still in progress; Ujjain 75 lakh road both stalled and a cost outlier
+    stalled = {w.split(":")[1] for w in by_rule["stalled_work"]}
+    assert stalled == {"W3", "W10"}
+    assert "MPLADS:W10" in by_rule["work_cost_outlier"]
