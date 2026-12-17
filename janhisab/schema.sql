@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS work (
     scheme              TEXT NOT NULL,
     constituency_id     TEXT,
     representative      TEXT,
+    tenure              TEXT,               -- e.g. '17th Lok Sabha'
     financial_year      TEXT,
     title               TEXT NOT NULL,
     sector              TEXT,               -- roads, drinking water, education ...
@@ -142,4 +143,19 @@ CREATE TABLE IF NOT EXISTS state_allocation (
     source_url      TEXT,
     fetched_at      TIMESTAMP DEFAULT current_timestamp,
     PRIMARY KEY (scheme, state, financial_year)
+);
+
+-- Individual payments against works (eSAKSHI 'Expenditure on Completed and
+-- On-going Works'). One work can have several instalments.
+CREATE TABLE IF NOT EXISTS payment (
+    id              TEXT PRIMARY KEY,      -- '<work id>|<date>|<amount>|<n>'
+    scheme          TEXT NOT NULL,
+    work_id         TEXT NOT NULL,
+    constituency_id TEXT,
+    agency          TEXT,                  -- implementing district authority
+    paid_on         DATE,
+    vendor_name     TEXT,
+    amount          DOUBLE,
+    status          TEXT,
+    source_url      TEXT
 );

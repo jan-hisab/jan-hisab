@@ -16,6 +16,8 @@ CONFIG = ROOT / "config" / "rules.json"
 
 def inr(x: float) -> str:
     """Format a rupee amount with Indian digit grouping: 1234567 -> ₹12,34,567."""
+    if x is None or pd.isna(x):
+        return "—"
     neg, x = x < 0, abs(round(x))
     s = str(int(x))
     if len(s) > 3:
@@ -145,13 +147,22 @@ def unspent_funds(a, cfg):
             for i, r in zip(hit.index, hit.itertuples())]
 
 
+DONE = {"completed", "work completed", "rejected"}
+
+
+def _fully_paid(w, share=0.95):
+    return (w.sanctioned_amount > 0) & (w.spent_amount.fillna(0) >= share * w.sanctioned_amount)
+
+
 def stalled_works(w, cfg, today: date):
-    d = w[w.sanctioned_on.notna() & ~w.status.fillna("").str.lower().isin(["completed", "rejected"])]
+    d = w[w.sanctioned_on.notna() & ~w.status.fillna("").str.lower().isin(DONE) & ~_fully_paid(w)]
     months = (pd.Timestamp(today) - pd.to_datetime(d.sanctioned_on)).dt.days / 30.44
     hit = d[months >= cfg["months"]]
     return [_flag("work", r.id, "stalled_work", "medium", months[i],
-                  f"“{r.title}” was sanctioned {months[i]:.0f} months ago and is still not marked completed.",
-                  sanctioned_on=r.sanctioned_on, status=r.status, source_url=r.source_url)
+                  f"“{r.title}” was sanctioned {months[i]:.0f} months ago, is still not marked completed, "
+                  f"and {inr(r.spent_amount if pd.notna(r.spent_amount) else 0)} of {inr(r.sanctioned_amount)} has been paid.",
+                  constituency_id=r.constituency_id, sanctioned_on=r.sanctioned_on, status=r.status,
+                  source_url=r.source_url)
             for i, r in zip(hit.index, hit.itertuples())]
 
 
@@ -166,10 +177,87 @@ def work_cost_outliers(w, cfg):
             ratio = r.sanctioned_amount / peers.median()
             if ratio >= cfg["medium_ratio"]:
                 out.append(_flag(
-                    "work", r.id, "work_cost_outlier", "high" if ratio >= cfg["high_ratio"] else "medium", ratio,
+                    "work", r.id, "work_cost_outlier", "high" if cfg.get("high_ratio") and ratio >= cfg["high_ratio"] else "medium", ratio,
                     f"“{r.title}” cost {inr(r.sanctioned_amount)}, {ratio:.1f}× the median of {len(peers)} other "
                     f"'{sector}' works ({inr(peers.median())}). Works differ in size, so this is a prompt to check the estimate, "
-                    "not proof of overpricing.", source_url=r.source_url))
+                    "not proof of overpricing.", constituency_id=r.constituency_id, peers=len(peers),
+                    peer_median=peers.median(), source_url=r.source_url))
+    return out
+
+
+# ---------------------------------------------------------------- payments against works
+
+def paid_not_completed(w, pay, cfg, today: date):
+    """Works paid (almost) in full long ago whose official status still says they are not finished.
+    This is usually a record-keeping pattern across a whole constituency, so it is reported once per
+    constituency and scheme, with the works listed in the evidence, rather than once per work."""
+    if pay.empty:
+        return []
+    last = pd.to_datetime(pay.groupby("work_id").paid_on.max())
+    d = w[_fully_paid(w, cfg["min_paid_share"]) & ~w.status.fillna("").str.lower().isin(DONE)].copy()
+    d["last_paid"] = d.id.map(last)
+    d = d[d.last_paid.notna()]
+    d = d[(pd.Timestamp(today) - d.last_paid).dt.days / 30.44 >= cfg["months"]]
+    out = []
+    for (cid, scheme), g in d.groupby(["constituency_id", "scheme"]):
+        statuses = ", ".join(f"‘{k}’ ({v})" for k, v in g.status.value_counts().items())
+        oldest = g.last_paid.min().date()
+        out.append(_flag(
+            "constituency", f"{cid}|{scheme}|paid_not_completed", "paid_not_completed", "medium", len(g),
+            f"{len(g)} {scheme} works worth {inr(g.spent_amount.sum())} were paid in full more than "
+            f"{cfg['months']} months ago (the oldest on {oldest}) but are still not marked completed. "
+            f"Official status: {statuses}. Either the works are finished and the records were never "
+            "updated, or money was released before completion. Each can be checked on the ground.",
+            constituency_id=cid, works=sorted(g.id), total=g.spent_amount.sum(), oldest_payment=oldest,
+            source_url=g.source_url.iloc[0]))
+    return out
+
+
+def overpaid_works(w, cfg):
+    d = w[(w.sanctioned_amount > 0) & (w.spent_amount > w.sanctioned_amount * (1 + cfg["tolerance"]))]
+    return [_flag("work", r.id, "overpaid_work", "high", r.spent_amount / r.sanctioned_amount,
+                  f"“{r.title}”: payments of {inr(r.spent_amount)} exceed the sanctioned {inr(r.sanctioned_amount)}.",
+                  constituency_id=r.constituency_id, source_url=r.source_url)
+            for r in d.itertuples()]
+
+
+def payment_clusters(w, pay, cfg):
+    """Many works of the same kind paid to the same vendor on the same day."""
+    if pay.empty:
+        return []
+    d = pay.merge(w[["id", "sector"]], left_on="work_id", right_on="id", suffixes=("", "_w"))
+    out = []
+    for (cid, vendor, sector, day), g in d.groupby(["constituency_id", "vendor_name", "sector", "paid_on"]):
+        n, total = g.work_id.nunique(), g.amount.sum()
+        if n < cfg["min_works"] or total < cfg["min_total"]:
+            continue
+        out.append(_flag(
+            "payment_cluster", f"{cid}|{vendor}|{sector}|{day}", "same_day_cluster", "info", n,
+            f"{vendor} was paid {inr(total)} on {day} for {n} separate ‘{sector}’ works. Each work may be a "
+            "different village, so this can be normal bulk supply; it is worth checking that every item was "
+            "delivered and installed where the record says.",
+            constituency_id=cid, vendor=vendor, sector=sector, date=day, works=sorted(g.work_id.unique()),
+            total=total, source_url=g.source_url.iloc[0]))
+    return out
+
+
+def vendor_share(pay, cfg):
+    if pay.empty:
+        return []
+    out = []
+    for (cid, scheme), g in pay.groupby(["constituency_id", "scheme"]):
+        total = g.amount.sum()
+        by = g.groupby("vendor_name").agg(amount=("amount", "sum"), n=("amount", "size"))
+        for vendor, r in by.iterrows():
+            share = r.amount / total
+            if share >= cfg["min_share"] and r.n >= cfg["min_payments"]:
+                out.append(_flag(
+                    "vendor", f"{cid}|{scheme}|{vendor}", "vendor_share", "info", share,
+                    f"{vendor} received {share:.0%} of all {scheme} payments in this constituency "
+                    f"({inr(r.amount)} in {int(r.n)} payments out of {inr(total)}). A large share is not wrong in "
+                    "itself; it is a reason to ask how vendors were chosen.",
+                    constituency_id=cid, vendor=vendor, amount=r.amount, payments=int(r.n), total=total,
+                    source_url=g.source_url.iloc[0]))
     return out
 
 
@@ -182,12 +270,16 @@ def run(con, today: date | None = None) -> pd.DataFrame:
     a = con.execute("SELECT * FROM allocation").df()
     w = con.execute("SELECT * FROM work").df()
     bench = con.execute("SELECT * FROM price_benchmark").df()
+    pay = con.execute("SELECT * FROM payment").df()
+    pay["paid_on"] = pd.to_datetime(pay.paid_on).dt.date
 
     flags = (price_outliers(p, bench, cfg["price_outlier"]) + single_bid(p, cfg["single_bid"])
              + short_bid_window(p, cfg["short_bid_window"]) + split_purchases(p, cfg["split_purchase"])
              + march_rush(p, cfg["march_rush"]) + vendor_concentration(p, cfg["vendor_concentration"])
              + unspent_funds(a, cfg["unspent_funds"]) + stalled_works(w, cfg["stalled_work"], today)
-             + work_cost_outliers(w, cfg["work_cost_outlier"]))
+             + work_cost_outliers(w, cfg["work_cost_outlier"])
+             + paid_not_completed(w, pay, cfg["paid_not_completed"], today) + overpaid_works(w, cfg["overpaid_work"])
+             + payment_clusters(w, pay, cfg["same_day_cluster"]) + vendor_share(pay, cfg["vendor_share"]))
     df = pd.DataFrame(flags, columns=["entity_type", "entity_id", "rule", "severity", "score",
                                       "explanation", "evidence"])
     con.execute("DELETE FROM flag")

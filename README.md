@@ -27,6 +27,10 @@ public-fund data for every constituency, starting with **Madhya Pradesh**
 | `unspent_funds` | Money released but mostly not spent |
 | `stalled_work` | Works sanctioned long ago, still not complete |
 | `work_cost_outlier` | Works costing far more than similar works |
+| `paid_not_completed` | Works paid in full over a year ago, still not marked complete (one summary per constituency) |
+| `overpaid_work` | Payments against a work exceeding its sanctioned cost |
+| `same_day_cluster` | Many works of one kind paid to one vendor on the same day |
+| `vendor_share` | One vendor receiving a large share of an MP's fund payments |
 
 * Fetches official MPLADS state totals for MP from data.gov.in
 * Exports JSON for a static, bilingual (English/हिंदी) website in `site/`: MPLADS chart,
@@ -50,6 +54,9 @@ python -m janhisab init
 python -m janhisab fetch-state-mplads      # real data from data.gov.in
 python -m janhisab import-mplads data/samples/demo_mplads_works_SYNTHETIC.csv
 python -m janhisab import-purchases data/samples/demo_purchases_SYNTHETIC.csv --source DEMO
+# real Rewa MPLADS data (eSAKSHI exports in data/sources/esakshi/)
+python -m janhisab import-esakshi-limit data/sources/esakshi/allocated_limit_rewa_2026-12-17.xlsx --as-of 2026-12-17
+python -m janhisab import-esakshi-works data/sources/esakshi/*_rewa_1?ls_*.csv
 python -m janhisab flags
 python -m janhisab export site/data
 pytest

@@ -95,6 +95,7 @@ th:first-child, td:first-child { text-align: left; }
 .map svg { width: 100%; height: auto; display: block; }
 .map path { fill: var(--map-fill); stroke: var(--map-stroke); stroke-width: .6; cursor: pointer; transition: fill .12s; }
 .map path:hover { fill: var(--map-hover); }
+.map path.has-data { fill: color-mix(in srgb, var(--series-1) 35%, var(--map-fill)); }
 .map path.active { fill: var(--map-active); }
 .panel { border: 1px solid var(--border); border-radius: 10px; padding: 14px; min-height: 200px; }
 .panel h3 { margin: 0; font-size: 1.15rem; }
@@ -115,3 +116,37 @@ th:first-child, td:first-child { text-align: left; }
 .tooltip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: .85rem; box-shadow: 0 4px 14px rgba(0,0,0,.12); max-width: 260px; }
 .tooltip .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
 .foot { padding: 8px 16px 40px; font-size: .85rem; color: var(--text-secondary); }
+
+.detail { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; }
+.detail h3 { margin: 0 0 8px; }
+.detail h4 { margin: 14px 0 6px; font-size: 1rem; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px; }
+@media (max-width: 760px) { .detail-grid { grid-template-columns: 1fr; } }
+.tbl { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.tbl th, .tbl td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tbl th { color: var(--text-secondary); font-weight: 600; }
+.tbl .num, .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl tr.flagged td:first-child { box-shadow: inset 3px 0 0 var(--serious); }
+.tbl .id { font-size: .78rem; }
+.vendors { list-style: none; padding: 0; margin: 0; font-size: .86rem; }
+.vendors li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin: 0 0 8px; }
+.vendors .vname { overflow-wrap: anywhere; }
+.vendors .vbar { grid-column: 1 / -1; grid-row: 2; height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+.vendors .vbar span { display: block; height: 100%; background: var(--series-1); border-radius: 3px; }
+.vendors .num { color: var(--text-secondary); }
+.fgroup { margin-top: 8px; }
+.fgroup h4 .count { font-size: .8rem; background: var(--grid); border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+.fgroup > p.muted { margin: 0 0 4px; font-size: .88rem; }
+.works { margin-top: 14px; }
+.works summary, .fgroup summary { cursor: pointer; color: var(--link); }
+.works .scroll { max-height: 520px; overflow: auto; margin-top: 8px; }
+.chk { display: inline-flex; gap: 6px; align-items: center; margin-top: 8px; font-size: .9rem; }
+.linkish { background: none; border: 0; padding: 0; color: var(--link); font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; }
+.detail-grid > div { min-width: 0; overflow-x: auto; }
+@media (max-width: 560px) {
+  .vendors li { grid-template-columns: 1fr; }
+  .vendors .vbar { grid-row: 3; }
+  .vendors .num { text-align: left; }
+  .tbl th, .tbl td { padding: 5px 4px; }
+  .detail .tbl { font-size: .8rem; }
+}

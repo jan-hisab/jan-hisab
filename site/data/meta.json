@@ -39,7 +39,24 @@
   "work_cost_outlier": {
    "min_peers": 8,
    "medium_ratio": 2.5,
-   "high_ratio": 5.0
+   "high_ratio": null,
+   "_note": "No 'high' level: eSAKSHI gives no quantities, so one work can be several items. Set high_ratio only for data with units."
+  },
+  "paid_not_completed": {
+   "min_paid_share": 0.95,
+   "months": 12,
+   "_note": "eSAKSHI: sanctioned works are generally to be completed within one year."
+  },
+  "overpaid_work": {
+   "tolerance": 0.0
+  },
+  "same_day_cluster": {
+   "min_works": 5,
+   "min_total": 1000000
+  },
+  "vendor_share": {
+   "min_share": 0.25,
+   "min_payments": 5
   }
  }
 }

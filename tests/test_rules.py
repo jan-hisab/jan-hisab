@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from pathlib import Path
 
@@ -102,3 +103,49 @@ def test_esakshi_allocated_limit(con):
     assert n == 1 and not unmatched
     rep, amt = con.execute("SELECT representative, entitled FROM allocation WHERE constituency_id='MP-PC-10'").fetchone()
     assert rep == "Janardan Mishra" and round(amt) == 147064372
+
+
+ESAKSHI = Path(__file__).parent.parent / "data" / "sources" / "esakshi"
+
+
+def test_esakshi_works_and_payments(con):
+    from janhisab.ingest import esakshi
+
+    files = sorted(ESAKSHI.glob("*_rewa_1?ls_*.csv"))
+    assert {esakshi.detect(f) for f in files} == {"recommended", "sanctioned", "completed", "payments"}
+    r = esakshi.import_works_exports(con, files)
+    assert not r["unmatched"] and r["payments_loaded"] == 208
+    # 17th Lok Sabha totals match the eSAKSHI 'Grand Total' rows
+    n, sanc, spent = con.execute("SELECT count(*), sum(sanctioned_amount), sum(spent_amount) FROM work "
+                                 "WHERE tenure='17th Lok Sabha'").fetchone()
+    assert (n, round(sanc), round(spent)) == (121, 73499585, 70301201)
+    # whitespace inside work IDs ('WS/\t MP644/...') is normalised, so 18th LS payments join to sanctions
+    orphans = con.execute("SELECT count(*) FROM payment p LEFT JOIN work w ON w.id = p.work_id "
+                          "WHERE w.sanctioned_amount IS NULL").fetchone()[0]
+    assert orphans == 0
+    assert con.execute("SELECT count(*) FROM work WHERE id LIKE '%\t%' OR id LIKE '% %'").fetchone()[0] == 0
+
+
+def test_payment_rules(con):
+    import pandas as pd
+
+    def work(i, sanc, spent, status="vendor identification", sector="10.6 Street lights"):
+        return dict(id=f"W{i}", scheme="MPLADS", constituency_id="MP-PC-10", title=f"work {i}", sector=sector,
+                    sanctioned_amount=sanc, spent_amount=spent, status=status, source_url="x")
+
+    w = pd.DataFrame([work(i, 300000, 300000) for i in range(6)] + [work(9, 100000, 150000)])
+    pay = pd.DataFrame([dict(scheme="MPLADS", work_id=f"W{i}", constituency_id="MP-PC-10", vendor_name="ACME",
+                             paid_on=date(2024, 1, 5), amount=300000.0, source_url="x") for i in range(6)]
+                       + [dict(scheme="MPLADS", work_id="W9", constituency_id="MP-PC-10", vendor_name="Other",
+                               paid_on=date(2024, 1, 5), amount=150000.0, source_url="x")])
+    pnc = anomalies.paid_not_completed(w, pay, {"min_paid_share": 0.95, "months": 12}, date(2026, 1, 1))
+    assert len(pnc) == 1 and pnc[0]["score"] == 7          # one summary flag for the whole constituency
+    assert anomalies.paid_not_completed(w, pay, {"min_paid_share": 0.95, "months": 12}, date(2024, 6, 1)) == []
+    assert [f["entity_id"] for f in anomalies.overpaid_works(w, {"tolerance": 0})] == ["W9"]
+    cl = anomalies.payment_clusters(w, pay, {"min_works": 5, "min_total": 1000000})
+    assert len(cl) == 1 and cl[0]["score"] == 6
+    vs = anomalies.vendor_share(pay, {"min_share": 0.25, "min_payments": 5})
+    assert [json.loads(f["evidence"])["vendor"] for f in vs] == ["ACME"]
+    # fully paid works are not 'stalled'
+    w["sanctioned_on"] = date(2020, 1, 1)
+    assert anomalies.stalled_works(w, {"months": 18}, date(2026, 1, 1)) == []

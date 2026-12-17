@@ -48,7 +48,24 @@ const T = {
       unspent_funds: "Money released but mostly not spent.",
       stalled_work: "Works sanctioned long ago that are still not complete.",
       work_cost_outlier: "Works costing far more than similar works elsewhere.",
+      paid_not_completed: "Works paid in full long ago that the official record still shows as not finished.",
+      overpaid_work: "Payments against a work that add up to more than its sanctioned cost.",
+      same_day_cluster: "Many works of the same kind paid to one vendor on the same day.",
+      vendor_share: "One vendor receiving a large share of an MP's fund payments.",
     },
+    ruleTitle: {
+      price_outlier: "Price far above others", single_bid: "Only one bid", short_bid_window: "Very short tender",
+      split_purchase: "Orders split under a limit", march_rush: "March rush", vendor_concentration: "One vendor dominates",
+      unspent_funds: "Money not spent", stalled_work: "Work stalled", work_cost_outlier: "Unusually costly work",
+      paid_not_completed: "Paid but not marked complete", overpaid_work: "Paid more than sanctioned",
+      same_day_cluster: "Bulk same-day payments", vendor_share: "Large vendor share",
+    },
+    detailTitle: "MPLADS works in", tenure: "Term", worksCount: "Works", paid: "Paid", status: "Status",
+    work: "Work", sector: "Type of work", topVendors: "Who was paid most", payments: "payments", payment: "payment",
+    allWorks: "All works", flaggedOnly: "Show flagged works only", showAll: "Show all",
+    acNote: "eSAKSHI records MP fund works by Lok Sabha seat, not by assembly seat, so the works below are for the whole",
+    notSanctioned: "not yet sanctioned", inThisSeat: "in this constituency",
+    dataSourceNote: "From the MPLADS eSAKSHI portal exports. Amounts in rupees. A work can be paid in instalments.",
   },
   hi: {
     tagline: "मध्य प्रदेश में जनता का पैसा कहाँ जा रहा है — हर निर्वाचन क्षेत्र का हिसाब।",
@@ -95,7 +112,24 @@ const T = {
       unspent_funds: "राशि जारी हुई पर ज़्यादातर ख़र्च नहीं हुई।",
       stalled_work: "बहुत पहले स्वीकृत कार्य जो अब तक पूरे नहीं हुए।",
       work_cost_outlier: "ऐसे कार्य जिनकी लागत समान कार्यों से कहीं ज़्यादा है।",
+      paid_not_completed: "बहुत पहले पूरा भुगतान हो चुका, पर सरकारी रिकॉर्ड में कार्य अब भी अधूरा।",
+      overpaid_work: "किसी कार्य पर स्वीकृत राशि से ज़्यादा भुगतान।",
+      same_day_cluster: "एक ही विक्रेता को एक ही दिन एक ही तरह के कई कार्यों का भुगतान।",
+      vendor_share: "सांसद निधि के भुगतानों का बड़ा हिस्सा एक ही विक्रेता को।",
     },
+    ruleTitle: {
+      price_outlier: "क़ीमत बहुत ज़्यादा", single_bid: "सिर्फ़ एक बोली", short_bid_window: "बहुत छोटी निविदा अवधि",
+      split_purchase: "सीमा से नीचे बँटे ऑर्डर", march_rush: "मार्च की जल्दबाज़ी", vendor_concentration: "एक ही विक्रेता हावी",
+      unspent_funds: "राशि ख़र्च नहीं हुई", stalled_work: "रुका हुआ कार्य", work_cost_outlier: "असामान्य रूप से महँगा कार्य",
+      paid_not_completed: "भुगतान हुआ, पर कार्य पूरा दर्ज नहीं", overpaid_work: "स्वीकृति से ज़्यादा भुगतान",
+      same_day_cluster: "एक ही दिन थोक भुगतान", vendor_share: "एक विक्रेता का बड़ा हिस्सा",
+    },
+    detailTitle: "सांसद निधि के कार्य —", tenure: "कार्यकाल", worksCount: "कार्य", paid: "भुगतान", status: "स्थिति",
+    work: "कार्य", sector: "कार्य का प्रकार", topVendors: "सबसे ज़्यादा भुगतान किसे", payments: "भुगतान",
+    allWorks: "सभी कार्य", flaggedOnly: "सिर्फ़ फ़्लैग वाले कार्य दिखाएँ", showAll: "सभी दिखाएँ",
+    acNote: "ई-साक्षी सांसद निधि के कार्य लोकसभा सीट के हिसाब से दर्ज करता है, विधानसभा सीट के हिसाब से नहीं। इसलिए नीचे के कार्य पूरी लोकसभा सीट के हैं:",
+    notSanctioned: "अभी स्वीकृत नहीं", inThisSeat: "इस क्षेत्र में",
+    dataSourceNote: "MPLADS ई-साक्षी पोर्टल के एक्सपोर्ट से। राशि रुपये में। किसी कार्य का भुगतान किस्तों में हो सकता है।",
   },
 };
 
@@ -108,6 +142,10 @@ const t = (k) => T[lang][k] ?? T.en[k] ?? k;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const crore = (r) => (r / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 1 });
 const cr = (r) => `₹${crore(r)} ${t("crore")}`;
+const rs = (r) => (r == null ? "—" : "₹" + Math.round(r).toLocaleString("en-IN"));
+const SEV = { high: 0, medium: 1, info: 2 };
+const ev = (f) => (typeof f.evidence === "string" ? JSON.parse(f.evidence) : f.evidence || {});
+let flaggedOnly = false;
 
 async function load() {
   const get = (f) => fetch(`data/${f}`).then((r) => r.json());
@@ -116,6 +154,12 @@ async function load() {
     get("meta.json"), get("mp_parliamentary.geojson"), get("mp_assembly.geojson"),
     get("allocations.json").catch(() => []),
   ]);
+  state.payments = await get("payments.json").catch(() => []);
+  state.flags.forEach((f) => (f.ev = ev(f)));
+  state.flags.sort((a, b) => SEV[a.severity] - SEV[b.severity] || (b.score || 0) - (a.score || 0));
+  state.flagsByWork = {};
+  state.flags.forEach((f) => (state.flagsByWork[f.entity_id] ||= []).push(f));
+  state.hasData = new Set(state.works.map((w) => w.constituency_id));
   state.byId = Object.fromEntries(state.cons.map((c) => [c.id, c]));
   render();
 }
@@ -216,7 +260,7 @@ function renderMap() {
   const paths = geo.features.map((f) => {
     const d = rings(f.geometry).map((r) => "M" + r.map(px).join("L") + "Z").join("");
     const id = f.properties.id;
-    return `<path d="${d}" data-id="${id}" class="${id === selected ? "active" : ""}"><title>${esc(label(state.byId[id]))}</title></path>`;
+    return `<path d="${d}" data-id="${id}" class="${id === selected ? "active" : ""} ${state.hasData.has(id) || state.hasData.has(state.byId[id]?.pc_id) ? "has-data" : ""}"><title>${esc(label(state.byId[id]))}</title></path>`;
   });
   $("#map").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of Madhya Pradesh constituencies">${paths.join("")}</svg>`;
   $("#map").querySelectorAll("path").forEach((p) => p.addEventListener("click", () => select(p.dataset.id)));
@@ -248,8 +292,9 @@ function renderPanel() {
   const c = state.byId[selected];
   if (!c) { $("#panel").innerHTML = `<p class="muted">${t("selectPrompt")}</p>`; return; }
   const res = c.reserved === "GEN" ? t("gen") : t(c.reserved);
-  const works = state.works.filter((w) => w.constituency_id === c.id);
-  const flags = state.flags.filter((f) => works.some((w) => w.id === f.entity_id));
+  const pcId0 = c.kind === "PC" ? c.id : c.pc_id;
+  const works = state.works.filter((w) => w.constituency_id === pcId0);
+  const flags = state.flags.filter((f) => f.ev.constituency_id === pcId0);
   let extra = "";
   if (c.kind === "PC") {
     const acs = state.cons.filter((a) => a.pc_id === c.id);
@@ -266,18 +311,77 @@ function renderPanel() {
   $("#panel").innerHTML = `<h3>${esc(label(c))}</h3>
     <dl class="kv"><dt>${c.kind === "PC" ? t("lokSabha") : t("vidhanSabha")}</dt><dd>#${c.number}</dd>
     <dt>${t("reserved")}</dt><dd>${esc(res)}</dd>${alloc}${extra}</dl>
-    ${works.length ? `<p>${works.length} ${t("works")} · ${flags.length} ${t("flagsHere")}</p>` : `<p class="empty">${t("noWorks")}</p>`}`;
+    ${works.length ? `<p><a href="#detail">${works.length} ${t("works")} · ${flags.length} ${t("flagsHere")} ↓</a></p>` : `<p class="empty">${t("noWorks")}</p>`}`;
   $("#panel").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
+  renderDetail(c, works, flags);
+}
+
+// ------------------------------------------------------------ constituency detail
+function renderDetail(c, works, flags) {
+  const box = $("#detail");
+  if (!works.length) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const pc = c.kind === "PC" ? c : state.byId[c.pc_id];
+  const sum = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
+  const tenures = [...new Set(works.map((w) => w.tenure || "—"))].sort();
+  const rows = tenures.map((tn) => {
+    const ws = works.filter((w) => (w.tenure || "—") === tn);
+    return `<tr><td>${esc(tn)}</td><td class="num">${ws.length}</td><td class="num">${rs(sum(ws, "sanctioned_amount"))}</td><td class="num">${rs(sum(ws, "spent_amount"))}</td></tr>`;
+  }).join("");
+  const pays = state.payments.filter((p) => p.constituency_id === pc.id);
+  const total = sum(pays, "amount");
+  const byV = {};
+  pays.forEach((p) => { const v = (byV[p.vendor_name] ||= { amount: 0, n: 0 }); v.amount += p.amount; v.n++; });
+  const top = Object.entries(byV).sort((a, b) => b[1].amount - a[1].amount).slice(0, 6);
+  const vmax = top.length ? top[0][1].amount : 1;
+  const vendors = top.map(([v, x]) => `<li><span class="vname">${esc(v)}</span>
+      <span class="vbar"><span style="width:${(100 * x.amount / vmax).toFixed(1)}%"></span></span>
+      <span class="num">${cr(x.amount)} · ${(100 * x.amount / total).toFixed(0)}% · ${x.n} ${x.n === 1 ? t("payment") : t("payments")}</span></li>`).join("");
+  const groups = groupFlags(flags);
+  const list = works.filter((w) => !flaggedOnly || state.flagsByWork[w.id])
+    .sort((a, b) => (b.sanctioned_amount || b.estimated_cost || 0) - (a.sanctioned_amount || a.estimated_cost || 0));
+  box.innerHTML = `<h3>${t("detailTitle")} ${esc(label(pc))}</h3>
+    ${c.kind === "AC" ? `<p class="muted">${t("acNote")} ${esc(label(pc))}.</p>` : ""}
+    <div class="detail-grid">
+      <div><table class="tbl"><thead><tr><th>${t("tenure")}</th><th class="num">${t("worksCount")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div><h4>${t("topVendors")}</h4><ul class="vendors">${vendors}</ul></div>
+    </div>
+    ${groups}
+    <details class="works"><summary>${t("allWorks")} (${works.length})</summary>
+      <label class="chk"><input type="checkbox" id="flagged-only" ${flaggedOnly ? "checked" : ""}> ${t("flaggedOnly")}</label>
+      <div class="scroll"><table class="tbl"><thead><tr><th>${t("work")}</th><th>${t("sector")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th><th>${t("status")}</th></tr></thead>
+      <tbody>${list.map((w) => `<tr${state.flagsByWork[w.id] ? ' class="flagged"' : ""}><td>${esc(w.title)}<br><span class="muted id">${esc(w.id.replace("MPLADS:", ""))}${w.district ? " · " + esc(w.district) : ""}</span></td>
+        <td>${esc(w.sector || "")}</td><td class="num">${rs(w.sanctioned_amount ?? w.estimated_cost)}</td><td class="num">${rs(w.spent_amount)}</td><td>${esc(w.status || "")}</td></tr>`).join("")}</tbody></table></div>
+    </details>
+    <p class="source">${t("dataSourceNote")} <a href="https://mplads.mospi.gov.in/">eSAKSHI</a></p>`;
+  box.querySelector("#flagged-only").addEventListener("change", (e) => { flaggedOnly = e.target.checked; renderDetail(c, works, flags); box.querySelector("details.works").open = true; });
+}
+
+function flagCard(f, seat) {
+  const c = seat && state.byId[f.ev.constituency_id];
+  return `<div class="flag ${esc(f.severity)}"><span class="sev">${esc(t("sev")[f.severity] || f.severity)}</span>${c ? ` · <button type="button" class="linkish" data-go="${c.id}">${esc(label(c))}</button>` : ""}
+      <div>${esc(f.explanation)}</div>${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}</div>`;
+}
+
+function groupFlags(flags, seat = false) {
+  const by = {};
+  flags.forEach((f) => (by[f.rule] ||= []).push(f));
+  const order = Object.keys(by).sort((a, b) => SEV[by[a][0].severity] - SEV[by[b][0].severity] || by[b].length - by[a].length);
+  return order.map((r) => {
+    const fs = by[r], head = fs.slice(0, 3), rest = fs.slice(3);
+    return `<section class="fgroup"><h4>${esc(t("ruleTitle")[r] || r)} <span class="count">${fs.length}</span></h4>
+      <p class="muted">${esc(t("rules")[r] || "")}</p>${head.map((f) => flagCard(f, seat)).join("")}
+      ${rest.length ? `<details><summary>${t("showAll")} (${fs.length})</summary>${rest.map((f) => flagCard(f, seat)).join("")}</details>` : ""}</section>`;
+  }).join("");
 }
 
 // ------------------------------------------------------------ flags
 function renderFlags() {
   if (!state.flags.length) { $("#flags").innerHTML = `<p class="muted">${t("noFlags")}</p>`; return; }
-  $("#flags").innerHTML = state.flags.map((f) => {
-    const ev = typeof f.evidence === "string" ? JSON.parse(f.evidence) : f.evidence || {};
-    return `<div class="flag ${esc(f.severity)}"><span class="sev">${esc(t("sev")[f.severity] || f.severity)}</span> · <code>${esc(f.rule)}</code>
-      <div>${esc(f.explanation)}</div>${ev.source_url ? `<a href="${esc(ev.source_url)}">${t("source")}</a>` : ""}</div>`;
-  }).join("");
+  $("#flags").innerHTML = groupFlags(state.flags, true);
+  $("#flags").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    select(b.dataset.go); $("#h-map").scrollIntoView({ behavior: "smooth" });
+  }));
 }
 
 // ------------------------------------------------------------ tooltip
