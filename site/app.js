@@ -46,9 +46,9 @@ const T = {
       march_rush: "Large contracts awarded in March, the last month of the financial year.",
       vendor_concentration: "One vendor receiving most of an office's business.",
       unspent_funds: "Money released but mostly not spent.",
-      stalled_work: "Works sanctioned long ago that are still not complete.",
-      work_cost_outlier: "Works costing far more than similar works elsewhere.",
-      paid_not_completed: "Works paid in full long ago that the official record still shows as not finished.",
+      stalled_work: "Many works sanctioned over two years ago that have received little or none of their money, compared with the state average.",
+      work_cost_outlier: "Works costing at least 5 times the usual for the same type of work in Madhya Pradesh, per item where the record gives a quantity.",
+      paid_not_completed: "Many works paid in full over a year ago that the official record still shows as not finished, compared with the state average.",
       overpaid_work: "Payments against a work that add up to more than its sanctioned cost.",
       same_day_cluster: "Many works of the same kind paid to one vendor on the same day.",
       vendor_share: "One vendor receiving a large share of an MP's fund payments.",
@@ -56,7 +56,7 @@ const T = {
     ruleTitle: {
       price_outlier: "Price far above others", single_bid: "Only one bid", short_bid_window: "Very short tender",
       split_purchase: "Orders split under a limit", march_rush: "March rush", vendor_concentration: "One vendor dominates",
-      unspent_funds: "Money not spent", stalled_work: "Work stalled", work_cost_outlier: "Unusually costly work",
+      unspent_funds: "Money not spent", stalled_work: "Works stuck for two years", work_cost_outlier: "Unusually costly work",
       paid_not_completed: "Paid but not marked complete", overpaid_work: "Paid more than sanctioned",
       same_day_cluster: "Bulk same-day payments", vendor_share: "Large vendor share",
     },
@@ -67,7 +67,7 @@ const T = {
     notSanctioned: "not yet sanctioned", inThisSeat: "in this constituency",
     loading: "Loading works…", loadFailed: "Could not load this constituency's works. Please try again.",
     flagsIntro: "Across Madhya Pradesh. The strongest examples of each kind are shown; open a constituency on the map to see all of its flags.",
-    dataSourceNote: "From the MPLADS eSAKSHI portal. Amounts in rupees. A work can be paid in instalments.",
+    dataSourceNote: "From the MPLADS eSAKSHI portal. Some descriptions show as ‘????’ because that is how eSAKSHI stores text typed in Hindi. Amounts in rupees. A work can be paid in instalments.",
   },
   hi: {
     tagline: "मध्य प्रदेश में जनता का पैसा कहाँ जा रहा है — हर निर्वाचन क्षेत्र का हिसाब।",
@@ -112,9 +112,9 @@ const T = {
       march_rush: "वित्त वर्ष के आख़िरी महीने मार्च में दिए गए बड़े ठेके।",
       vendor_concentration: "किसी दफ़्तर का ज़्यादातर काम एक ही विक्रेता को।",
       unspent_funds: "राशि जारी हुई पर ज़्यादातर ख़र्च नहीं हुई।",
-      stalled_work: "बहुत पहले स्वीकृत कार्य जो अब तक पूरे नहीं हुए।",
-      work_cost_outlier: "ऐसे कार्य जिनकी लागत समान कार्यों से कहीं ज़्यादा है।",
-      paid_not_completed: "बहुत पहले पूरा भुगतान हो चुका, पर सरकारी रिकॉर्ड में कार्य अब भी अधूरा।",
+      stalled_work: "दो साल से पहले स्वीकृत कई कार्य जिन्हें बहुत कम या कोई राशि नहीं मिली, राज्य औसत की तुलना में।",
+      work_cost_outlier: "ऐसे कार्य जिनकी लागत मध्य प्रदेश में उसी तरह के कार्यों की सामान्य लागत से कम से कम 5 गुना है (मात्रा दी हो तो प्रति नग)।",
+      paid_not_completed: "एक साल से पहले पूरा भुगतान पाए कई कार्य जो सरकारी रिकॉर्ड में अब भी अधूरे हैं, राज्य औसत की तुलना में।",
       overpaid_work: "किसी कार्य पर स्वीकृत राशि से ज़्यादा भुगतान।",
       same_day_cluster: "एक ही विक्रेता को एक ही दिन एक ही तरह के कई कार्यों का भुगतान।",
       vendor_share: "सांसद निधि के भुगतानों का बड़ा हिस्सा एक ही विक्रेता को।",
@@ -122,18 +122,18 @@ const T = {
     ruleTitle: {
       price_outlier: "क़ीमत बहुत ज़्यादा", single_bid: "सिर्फ़ एक बोली", short_bid_window: "बहुत छोटी निविदा अवधि",
       split_purchase: "सीमा से नीचे बँटे ऑर्डर", march_rush: "मार्च की जल्दबाज़ी", vendor_concentration: "एक ही विक्रेता हावी",
-      unspent_funds: "राशि ख़र्च नहीं हुई", stalled_work: "रुका हुआ कार्य", work_cost_outlier: "असामान्य रूप से महँगा कार्य",
+      unspent_funds: "राशि ख़र्च नहीं हुई", stalled_work: "दो साल से अटके कार्य", work_cost_outlier: "असामान्य रूप से महँगा कार्य",
       paid_not_completed: "भुगतान हुआ, पर कार्य पूरा दर्ज नहीं", overpaid_work: "स्वीकृति से ज़्यादा भुगतान",
       same_day_cluster: "एक ही दिन थोक भुगतान", vendor_share: "एक विक्रेता का बड़ा हिस्सा",
     },
     detailTitle: "सांसद निधि के कार्य —", tenure: "कार्यकाल", worksCount: "कार्य", paid: "भुगतान", status: "स्थिति",
-    work: "कार्य", sector: "कार्य का प्रकार", topVendors: "सबसे ज़्यादा भुगतान किसे", payments: "भुगतान",
+    work: "कार्य", sector: "कार्य का प्रकार", topVendors: "सबसे ज़्यादा भुगतान किसे", payments: "भुगतान", payment: "भुगतान",
     allWorks: "सभी कार्य", flaggedOnly: "सिर्फ़ फ़्लैग वाले कार्य दिखाएँ", showAll: "सभी दिखाएँ",
     acNote: "ई-साक्षी सांसद निधि के कार्य लोकसभा सीट के हिसाब से दर्ज करता है, विधानसभा सीट के हिसाब से नहीं। इसलिए नीचे के कार्य पूरी लोकसभा सीट के हैं:",
     notSanctioned: "अभी स्वीकृत नहीं", inThisSeat: "इस क्षेत्र में",
     loading: "कार्य लोड हो रहे हैं…", loadFailed: "इस क्षेत्र के कार्य लोड नहीं हो सके। कृपया फिर कोशिश करें।",
     flagsIntro: "पूरे मध्य प्रदेश में। हर तरह के सबसे बड़े उदाहरण यहाँ हैं; किसी क्षेत्र के सारे फ़्लैग देखने के लिए नक़्शे पर उसे खोलें।",
-    dataSourceNote: "MPLADS ई-साक्षी पोर्टल से। राशि रुपये में। किसी कार्य का भुगतान किस्तों में हो सकता है।",
+    dataSourceNote: "MPLADS ई-साक्षी पोर्टल से। कुछ विवरण ‘????’ दिखते हैं क्योंकि ई-साक्षी हिंदी में लिखे पाठ को इसी रूप में रखता है। राशि रुपये में। किसी कार्य का भुगतान किस्तों में हो सकता है।",
   },
 };
 
@@ -327,7 +327,7 @@ async function loadSeat(c, pcId) {
       const d = await fetch(`data/seats/${pcId}.json`).then((r) => r.json());
       d.flags.forEach((f) => (f.ev = ev(f)));
       d.byWork = {};
-      d.flags.forEach((f) => (d.byWork[f.entity_id] ||= []).push(f));
+      d.flags.forEach((f) => [f.entity_id, ...(f.ev.works || [])].forEach((id) => (d.byWork[id] ||= []).push(f)));
       state.seatCache[pcId] = d;
     } catch (e) { box.innerHTML = `<p class="empty">${t("loadFailed")}</p>`; return; }
   }
@@ -379,7 +379,7 @@ function renderDetail(c, seat) {
 function flagCard(f, seat) {
   const c = seat && state.byId[f.ev.constituency_id];
   return `<div class="flag ${esc(f.severity)}"><span class="sev">${esc(t("sev")[f.severity] || f.severity)}</span>${c ? ` · <button type="button" class="linkish" data-go="${c.id}">${esc(label(c))}</button>` : ""}
-      <div>${esc(f.explanation)}</div>${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}</div>`;
+      <div>${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</div>${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}</div>`;
 }
 
 function groupFlags(flags, seat = false) {

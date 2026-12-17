@@ -32,10 +32,10 @@ def inr(x: float) -> str:
     return ("-₹" if neg else "₹") + s
 
 
-def _flag(entity_type, entity_id, rule, severity, score, explanation, **evidence):
+def _flag(entity_type, entity_id, rule, severity, score, explanation, hi=None, **evidence):
     return dict(entity_type=entity_type, entity_id=entity_id, rule=rule, severity=severity,
                 score=None if score is None else round(float(score), 2),
-                explanation=explanation, evidence=json.dumps(evidence, default=str))
+                explanation=explanation, explanation_hi=hi, evidence=json.dumps(evidence, default=str))
 
 
 # ---------------------------------------------------------------- purchases
@@ -154,62 +154,142 @@ def _fully_paid(w, share=0.95):
     return (w.sanctioned_amount > 0) & (w.spent_amount.fillna(0) >= share * w.sanctioned_amount)
 
 
+def _pct(x):
+    return f"{100 * x:.0f}%"
+
+
+def _compare(seat_share, state_share, ratio_for_medium=1.5):
+    """Severity from how a constituency compares with the state as a whole."""
+    return "medium" if state_share and seat_share >= ratio_for_medium * state_share else "info"
+
+
 def stalled_works(w, cfg, today: date):
-    d = w[w.sanctioned_on.notna() & ~w.status.fillna("").str.lower().isin(DONE) & ~_fully_paid(w)]
-    months = (pd.Timestamp(today) - pd.to_datetime(d.sanctioned_on)).dt.days / 30.44
-    hit = d[months >= cfg["months"]]
-    return [_flag("work", r.id, "stalled_work", "medium", months[i],
-                  f"“{r.title}” was sanctioned {months[i]:.0f} months ago, is still not marked completed, "
-                  f"and {inr(r.spent_amount if pd.notna(r.spent_amount) else 0)} of {inr(r.sanctioned_amount)} has been paid.",
-                  constituency_id=r.constituency_id, sanctioned_on=r.sanctioned_on, status=r.status,
-                  source_url=r.source_url)
-            for i, r in zip(hit.index, hit.itertuples())]
-
-
-def work_cost_outliers(w, cfg):
+    """Works sanctioned long ago on which little money has moved. Reported once per constituency,
+    compared with the state, because delay is usually a district-wide pattern, not one work's."""
+    d = w[w.sanctioned_on.notna() & (w.sanctioned_amount > 0)].copy()
+    d["age"] = (pd.Timestamp(today) - pd.to_datetime(d.sanctioned_on)).dt.days / 30.44
+    old = d[d.age >= cfg["months"]]                              # old enough to judge
+    paid_share = (old.spent_amount.fillna(0) / old.sanctioned_amount).clip(0, 1)
+    stuck = old[~old.status.fillna("").str.lower().isin(DONE) & (paid_share <= cfg["max_paid_share"])]
+    state_share = len(stuck) / len(old) if len(old) else 0
     out = []
-    d = w[w.sector.notna() & (w.sanctioned_amount > 0)]
-    for sector, g in d.groupby("sector"):
-        for idx, r in g.iterrows():
-            peers = g.drop(idx).sanctioned_amount
-            if len(peers) < cfg["min_peers"]:
-                continue
-            ratio = r.sanctioned_amount / peers.median()
-            if ratio >= cfg["medium_ratio"]:
-                out.append(_flag(
-                    "work", r.id, "work_cost_outlier", "high" if cfg.get("high_ratio") and ratio >= cfg["high_ratio"] else "medium", ratio,
-                    f"“{r.title}” cost {inr(r.sanctioned_amount)}, {ratio:.1f}× the median of {len(peers)} other "
-                    f"'{sector}' works ({inr(peers.median())}). Works differ in size, so this is a prompt to check the estimate, "
-                    "not proof of overpricing.", constituency_id=r.constituency_id, peers=len(peers),
-                    peer_median=peers.median(), source_url=r.source_url))
+    for cid, g in stuck.groupby("constituency_id"):
+        base = (old.constituency_id == cid).sum()
+        share = len(g) / base
+        if len(g) < cfg["min_works"]:
+            continue
+        unpaid = int((g.spent_amount.fillna(0) == 0).sum())
+        m = cfg["months"]
+        out.append(_flag(
+            "constituency", f"{cid}|MPLADS|stalled_work", "stalled_work", _compare(share, state_share), share,
+            f"{len(g)} of {base} works sanctioned more than {m} months ago ({_pct(share)}, state average "
+            f"{_pct(state_share)}) are not complete and have received at most half their money; "
+            f"{unpaid} have received nothing. Together they were sanctioned {inr(g.sanctioned_amount.sum())}. "
+            "Money sanctioned but not used for two years is money the area is not getting.",
+            f"{m} महीने से पहले स्वीकृत {base} में से {len(g)} कार्य ({_pct(share)}, राज्य औसत "
+            f"{_pct(state_share)}) पूरे नहीं हुए और उन्हें आधी से ज़्यादा राशि नहीं मिली; {unpaid} को कुछ भी नहीं मिला। "
+            f"इनकी कुल स्वीकृत राशि {inr(g.sanctioned_amount.sum())} है।",
+            constituency_id=cid, works=sorted(g.id), share=share, state_share=state_share,
+            total=g.sanctioned_amount.sum(), source_url=g.source_url.iloc[0]))
     return out
 
 
-# ---------------------------------------------------------------- payments against works
+# quantities written into work descriptions: "19 Tenkars", "bus-sheds at 15 places", "24 tanker"
+_UNIT = (r"(?:nos?\.?|numbers?|tankers?|tenkars?|tankars?|tanks?|places?|locations?|units?|sets?|pieces?|pcs|"
+         r"poles?|lights?|benches|bench|sheds?|hand\s*pumps?|handpumps?|tricycles?|machines?|buildings?|rooms?|"
+         r"नग|पीस|टैंकर|स्थानों|स्थान)")
+_QTY = __import__("re").compile(r"(?<![\d.x×*/])(\d{1,4})\s*-?\s*" + _UNIT + r"\b(?!\s*(?:for each|each|per))",
+                                __import__("re").I)
+_MEASURE = __import__("re").compile(r"\d+(?:\.\d+)?\s*(?:litre|liter|ltr|l\b|watt|w\b|meter|metre|mtr|m\b|feet|ft|"
+                                    r"mm|kg|kva|hp|inch|×|x|\*)", __import__("re").I)
+_VILLAGES = __import__("re").compile(r"(?:village(?:\s*name)?|gram|ग्राम)\s*[-:]\s*([^\n]+)", __import__("re").I)
+
+
+def quantity(text) -> int | None:
+    """Best guess at how many items a work description covers, or None."""
+    if not isinstance(text, str):
+        return None
+    t = _MEASURE.sub(" ", text)
+    q = sum(int(m.group(1)) for m in _QTY.finditer(t) if 1 <= int(m.group(1)) <= 500)
+    if q > 1:
+        return q
+    m = _VILLAGES.search(text)
+    if m:
+        names = [x for x in m.group(1).split(",") if x.strip()]
+        if len(names) > 1:
+            return len(names)
+    return None
+
+
+def work_cost_outliers(w, cfg):
+    """A work whose cost per item is far above the usual for its type. Quantities are read from the
+    description where given; a cost that is an exact multiple of the usual price is taken to be
+    several items and not flagged."""
+    import numpy as np
+    d = w[w.sector.notna() & (w.sanctioned_amount > 0)].copy()
+    d["sanctioned_amount"] = d.sanctioned_amount.astype(float)
+    d["qty"] = pd.to_numeric(d.title.map(quantity), errors="coerce")
+    d["unit"] = d.sanctioned_amount / d.qty.fillna(1)
+    g = d.groupby("sector").unit
+    d["median"], d["peers"] = g.transform("median"), g.transform("size") - 1
+    d["ratio"] = d.unit / d["median"]
+    k = d.sanctioned_amount / d["median"]
+    multiple = d.qty.isna() & (k >= 2) & ((k - k.round()).abs() <= cfg["multiple_tolerance"])
+    lg = np.log(d.unit)
+    mid = lg.groupby(d.sector).transform("median")
+    mad = (lg - mid).abs().groupby(d.sector).transform("median")
+    # when every peer costs the same (MAD 0), anything above them is as unusual as it gets
+    d["z"] = np.where(mad > 0, (lg - mid) / (1.4826 * mad.where(mad > 0, 1)), np.where(lg > mid, np.inf, 0))
+    hit = d[(d.peers >= cfg["min_peers"]) & (d.ratio >= cfg["min_ratio"]) & (d.sanctioned_amount >= cfg["min_amount"])
+            & (d.z >= cfg["robust_z"]) & ~multiple]
+    out = []
+    for r in hit.itertuples():
+        per = f" for {int(r.qty)} items ({inr(r.unit)} each)" if pd.notna(r.qty) else ""
+        per_hi = f" ({int(r.qty)} नग, {inr(r.unit)} प्रति नग)" if pd.notna(r.qty) else ""
+        out.append(_flag(
+            "work", r.id, "work_cost_outlier", "medium", r.ratio,
+            f"“{r.title}” was sanctioned {inr(r.sanctioned_amount)}{per}, {r.ratio:.0f}× the usual "
+            f"{inr(r.median)} for '{r.sector}' across {int(r.peers)} works in Madhya Pradesh. The record does not "
+            "say what makes it so much larger; the estimate and what was delivered are worth checking.",
+            f"“{r.title}” के लिए {inr(r.sanctioned_amount)}{per_hi} स्वीकृत हुए — मध्य प्रदेश के {int(r.peers)} "
+            f"'{r.sector}' कार्यों की सामान्य लागत {inr(r.median)} का {r.ratio:.0f} गुना। रिकॉर्ड में इसका कारण "
+            "नहीं लिखा है; अनुमान और आपूर्ति की जाँच होनी चाहिए।",
+            constituency_id=r.constituency_id, quantity=None if pd.isna(r.qty) else int(r.qty), unit_cost=r.unit,
+            peer_median=r.median, peers=int(r.peers), source_url=r.source_url))
+    return out
+
 
 def paid_not_completed(w, pay, cfg, today: date):
     """Works paid (almost) in full long ago whose official status still says they are not finished.
-    This is usually a record-keeping pattern across a whole constituency, so it is reported once per
-    constituency and scheme, with the works listed in the evidence, rather than once per work."""
+    Reported once per constituency and compared with the state."""
     if pay.empty:
         return []
     last = pd.to_datetime(pay.groupby("work_id").paid_on.max())
-    d = w[_fully_paid(w, cfg["min_paid_share"]) & ~w.status.fillna("").str.lower().isin(DONE)].copy()
-    d["last_paid"] = d.id.map(last)
-    d = d[d.last_paid.notna()]
-    d = d[(pd.Timestamp(today) - d.last_paid).dt.days / 30.44 >= cfg["months"]]
+    paid = w[_fully_paid(w, cfg["min_paid_share"])].copy()
+    paid["last_paid"] = paid.id.map(last)
+    paid = paid[paid.last_paid.notna() & ((pd.Timestamp(today) - paid.last_paid).dt.days / 30.44 >= cfg["months"])]
+    d = paid[~paid.status.fillna("").str.lower().isin(DONE)]
+    state_share = len(d) / len(paid) if len(paid) else 0
     out = []
     for (cid, scheme), g in d.groupby(["constituency_id", "scheme"]):
-        statuses = ", ".join(f"‘{k}’ ({v})" for k, v in g.status.value_counts().items())
+        base = (paid.constituency_id == cid).sum()
+        share = len(g) / base
+        if len(g) < cfg["min_works"]:
+            continue
         oldest = g.last_paid.min().date()
+        m = cfg["months"]
         out.append(_flag(
-            "constituency", f"{cid}|{scheme}|paid_not_completed", "paid_not_completed", "medium", len(g),
-            f"{len(g)} {scheme} works worth {inr(g.spent_amount.sum())} were paid in full more than "
-            f"{cfg['months']} months ago (the oldest on {oldest}) but are still not marked completed. "
-            f"Official status: {statuses}. Either the works are finished and the records were never "
-            "updated, or money was released before completion. Each can be checked on the ground.",
-            constituency_id=cid, works=sorted(g.id), total=g.spent_amount.sum(), oldest_payment=oldest,
-            source_url=g.source_url.iloc[0]))
+            "constituency", f"{cid}|{scheme}|paid_not_completed", "paid_not_completed",
+            _compare(share, state_share), share,
+            f"{len(g)} of {base} works paid in full more than {m} months ago ({_pct(share)}, state average "
+            f"{_pct(state_share)}) are still not marked complete; together {inr(g.spent_amount.sum())}, the oldest "
+            f"paid on {oldest}. Either the records were never updated, or money was released before the work "
+            "was done. Each can be checked on the ground.",
+            f"{m} महीने से पहले पूरा भुगतान पाए {base} में से {len(g)} कार्य ({_pct(share)}, राज्य औसत "
+            f"{_pct(state_share)}) अब भी पूरे दर्ज नहीं हैं; कुल {inr(g.spent_amount.sum())}, सबसे पुराना भुगतान "
+            f"{oldest} को। या तो रिकॉर्ड अपडेट नहीं हुआ, या काम पूरा होने से पहले पैसा जारी हुआ।",
+            constituency_id=cid, works=sorted(g.id), share=share, state_share=state_share,
+            total=g.spent_amount.sum(), oldest_payment=oldest, source_url=g.source_url.iloc[0]))
     return out
 
 
@@ -219,27 +299,40 @@ def overpaid_works(w, cfg):
           & (extra >= cfg.get("min_amount", 0))]
     return [_flag("work", r.id, "overpaid_work", "high", r.spent_amount / r.sanctioned_amount,
                   f"“{r.title}”: payments of {inr(r.spent_amount)} exceed the sanctioned {inr(r.sanctioned_amount)}.",
+                  f"“{r.title}”: {inr(r.spent_amount)} का भुगतान, स्वीकृत {inr(r.sanctioned_amount)} से ज़्यादा।",
                   constituency_id=r.constituency_id, source_url=r.source_url)
             for r in d.itertuples()]
 
 
 def payment_clusters(w, pay, cfg):
-    """Many works of the same kind paid to the same vendor on the same day."""
+    """Large batches of works of one kind paid to one vendor on the same day. One flag per
+    constituency, vendor and type of work, listing every such day."""
     if pay.empty:
         return []
     d = pay.merge(w[["id", "sector"]], left_on="work_id", right_on="id", suffixes=("", "_w"))
+    days = (d.groupby(["constituency_id", "vendor_name", "sector", "paid_on"])
+             .agg(works=("work_id", "nunique"), total=("amount", "sum"), ids=("work_id", lambda x: sorted(set(x))),
+                  src=("source_url", "first")).reset_index())
+    days = days[(days.works >= cfg["min_works"]) & (days.total >= cfg["min_total"])]
     out = []
-    for (cid, vendor, sector, day), g in d.groupby(["constituency_id", "vendor_name", "sector", "paid_on"]):
-        n, total = g.work_id.nunique(), g.amount.sum()
-        if n < cfg["min_works"] or total < cfg["min_total"]:
-            continue
+    for (cid, vendor, sector), g in days.groupby(["constituency_id", "vendor_name", "sector"]):
+        n, total = int(g.works.sum()), g.total.sum()
+        g = g.sort_values("total", ascending=False)
+        top = g.iloc[0]
+        when = (f"on {top.paid_on}" if len(g) == 1 else
+                f"on {len(g)} days (largest: {top.paid_on}, {int(top.works)} works, {inr(top.total)})")
+        when_hi = (f"{top.paid_on} को" if len(g) == 1 else f"{len(g)} दिनों में (सबसे बड़ा: {top.paid_on}, "
+                   f"{int(top.works)} कार्य, {inr(top.total)})")
         out.append(_flag(
-            "payment_cluster", f"{cid}|{vendor}|{sector}|{day}", "same_day_cluster", "info", n,
-            f"{vendor} was paid {inr(total)} on {day} for {n} separate ‘{sector}’ works. Each work may be a "
-            "different village, so this can be normal bulk supply; it is worth checking that every item was "
-            "delivered and installed where the record says.",
-            constituency_id=cid, vendor=vendor, sector=sector, date=day, works=sorted(g.work_id.unique()),
-            total=total, source_url=g.source_url.iloc[0]))
+            "payment_cluster", f"{cid}|{vendor}|{sector}", "same_day_cluster", "info", n,
+            f"{vendor} was paid {inr(total)} for {n} separate ‘{sector}’ works in same-day batches {when}. Bulk "
+            "supply to many villages can be normal; it is worth checking that each item reached the place "
+            "the record names.",
+            f"{vendor} को ‘{sector}’ के {n} अलग-अलग कार्यों के लिए एक ही दिन के बैचों में {inr(total)} मिले, {when_hi}। "
+            "कई गाँवों में थोक आपूर्ति सामान्य हो सकती है; जाँचना चाहिए कि हर सामान रिकॉर्ड में लिखी जगह पहुँचा।",
+            constituency_id=cid, vendor=vendor, sector=sector, total=total,
+            days=[{"date": str(r.paid_on), "works": int(r.works), "total": r.total} for r in g.itertuples()],
+            works=sorted({i for ids in g.ids for i in ids}), source_url=top.src))
     return out
 
 
@@ -258,6 +351,9 @@ def vendor_share(pay, cfg):
                     f"{vendor} received {share:.0%} of all {scheme} payments in this constituency "
                     f"({inr(r.amount)} in {int(r.n)} payments out of {inr(total)}). A large share is not wrong in "
                     "itself; it is a reason to ask how vendors were chosen.",
+                    f"इस क्षेत्र में {scheme} के कुल भुगतान का {share:.0%} {vendor} को मिला ({inr(total)} में से "
+                    f"{inr(r.amount)}, {int(r.n)} भुगतान)। बड़ा हिस्सा अपने आप में ग़लत नहीं, पर यह पूछने का कारण है "
+                    "कि विक्रेता कैसे चुने गए।",
                     constituency_id=cid, vendor=vendor, amount=r.amount, payments=int(r.n), total=total,
                     source_url=g.source_url.iloc[0]))
     return out
@@ -283,11 +379,11 @@ def run(con, today: date | None = None) -> pd.DataFrame:
              + paid_not_completed(w, pay, cfg["paid_not_completed"], today) + overpaid_works(w, cfg["overpaid_work"])
              + payment_clusters(w, pay, cfg["same_day_cluster"]) + vendor_share(pay, cfg["vendor_share"]))
     df = pd.DataFrame(flags, columns=["entity_type", "entity_id", "rule", "severity", "score",
-                                      "explanation", "evidence"])
+                                      "explanation", "explanation_hi", "evidence"])
     con.execute("DELETE FROM flag")
     if len(df):
         con.register("new_flags", df)
-        con.execute("INSERT INTO flag (entity_type, entity_id, rule, severity, score, explanation, evidence) "
+        con.execute("INSERT INTO flag (entity_type, entity_id, rule, severity, score, explanation, explanation_hi, evidence) "
                     "SELECT * FROM new_flags")
         con.unregister("new_flags")
     return df

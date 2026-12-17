@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS flag (
     severity     TEXT NOT NULL,          -- info | medium | high
     score        DOUBLE,
     explanation  TEXT NOT NULL,
+    explanation_hi TEXT,                -- Hindi version, shown when the site is in Hindi
     evidence     JSON,
     created_at   TIMESTAMP DEFAULT current_timestamp,
     PRIMARY KEY (entity_type, entity_id, rule)

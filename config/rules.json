@@ -32,18 +32,24 @@
     "min_released": 1000000
   },
   "stalled_work": {
-    "months": 18
+    "months": 24,
+    "max_paid_share": 0.5,
+    "min_works": 5,
+    "_note": "90% of completed MPLADS works in MP finish within 24 months of sanction. One summary per constituency; 'medium' when its share is at least 1.5x the state's."
   },
   "work_cost_outlier": {
     "min_peers": 8,
-    "medium_ratio": 2.5,
-    "high_ratio": null,
-    "_note": "No 'high' level: eSAKSHI gives no quantities, so one work can be several items. Set high_ratio only for data with units."
+    "min_ratio": 5,
+    "min_amount": 1000000,
+    "robust_z": 3.5,
+    "multiple_tolerance": 0.02,
+    "_note": "Cost per item (quantity read from the description where given) against the state median for the same type of work. Exact multiples of the usual price are treated as several items."
   },
   "paid_not_completed": {
     "min_paid_share": 0.95,
     "months": 12,
-    "_note": "eSAKSHI: sanctioned works are generally to be completed within one year."
+    "min_works": 5,
+    "_note": "eSAKSHI: sanctioned works are generally to be completed within one year. One summary per constituency."
   },
   "overpaid_work": {
     "tolerance": 0.01,
@@ -51,8 +57,8 @@
     "_note": "Ignore rounding: flag only when payments exceed the sanction by more than 1% and at least ₹1,000."
   },
   "same_day_cluster": {
-    "min_works": 5,
-    "min_total": 1000000
+    "min_works": 20,
+    "min_total": 2500000
   },
   "vendor_share": {
     "min_share": 0.25,

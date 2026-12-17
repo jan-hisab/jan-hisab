@@ -60,10 +60,7 @@ def test_flags_on_synthetic_data(con):
     assert len(by_rule["price_outlier"]) == 1
     # four almirah orders just under the limit from one vendor
     assert len(by_rule["split_purchase"]) == 4
-    # Indore road sanctioned 2023 still in progress; Ujjain 75 lakh road both stalled and a cost outlier
-    stalled = {w.split(":")[1] for w in by_rule["stalled_work"]}
-    assert stalled == {"W3", "W10"}
-    assert "MPLADS:W10" in by_rule["work_cost_outlier"]
+    # works rules need state-wide volumes; they are tested in test_works_rules
 
 
 def test_templates_map_every_column():
@@ -138,17 +135,44 @@ def test_payment_rules(con):
                              paid_on=date(2024, 1, 5), amount=300000.0, source_url="x") for i in range(6)]
                        + [dict(scheme="MPLADS", work_id="W9", constituency_id="MP-PC-10", vendor_name="Other",
                                paid_on=date(2024, 1, 5), amount=150000.0, source_url="x")])
-    pnc = anomalies.paid_not_completed(w, pay, {"min_paid_share": 0.95, "months": 12}, date(2026, 1, 1))
-    assert len(pnc) == 1 and pnc[0]["score"] == 7          # one summary flag for the whole constituency
-    assert anomalies.paid_not_completed(w, pay, {"min_paid_share": 0.95, "months": 12}, date(2024, 6, 1)) == []
+    pcfg = {"min_paid_share": 0.95, "months": 12, "min_works": 5}
+    pnc = anomalies.paid_not_completed(w, pay, pcfg, date(2026, 1, 1))
+    assert len(pnc) == 1 and len(json.loads(pnc[0]["evidence"])["works"]) == 7   # one summary per constituency
+    assert pnc[0]["explanation_hi"]
+    assert anomalies.paid_not_completed(w, pay, pcfg, date(2024, 6, 1)) == []
     assert [f["entity_id"] for f in anomalies.overpaid_works(w, {"tolerance": 0.01, "min_amount": 1000})] == ["W9"]
     cl = anomalies.payment_clusters(w, pay, {"min_works": 5, "min_total": 1000000})
     assert len(cl) == 1 and cl[0]["score"] == 6
+    assert anomalies.payment_clusters(w, pay, {"min_works": 20, "min_total": 1000000}) == []
     vs = anomalies.vendor_share(pay, {"min_share": 0.25, "min_payments": 5})
     assert [json.loads(f["evidence"])["vendor"] for f in vs] == ["ACME"]
     # fully paid works are not 'stalled'
     w["sanctioned_on"] = date(2020, 1, 1)
-    assert anomalies.stalled_works(w, {"months": 18}, date(2026, 1, 1)) == []
+    assert anomalies.stalled_works(w, {"months": 24, "max_paid_share": 0.5, "min_works": 1}, date(2026, 1, 1)) == []
+
+
+def test_works_rules():
+    import pandas as pd
+
+    def work(i, amount, title="Water tanker", cid="MP-PC-10", spent=0, status="vendor identification",
+             on=date(2023, 1, 1)):
+        return dict(id=f"W{i}", scheme="MPLADS", constituency_id=cid, title=title, sector="9.12 Tankers",
+                    sanctioned_amount=amount, spent_amount=spent, status=status, sanctioned_on=on, source_url="x")
+
+    rows = [work(i, 160000, cid="MP-PC-01", spent=160000, status="work completed") for i in range(40)]
+    rows += [work(100, 160000 * 19, "Janpad Bajna 19 Tenkars"),          # quantity in the text: fine
+             work(101, 160000 * 12),                                    # exact multiple of the usual: fine
+             work(102, 26756840, "Water tanker with drinking water plant")]   # no explanation: flagged
+    rows += [work(200 + i, 300000) for i in range(6)]                   # old, nothing paid
+    w = pd.DataFrame(rows)
+    assert anomalies.quantity("Janpad Bajna 19 Tenkars") == 19
+    assert anomalies.quantity("Tanker 5000 Litre, filter 30 litre x 11 nos for each tanker") is None
+    assert anomalies.quantity("AS PER LIST ATTACHED VILLAGE NAME -BARBAI,BARRI,TENKU") == 3
+    cost = anomalies.work_cost_outliers(w, {"min_peers": 8, "min_ratio": 5, "min_amount": 1000000,
+                                            "robust_z": 3.5, "multiple_tolerance": 0.02})
+    assert [f["entity_id"] for f in cost] == ["W102"]
+    st = anomalies.stalled_works(w, {"months": 24, "max_paid_share": 0.5, "min_works": 5}, date(2026, 1, 1))
+    assert len(st) == 1 and st[0]["entity_id"] == "MP-PC-10|MPLADS|stalled_work" and st[0]["severity"] == "medium"
 
 
 def test_export_writes_one_file_per_seat(con, tmp_path):
