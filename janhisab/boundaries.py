@@ -37,11 +37,16 @@ def resolve(con, name: str, kind: str) -> str | None:
     transliteration), so compare on a normalised key.
     """
     key = _norm(name)
+    key = ALIASES.get(key, key)
     rows = con.execute("SELECT id, name FROM constituency WHERE kind = ?", [kind]).fetchall()
     for cid, cname in rows:
         if _norm(cname) == key:
             return cid
     return None
+
+
+# Spellings used by official portals that differ from the boundary data.
+ALIASES = {"mandsour": "mandsaur", "narmadapuram": "hoshangabad"}
 
 
 def _norm(s: str) -> str:

@@ -6,6 +6,7 @@
   import-purchases FILE --source GEM|CPPP|MPTENDERS|RTI [--lakhs] [--url URL]
   import-benchmarks FILE
   import-esakshi-limit FILE --as-of YYYY-MM-DD   eSAKSHI 'Allocated Limit for Hon'ble MPs' export
+  fetch-esakshi [--state S] [--from-raw DIR]   download all MPLADS works/payments for a state live
   import-esakshi-works FILE [FILE ...]          eSAKSHI works recommended/sanctioned/completed/expenditure CSVs
   fetch-state-mplads           MPLADS state totals for MP from data.gov.in
   categorise                   re-run item categorisation after editing config/categories.json
@@ -38,6 +39,8 @@ def main(argv=None):
     b = sub.add_parser("import-benchmarks"); b.add_argument("file")
     el = sub.add_parser("import-esakshi-limit"); el.add_argument("file"); el.add_argument("--as-of", required=True)
     ew = sub.add_parser("import-esakshi-works"); ew.add_argument("files", nargs="+")
+    fe = sub.add_parser("fetch-esakshi"); fe.add_argument("--state", default="Madhya Pradesh")
+    fe.add_argument("--from-raw", help="reload a saved raw snapshot folder instead of downloading")
     sub.add_parser("fetch-state-mplads")
     sub.add_parser("categorise")
     sub.add_parser("flags")
@@ -67,6 +70,12 @@ def main(argv=None):
     elif a.cmd == "import-esakshi-works":
         r = esakshi.import_works_exports(con, a.files)
         print(f"Loaded {r['works']} works and {r['payments_loaded']} payments.", {k: v for k, v in r.items() if k not in ("works", "payments_loaded")})
+    elif a.cmd == "fetch-esakshi":
+        from .ingest import esakshi_api
+        r = (esakshi_api.load_raw(con, a.from_raw, a.state) if a.from_raw
+             else esakshi_api.load(con, esakshi_api.fetch(a.state), a.state))
+        print(f"Loaded {r['works']} works, {r['payments_loaded']} payments, {r['allocations']} MP limits.",
+              "Unmatched:", r["unmatched"] or "none")
     elif a.cmd == "fetch-state-mplads":
         print(f"Loaded {datagovin.import_mplads_statewise(con)} years of MPLADS state totals from data.gov.in.")
     elif a.cmd == "categorise":
