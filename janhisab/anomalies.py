@@ -164,14 +164,19 @@ def _compare(seat_share, state_share, ratio_for_medium=1.5):
     return "medium" if state_share and seat_share >= ratio_for_medium * state_share else "info"
 
 
+def _stuck_sets(w, cfg, today):
+    """(works old enough to judge, those of them that are stuck)."""
+    d = w[w.sanctioned_on.notna() & (w.sanctioned_amount > 0)].copy()
+    d["age"] = (pd.Timestamp(today) - pd.to_datetime(d.sanctioned_on)).dt.days / 30.44
+    old = d[d.age >= cfg["months"]]
+    paid_share = (old.spent_amount.fillna(0) / old.sanctioned_amount).clip(0, 1)
+    return old, old[~old.status.fillna("").str.lower().isin(DONE) & (paid_share <= cfg["max_paid_share"])]
+
+
 def stalled_works(w, cfg, today: date):
     """Works sanctioned long ago on which little money has moved. Reported once per constituency,
     compared with the state, because delay is usually a district-wide pattern, not one work's."""
-    d = w[w.sanctioned_on.notna() & (w.sanctioned_amount > 0)].copy()
-    d["age"] = (pd.Timestamp(today) - pd.to_datetime(d.sanctioned_on)).dt.days / 30.44
-    old = d[d.age >= cfg["months"]]                              # old enough to judge
-    paid_share = (old.spent_amount.fillna(0) / old.sanctioned_amount).clip(0, 1)
-    stuck = old[~old.status.fillna("").str.lower().isin(DONE) & (paid_share <= cfg["max_paid_share"])]
+    old, stuck = _stuck_sets(w, cfg, today)
     state_share = len(stuck) / len(old) if len(old) else 0
     out = []
     for cid, g in stuck.groupby("constituency_id"):
@@ -239,6 +244,7 @@ def work_cost_outliers(w, cfg):
     d["unit"] = d.sanctioned_amount / d.qty.fillna(1)
     g = d.groupby("sector").unit
     d["median"], d["peers"] = g.transform("median"), g.transform("size") - 1
+    d["p10"], d["p90"] = g.transform(lambda x: x.quantile(.1)), g.transform(lambda x: x.quantile(.9))
     d["ratio"] = d.unit / d["median"]
     k = d.sanctioned_amount / d["median"]
     multiple = d.qty.isna() & (k >= 2) & ((k - k.round()).abs() <= cfg["multiple_tolerance"])
@@ -279,8 +285,17 @@ def work_cost_outliers(w, cfg):
             f"'{r.sector}' कार्यों की सामान्य लागत {inr(r.median)} का {r.ratio:.0f} गुना। रिकॉर्ड में इसका कारण "
             "नहीं लिखा है, और मात्रा या विवरण न होना भी अंतर का कारण हो सकता है। अनुमान और आपूर्ति देखना उपयोगी होगा।",
             constituency_id=r.constituency_id, quantity=None if pd.isna(r.qty) else int(r.qty), unit_cost=r.unit,
-            peer_median=r.median, peers=int(r.peers), source_url=r.source_url))
+            peer_median=r.median, peer_p10=r.p10, peer_p90=r.p90, peers=int(r.peers), source_url=r.source_url))
     return out
+
+
+def _pnc_sets(w, pay, cfg, today):
+    """(works fully paid long enough ago, those of them still not marked complete)."""
+    last = pd.to_datetime(pay.groupby("work_id").paid_on.max())
+    paid = w[_fully_paid(w, cfg["min_paid_share"])].copy()
+    paid["last_paid"] = paid.id.map(last)
+    paid = paid[paid.last_paid.notna() & ((pd.Timestamp(today) - paid.last_paid).dt.days / 30.44 >= cfg["months"])]
+    return paid, paid[~paid.status.fillna("").str.lower().isin(DONE)]
 
 
 def paid_not_completed(w, pay, cfg, today: date):
@@ -288,11 +303,7 @@ def paid_not_completed(w, pay, cfg, today: date):
     Reported once per constituency and compared with the state."""
     if pay.empty:
         return []
-    last = pd.to_datetime(pay.groupby("work_id").paid_on.max())
-    paid = w[_fully_paid(w, cfg["min_paid_share"])].copy()
-    paid["last_paid"] = paid.id.map(last)
-    paid = paid[paid.last_paid.notna() & ((pd.Timestamp(today) - paid.last_paid).dt.days / 30.44 >= cfg["months"])]
-    d = paid[~paid.status.fillna("").str.lower().isin(DONE)]
+    paid, d = _pnc_sets(w, pay, cfg, today)
     state_share = len(d) / len(paid) if len(paid) else 0
     out = []
     for (cid, scheme), g in d.groupby(["constituency_id", "scheme"]):
@@ -385,6 +396,40 @@ def vendor_share(pay, cfg):
                     "विक्रेता का चयन क्रियान्वयन एजेंसी करती है; रिकॉर्ड में चयन का तरीका नहीं है।",
                     constituency_id=cid, vendor=vendor, amount=r.amount, payments=int(r.n), total=total,
                     source_url=g.source_url.iloc[0]))
+    return out
+
+
+# ---------------------------------------------------------------- per-seat measures for maps and charts
+
+def seat_metrics(w, pay, cfg, today: date) -> dict:
+    """The measures the site maps and ranks, per constituency and for the state ('_state'), worked out
+    the same way the flag rules work them out."""
+    w = w[w.constituency_id.notna()]
+    pay = pay.copy()
+    pay["paid_on"] = pd.to_datetime(pay.paid_on).dt.date
+    pold, pnc = _pnc_sets(w, pay, cfg["paid_not_completed"], today) if len(pay) else (w.iloc[:0], w.iloc[:0])
+    sold, stuck = _stuck_sets(w, cfg["stalled_work"], today)
+    out = {}
+
+    def one(key, ww, pp, a, b, c, d):
+        sanc = ww[ww.sanctioned_amount > 0]
+        vend = pp.groupby("vendor_name").amount.sum().sort_values(ascending=False)
+        paid = float(pp.amount.sum())
+        out[key] = {
+            "recommended": float(ww.estimated_cost.fillna(0).sum()), "recommended_n": int(ww.estimated_cost.notna().sum()),
+            "sanctioned": float(sanc.sanctioned_amount.sum()), "sanctioned_n": int(len(sanc)),
+            "paid": paid, "paid_n": int(pp.work_id.nunique()),
+            "completed": float(ww[ww.status.fillna("").str.lower().isin(DONE)].spent_amount.fillna(0).sum()),
+            "completed_n": int(ww.status.fillna("").str.lower().isin(DONE).sum()),
+            "pnc_n": int(len(b)), "pnc_base": int(len(a)), "pnc_share": len(b) / len(a) if len(a) else None,
+            "stuck_n": int(len(d)), "stuck_base": int(len(c)), "stuck_share": len(d) / len(c) if len(c) else None,
+            "top_vendor": vend.index[0] if len(vend) else None,
+            "top_vendor_share": float(vend.iloc[0] / paid) if paid else None,
+        }
+    one("_state", w, pay, pold, pnc, sold, stuck)
+    for cid, ww in w.groupby("constituency_id"):
+        one(cid, ww, pay[pay.constituency_id == cid], pold[pold.constituency_id == cid], pnc[pnc.constituency_id == cid],
+            sold[sold.constituency_id == cid], stuck[stuck.constituency_id == cid])
     return out
 
 

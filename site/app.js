@@ -71,6 +71,29 @@ const T = {
     loading: "Loading works…", loadFailed: "Could not load this constituency's works. Please try again.",
     flagsIntro: "Across Madhya Pradesh, generated automatically by published rules. The strongest examples of each kind are shown; open a constituency on the map to see all of its flags. Under MPLADS the MP recommends works; the district authority sanctions them and implementing agencies execute and pay for them. A flag on a constituency is not a statement about the MP.",
     dataSourceNote: "From the MPLADS eSAKSHI portal. Some descriptions show as ‘????’ because that is how eSAKSHI stores text typed in Hindi. Amounts in rupees. A work can be paid in instalments.",
+    glanceTitle: "MP funds in Madhya Pradesh", glanceSub: "29 Lok Sabha seats · 17th & 18th Lok Sabha (2019 onward)",
+    pipeTitle: "Where the money is",
+    tileSanc: "Sanctioned", tilePaid: "Paid out", tileDone: "Works marked complete", tilePnc: "Paid in full, not marked complete",
+    worksN: "works", ofSanc: "of sanctioned", ofWorks: "of", pncSub: "works paid in full over a year ago",
+    stage: { recommended: "Recommended by MP", sanctioned: "Sanctioned by district", paid: "Paid out", completed: "Spent on completed works" },
+    ofPrev: "of previous step",
+    mapTitle: "Compare constituencies", rankTitle: "All 29 seats, ranked", stateAvg: "State average", noData: "No data",
+    metric: { pnc: "Paid, not complete", stuck: "Stuck works", paid: "Money paid", vendor: "Top payee share", done: "Works complete" },
+    metricDesc: {
+      pnc: "% of works paid in full over a year ago still not marked complete",
+      stuck: "% of works sanctioned 2+ years ago with ≤ half paid and not complete",
+      paid: "Total paid out, ₹ crore",
+      vendor: "% of all payments that went to the single largest payee (as named in eSAKSHI)",
+      done: "% of sanctioned works marked complete",
+    },
+    acShade: "Assembly seats take their Lok Sabha seat's colour.",
+    compareTitle: "Compared with the other 28 seats", compareNote: "Each dot is a seat · line = state average",
+    sectorsTitle: "Sanctioned for", other: "Other", monthlyTitle: "Payments by month",
+    thisSeat: "This seat", thisWork: "This work", usual: "usual range", typical: "typical", perItem: "per item",
+    ofPays: "of this seat's payments", daysN: "days", flagsSub: 'A flag is a question, not an accusation, and not a statement about the MP. <a href="about.html#flags">How flags work</a>',
+    fundsTitle: "Year by year: released vs spent",
+    footer: 'Data: <a href="https://mplads.mospi.gov.in/">MPLADS eSAKSHI</a>. Contains data from the Ministry of Statistics and Programme Implementation, Government of India. State totals: <a href="https://data.gov.in/government-open-data-license-india">data.gov.in</a> (GODL). Maps: <a href="https://github.com/datameet/maps">DataMeet</a>. Not affiliated with any government body, party or candidate.',
+    showTableShort: "Table",
   },
   hi: {
     tagline: "मध्य प्रदेश में जनता का पैसा कहाँ जा रहा है — हर निर्वाचन क्षेत्र का हिसाब।",
@@ -140,34 +163,95 @@ const T = {
     loading: "कार्य लोड हो रहे हैं…", loadFailed: "इस क्षेत्र के कार्य लोड नहीं हो सके। कृपया फिर कोशिश करें।",
     flagsIntro: "पूरे मध्य प्रदेश में, प्रकाशित नियमों से अपने आप बने। हर तरह के सबसे बड़े उदाहरण यहाँ हैं; किसी क्षेत्र के सारे फ़्लैग देखने के लिए नक़्शे पर उसे खोलें। MPLADS में सांसद कार्यों की अनुशंसा करते हैं; स्वीकृति ज़िला प्राधिकारी देते हैं और क्रियान्वयन एजेंसियाँ कार्य कराती व भुगतान करती हैं। किसी क्षेत्र पर फ़्लैग सांसद के बारे में टिप्पणी नहीं है।",
     dataSourceNote: "MPLADS ई-साक्षी पोर्टल से। कुछ विवरण ‘????’ दिखते हैं क्योंकि ई-साक्षी हिंदी में लिखे पाठ को इसी रूप में रखता है। राशि रुपये में। किसी कार्य का भुगतान किस्तों में हो सकता है।",
+    glanceTitle: "मध्य प्रदेश में सांसद निधि", glanceSub: "29 लोकसभा सीटें · 17वीं व 18वीं लोकसभा (2019 से)",
+    pipeTitle: "पैसा किस चरण में है",
+    tileSanc: "स्वीकृत", tilePaid: "भुगतान हुआ", tileDone: "पूर्ण दर्ज कार्य", tilePnc: "पूरा भुगतान, पर पूर्ण दर्ज नहीं",
+    worksN: "कार्य", ofSanc: "स्वीकृत राशि का", ofWorks: "में से", pncSub: "कार्य जिनका पूरा भुगतान एक साल से पहले हुआ",
+    stage: { recommended: "सांसद द्वारा अनुशंसित", sanctioned: "ज़िले द्वारा स्वीकृत", paid: "भुगतान हुआ", completed: "पूर्ण कार्यों पर ख़र्च" },
+    ofPrev: "पिछले चरण का",
+    mapTitle: "क्षेत्रों की तुलना करें", rankTitle: "सभी 29 सीटें, क्रम से", stateAvg: "प्रदेश औसत", noData: "डेटा नहीं",
+    metric: { pnc: "भुगतान हुआ, पूर्ण नहीं", stuck: "अटके कार्य", paid: "कुल भुगतान", vendor: "सबसे बड़े प्राप्तकर्ता का हिस्सा", done: "पूर्ण कार्य" },
+    metricDesc: {
+      pnc: "एक साल से पहले पूरा भुगतान पाए कार्यों में से कितने % अब भी पूर्ण दर्ज नहीं",
+      stuck: "2+ साल पहले स्वीकृत कार्यों में से कितने % को आधा या कम पैसा मिला और पूरे नहीं हुए",
+      paid: "कुल भुगतान, ₹ करोड़",
+      vendor: "कुल भुगतान का कितना % सबसे बड़े एक प्राप्तकर्ता को (ई-साक्षी में दर्ज नाम)",
+      done: "स्वीकृत कार्यों में से कितने % पूर्ण दर्ज",
+    },
+    acShade: "विधानसभा सीटें अपनी लोकसभा सीट का रंग लेती हैं।",
+    compareTitle: "बाकी 28 सीटों से तुलना", compareNote: "हर बिंदु एक सीट · रेखा = प्रदेश औसत",
+    sectorsTitle: "किन कामों के लिए स्वीकृत", other: "अन्य", monthlyTitle: "महीने-दर-महीने भुगतान",
+    thisSeat: "यह सीट", thisWork: "यह कार्य", usual: "सामान्य दायरा", typical: "आम", perItem: "प्रति नग",
+    ofPays: "इस सीट के कुल भुगतान का", daysN: "दिन", flagsSub: 'फ़्लैग एक सवाल है, आरोप नहीं, और सांसद के बारे में टिप्पणी नहीं। <a href="about.html#flags">फ़्लैग कैसे लगते हैं</a>',
+    fundsTitle: "साल-दर-साल: जारी बनाम ख़र्च",
+    footer: 'डेटा: <a href="https://mplads.mospi.gov.in/">MPLADS ई-साक्षी</a>। इसमें सांख्यिकी और कार्यक्रम कार्यान्वयन मंत्रालय, भारत सरकार का डेटा है। राज्य के कुल आँकड़े: <a href="https://data.gov.in/government-open-data-license-india">data.gov.in</a> (GODL)। नक़्शे: <a href="https://github.com/datameet/maps">DataMeet</a>। किसी सरकारी संस्था, दल या उम्मीदवार से संबद्ध नहीं।',
+    showTableShort: "तालिका",
   },
 };
 
+T.en.lakh = "lakh"; T.hi.lakh = "लाख";
+T.en.months = "en-IN"; T.hi.months = "hi-IN";
+
 let lang = localStorage.getItem("jh-lang") || "en";
 let kind = "PC";
+let metric = "pnc";
 let selected = null;
+let flaggedOnly = false;
 const state = {};
 const $ = (s) => document.querySelector(s);
 const t = (k) => T[lang][k] ?? T.en[k] ?? k;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const crore = (r) => (r / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 1 });
 const cr = (r) => `₹${crore(r)} ${t("crore")}`;
+const amt = (r) => (r == null || isNaN(r) ? "—" : Math.abs(r) >= 1e7 ? cr(r) : Math.abs(r) >= 1e5
+  ? `₹${(r / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${t("lakh")}` : "₹" + Math.round(r).toLocaleString("en-IN"));
 const rs = (r) => (r == null ? "—" : "₹" + Math.round(r).toLocaleString("en-IN"));
+const pct = (x) => (x == null ? "—" : `${Math.round(100 * x)}%`);
+const num = (n) => (n ?? 0).toLocaleString("en-IN");
 const SEV = { high: 0, medium: 1, info: 2 };
 const ev = (f) => (typeof f.evidence === "string" ? JSON.parse(f.evidence) : f.evidence || {});
-let flaggedOnly = false;
+const nm = (c) => (c ? (lang === "hi" && c.name_hi ? c.name_hi : c.name) : "");
+
+// The measures the map, ranking and comparison strips can show. All come from summary.metrics.
+const METRICS = {
+  pnc: { get: (m) => m.pnc_share, pct: true, n: (m) => `${num(m.pnc_n)} / ${num(m.pnc_base)} ${t("worksN")}` },
+  stuck: { get: (m) => m.stuck_share, pct: true, n: (m) => `${num(m.stuck_n)} / ${num(m.stuck_base)} ${t("worksN")}` },
+  done: { get: (m) => (m.sanctioned_n ? m.completed_n / m.sanctioned_n : null), pct: true, n: (m) => `${num(m.completed_n)} / ${num(m.sanctioned_n)} ${t("worksN")}` },
+  vendor: { get: (m) => m.top_vendor_share, pct: true, n: (m) => esc(m.top_vendor || "") },
+  paid: { get: (m) => m.paid, pct: false, n: (m) => `${num(m.paid_n)} ${t("worksN")}` },
+};
+const fmtM = (k, v) => (v == null ? t("noData") : METRICS[k].pct ? pct(v) : cr(v));
+
+function niceStep(x) {
+  const p = 10 ** Math.floor(Math.log10(x)), n = x / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+
+// Scale for a measure: a nice top value, five equal classes, the state average.
+function scaleOf(k) {
+  const M = state.summary.metrics || {};
+  const seats = Object.keys(M).filter((id) => id !== "_state");
+  const vals = seats.map((id) => METRICS[k].get(M[id])).filter((v) => v != null);
+  const avg = k === "paid" ? vals.reduce((a, b) => a + b, 0) / (vals.length || 1) : METRICS[k].get(M._state || {});
+  const mx = Math.max(...vals, avg || 0, 1e-9);
+  const step = niceStep(mx / 5);
+  const top = METRICS[k].pct ? Math.min(1, Math.ceil(mx / step) * step) : Math.ceil(mx / step) * step;
+  return { top, avg, cls: (v) => (v == null ? -1 : Math.min(4, Math.floor((v / top) * 5))), seats };
+}
+const seqVar = (i) => (i < 0 ? "var(--nodata)" : `var(--seq-${i + 1})`);
 
 async function load() {
   const get = (f) => fetch(`data/${f}`).then((r) => r.json());
   [state.cons, state.alloc, state.summary, state.meta, state.pcGeo, state.acGeo, state.cAlloc] = await Promise.all([
-    get("constituencies.json"), get("state_allocation.json"), get("summary.json").catch(() => ({ seats: {}, rules: {} })),
+    get("constituencies.json"), get("state_allocation.json"), get("summary.json").catch(() => ({ seats: {}, rules: {}, metrics: {} })),
     get("meta.json"), get("mp_parliamentary.geojson"), get("mp_assembly.geojson"),
     get("allocations.json").catch(() => []),
   ]);
   Object.values(state.summary.rules).forEach((r) => r.top.forEach((f) => (f.ev = ev(f))));
-  state.hasData = new Set(Object.keys(state.summary.seats));
   state.seatCache = {};
   state.byId = Object.fromEntries(state.cons.map((c) => [c.id, c]));
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (state.byId[h]) selected = h;
   render();
 }
 
@@ -177,103 +261,130 @@ function render() {
   document.querySelectorAll("[data-i18n-html]").forEach((el) => (el.innerHTML = t(el.dataset.i18nHtml)));
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => (el.placeholder = t(el.dataset.i18nPlaceholder)));
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
-  renderFunds();
-  renderMap();
+  renderOverview();
+  renderCompare();
   renderPanel();
   renderFlags();
-  $("#rules").innerHTML = Object.entries(t("rules")).map(([k, v]) => `<li><code>${k}</code> — ${esc(v)}</li>`).join("");
+  renderFunds();
   $("#generated").textContent = `${t("generated")}: ${(state.meta.updated_at || state.meta.generated_at).replace("T", " ")}`;
 }
 
-// ------------------------------------------------------------ funds chart
-function renderFunds() {
-  const rows = state.alloc.filter((r) => r.scheme === "MPLADS");
-  if (!rows.length) return;
-  const full = rows.filter((r) => !r.as_of);
-  const last = full[full.length - 1];
-  const rel = rows.reduce((s, r) => s + (r.released || 0), 0);
-  const sp = rows.reduce((s, r) => s + (r.spent || 0), 0);
+// ------------------------------------------------------------ overview: tiles + pipeline
+function renderOverview() {
+  const m = (state.summary.metrics || {})._state;
+  if (!m) return;
+  const meter = (x) => `<div class="meter" aria-hidden="true"><span style="width:${(100 * Math.min(1, x || 0)).toFixed(1)}%"></span></div>`;
   $("#stats").innerHTML = `
-    <div class="stat"><div class="label">${t("lastFullYear")} ${last.financial_year}</div>
-      <div class="value">${cr(last.spent)}</div>
-      <div class="sub">${lang === "hi" ? `${cr(last.released)} ${t("authorised")} ${t("ofAuthorised")}` : `${t("ofAuthorised")} ${cr(last.released)} ${t("authorised")}`} (${Math.round((100 * last.spent) / last.released)}%)</div></div>
-    <div class="stat"><div class="label">${t("unspentLabel")} ${last.financial_year}</div>
-      <div class="value">${cr(last.released - last.spent)}</div>
-      <div class="sub">${t("unspentSub")}</div></div>
-    <div class="stat"><div class="label">${t("fiveYear")} ${rows[0].financial_year} – ${rows[rows.length - 1].financial_year}</div>
-      <div class="value">${Math.round((100 * sp) / rel)}%</div>
-      <div class="sub">${cr(sp)} / ${cr(rel)} ${t("fiveYearSub")}</div></div>`;
-
-  $("#fund-legend").innerHTML = `<span style="--c:var(--series-1)">${t("released")}</span><span style="--c:var(--series-2)">${t("spent")}</span>`;
-
-  const W = Math.max(300, Math.min(1000, $("#fund-chart").clientWidth || 720));
-  const H = W < 500 ? 220 : 280, m = { t: 26, r: 8, b: 40, l: 44 };
-  const iw = W - m.l - m.r, ih = H - m.t - m.b;
-  const max = Math.max(...rows.map((r) => Math.max(r.released, r.spent)));
-  const step = niceStep(max / 4);
-  const top = Math.ceil(max / step) * step;
-  const y = (v) => m.t + ih - (v / top) * ih;
-  const band = iw / rows.length, bw = Math.min(28, band / 3.2), gap = 2;
-  let g = "";
-  for (let v = 0; v <= top; v += step) {
-    g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
-    g += `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${(v / 1e7).toLocaleString("en-IN")}</text>`;
-  }
-  g += `<text x="${m.l - 8}" y="${m.t - 14}" text-anchor="end">₹ ${t("crore")}</text>`;
-  rows.forEach((r, i) => {
-    const cx = m.l + band * i + band / 2;
-    const bar = (v, x, c) => {
-      const h = Math.max(0, y(0) - y(v)), rr = Math.min(4, h / 2);
-      return `<path d="M${x},${y(0)} v${-(h - rr)} q0,${-rr} ${rr},${-rr} h${bw - 2 * rr} q${rr},0 ${rr},${rr} v${h - rr} z" fill="var(${c})"/>`;
-    };
-    const fy = W < 500 ? r.financial_year.slice(2) : r.financial_year;
-    const label = r.as_of ? `${fy}*` : fy;
-    g += `<g class="col" data-i="${i}"><rect class="hit" x="${cx - band / 2}" y="${m.t}" width="${band}" height="${ih}"/>`
-      + bar(r.released, cx - bw - gap / 2, "--series-1") + bar(r.spent, cx + gap / 2, "--series-2")
-      + `<text x="${cx}" y="${H - m.b + 18}" text-anchor="middle">${label}</text></g>`;
-  });
-  g += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}"/>`;
-  $("#fund-chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
-  $("#fund-chart").querySelectorAll(".col").forEach((el) => {
-    const r = rows[+el.dataset.i];
-    const html = `<strong>${r.financial_year}</strong>${r.as_of ? ` <span class="muted">(${t("partial")} ${r.as_of})</span>` : ""}<br>
-      <span class="sw" style="background:var(--series-1)"></span>${t("released")}: ${cr(r.released)}<br>
-      <span class="sw" style="background:var(--series-2)"></span>${t("spent")}: ${cr(r.spent)}<br>
-      <span class="muted">${t("sanctioned")}: ${cr(r.sanctioned)}</span>`;
-    hover(el, () => html);
-  });
-
-  $("#fund-table").innerHTML = `<table><thead><tr><th>${t("year")}</th><th>${t("released")}</th><th>${t("recommended")}</th><th>${t("sanctioned")}</th><th>${t("spent")}</th></tr></thead><tbody>${rows
-    .map((r) => `<tr><td>${r.financial_year}${r.as_of ? ` (${t("partial")} ${r.as_of})` : ""}</td><td>${crore(r.released)}</td><td>${crore(r.recommended)}</td><td>${crore(r.sanctioned)}</td><td>${crore(r.spent)}</td></tr>`)
-    .join("")}</tbody></table><p class="source">₹ ${t("crore")}</p>`;
-  const s = rows[0];
-  $("#fund-source").innerHTML = `${t("source")}: <a href="${esc(s.source_url)}">${esc(s.source_title)}</a>, data.gov.in (GODL).${rows.some((r) => r.as_of) ? ` * ${t("partial")} ${rows.find((r) => r.as_of).as_of}.` : ""}`;
+    <div class="stat"><div class="label">${t("tileSanc")}</div><div class="value big">${cr(m.sanctioned)}</div>
+      <div class="sub">${num(m.sanctioned_n)} ${t("worksN")}</div></div>
+    <div class="stat"><div class="label">${t("tilePaid")}</div><div class="value big">${cr(m.paid)}</div>
+      ${meter(m.paid / m.sanctioned)}<div class="sub">${pct(m.paid / m.sanctioned)} ${t("ofSanc")}</div></div>
+    <div class="stat"><div class="label">${t("tileDone")}</div><div class="value big">${num(m.completed_n)}</div>
+      ${meter(m.completed_n / m.sanctioned_n)}<div class="sub">${t("ofWorks")} ${num(m.sanctioned_n)} · ${pct(m.completed_n / m.sanctioned_n)}</div></div>
+    <div class="stat"><div class="label">${t("tilePnc")}</div><div class="value big">${pct(m.pnc_share)}</div>
+      ${meter(m.pnc_share)}<div class="sub">${num(m.pnc_n)} / ${num(m.pnc_base)} ${t("pncSub")}</div></div>`;
+  pipe($("#pipe"), m);
 }
 
-function niceStep(x) {
-  const p = 10 ** Math.floor(Math.log10(x)), n = x / p;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+function pipe(el, m) {
+  const st = [["recommended", m.recommended, m.recommended_n], ["sanctioned", m.sanctioned, m.sanctioned_n],
+    ["paid", m.paid, m.paid_n], ["completed", m.completed, m.completed_n]];
+  const max = Math.max(...st.map((s) => s[1]), 1);
+  el.innerHTML = st.map(([k, v, n], i) => {
+    const w = (72 * v) / max;
+    const prev = i ? ` <span class="muted">· ${pct(v / st[i - 1][1])}<span class="long"> ${t("ofPrev")}</span></span>` : "";
+    return `<li data-i="${i}"><div class="lab">${t("stage")[k]}<small>${num(n)} ${t("worksN")}</small></div>
+      <div class="track" style="--w:${w.toFixed(2)}"><div class="bar" style="background:var(--ord-${i + 1})"></div>
+      <span class="val"><strong>${cr(v)}</strong>${prev}</span></div></li>`;
+  }).join("");
+  el.querySelectorAll("li").forEach((li) => {
+    const [k, v, n] = st[+li.dataset.i];
+    hover(li, () => `<strong>${t("stage")[k]}</strong><br>${rs(v)}<br>${num(n)} ${t("worksN")}`);
+  });
 }
 
-// ------------------------------------------------------------ map
+// ------------------------------------------------------------ map + ranking
+function renderCompare() {
+  $("#metric-seg").innerHTML = Object.keys(METRICS).map((k) =>
+    `<button type="button" data-metric="${k}" aria-pressed="${k === metric}">${t("metric")[k]}</button>`).join("");
+  $("#metric-seg").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { metric = b.dataset.metric; renderCompare(); }));
+  $("#metric-desc").textContent = t("metricDesc")[metric] + (kind === "AC" ? " · " + t("acShade") : "");
+  renderMap();
+  renderRank();
+}
+
 function renderMap() {
   const geo = kind === "PC" ? state.pcGeo : state.acGeo;
+  const M = state.summary.metrics || {};
+  const sc = scaleOf(metric);
   const all = geo.features.flatMap((f) => rings(f.geometry)).flat();
   const lons = all.map((p) => p[0]), lats = all.map((p) => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
   const k = Math.cos((((y0 + y1) / 2) * Math.PI) / 180);
   const W = 700, H = Math.round((W * (y1 - y0)) / ((x1 - x0) * k));
-  const px = (p) => `${(((p[0] - x0) * k) / ((x1 - x0) * k)) * W},${((y1 - p[1]) / (y1 - y0)) * H}`;
+  const px = (p) => `${(((p[0] - x0) * k) / ((x1 - x0) * k) * W).toFixed(1)},${(((y1 - p[1]) / (y1 - y0)) * H).toFixed(1)}`;
+  const pcOf = (id) => (kind === "PC" ? id : state.byId[id]?.pc_id);
   const paths = geo.features.map((f) => {
     const d = rings(f.geometry).map((r) => "M" + r.map(px).join("L") + "Z").join("");
-    const id = f.properties.id;
-    return `<path d="${d}" data-id="${id}" class="${id === selected ? "active" : ""} ${state.hasData.has(id) || state.hasData.has(state.byId[id]?.pc_id) ? "has-data" : ""}"><title>${esc(label(state.byId[id]))}</title></path>`;
+    const id = f.properties.id, m = M[pcOf(id)];
+    const v = m ? METRICS[metric].get(m) : null, c = sc.cls(v);
+    return `<path d="${d}" data-id="${id}" tabindex="0" aria-label="${esc(label(state.byId[id]))}: ${fmtM(metric, v)}" class="${c < 0 ? "nodata" : ""}" style="fill:${seqVar(c)}"/>`;
   });
   $("#map").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of Madhya Pradesh constituencies">${paths.join("")}</svg>`;
-  $("#map").querySelectorAll("path").forEach((p) => p.addEventListener("click", () => select(p.dataset.id)));
+  const svg = $("#map svg");
+  $("#map").querySelectorAll("path").forEach((p) => {
+    p.addEventListener("click", () => select(p.dataset.id, innerWidth < 820));
+    p.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(p.dataset.id); } });
+    p.addEventListener("pointerenter", () => { svg.appendChild(p); const a = svg.querySelector(".active"); if (a && a !== p) svg.appendChild(a); });
+    hover(p, () => {
+      const c = state.byId[p.dataset.id], m = M[pcOf(p.dataset.id)];
+      const v = m ? METRICS[metric].get(m) : null;
+      return `<strong>${esc(label(c))}</strong>${kind === "AC" ? `<br><span class="muted">${esc(label(state.byId[c.pc_id]))}</span>` : ""}
+        <br>${t("metric")[metric]}: <strong>${fmtM(metric, v)}</strong>${m ? `<br><span class="muted">${METRICS[metric].n(m)}</span>` : ""}
+        <br><span class="muted">${t("stateAvg")}: ${fmtM(metric, sc.avg)}</span>`;
+    });
+  });
+  markActive();
+  // legend: five classes plus no data
+  const fmtB = (v) => (METRICS[metric].pct ? `${Math.round(v * 100)}%` : crore(v));
+  $("#scale").innerHTML = [0, 1, 2, 3, 4].map((i) => `<span style="--c:var(--seq-${i + 1})">${fmtB((sc.top * i) / 5)}–${fmtB((sc.top * (i + 1)) / 5)}</span>`).join("")
+    + `<span class="nd" style="--c:var(--nodata)">${t("noData")}</span>`;
   document.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.kind === kind));
-  $("#cons-list").innerHTML = state.cons.filter((c) => c.kind === kind)
-    .map((c) => `<option value="${esc(label(c))}"></option>`).join("");
+  $("#cons-list").innerHTML = state.cons.filter((c) => c.kind === kind).map((c) => `<option value="${esc(label(c))}"></option>`).join("");
+}
+
+function renderRank() {
+  const M = state.summary.metrics || {};
+  const sc = scaleOf(metric);
+  const rows = state.cons.filter((c) => c.kind === "PC")
+    .map((c) => ({ c, m: M[c.id], v: M[c.id] ? METRICS[metric].get(M[c.id]) : null }))
+    .sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+  const avgPos = `${((100 * (sc.avg || 0)) / sc.top).toFixed(1)}%`;
+  const el = $("#rank");
+  el.style.setProperty("--avg", `calc(${avgPos} * .78)`);
+  el.innerHTML = `<li class="head" aria-hidden="true"><span></span><span class="avg-lab"><span>${t("stateAvg")} ${fmtM(metric, sc.avg)}</span></span></li>`
+    + rows.map(({ c, v }) => `<li><button type="button" data-id="${c.id}">
+      <span class="nm">${esc(nm(c))}</span>
+      <span class="tr"><span class="b" style="width:${((78 * (v || 0)) / sc.top).toFixed(2)}%;background:${seqVar(sc.cls(v))}"></span><span class="v">${fmtM(metric, v)}</span></span>
+    </button></li>`).join("");
+  el.querySelectorAll("button").forEach((b) => {
+    b.addEventListener("click", () => select(b.dataset.id, innerWidth < 820));
+    hover(b, () => { const m = M[b.dataset.id]; return `<strong>${esc(label(state.byId[b.dataset.id]))}</strong><br>${t("metric")[metric]}: <strong>${fmtM(metric, m && METRICS[metric].get(m))}</strong>${m ? `<br><span class="muted">${METRICS[metric].n(m)}</span>` : ""}`; });
+  });
+  $("#rank-table").innerHTML = `<table><thead><tr><th>${t("lsSeat")}</th><th>${esc(t("metric")[metric])}</th><th></th></tr></thead><tbody>${rows
+    .map(({ c, m, v }) => `<tr><td>${esc(label(c))}</td><td>${fmtM(metric, v)}</td><td>${m ? METRICS[metric].n(m) : ""}</td></tr>`).join("")}</tbody></table>`;
+  markActive();
+}
+
+function markActive() {
+  const pc = selected && (state.byId[selected]?.kind === "PC" ? selected : state.byId[selected]?.pc_id);
+  const svg = $("#map svg");
+  $("#map").querySelectorAll("path").forEach((p) => {
+    const on = p.dataset.id === selected;
+    p.classList.toggle("active", on);
+    if (on && svg) svg.appendChild(p);
+  });
+  $("#rank").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.id === pc));
 }
 
 function rings(g) {
@@ -283,45 +394,42 @@ function rings(g) {
 
 function label(c) {
   if (!c) return "";
-  const n = lang === "hi" && c.name_hi ? c.name_hi : c.name;
-  return c.kind === "AC" ? `${c.number}. ${n} (${c.district})` : `${c.number}. ${n}`;
+  return c.kind === "AC" ? `${c.number}. ${nm(c)} (${c.district})` : `${c.number}. ${nm(c)}`;
 }
 
-function select(id) {
+function select(id, scroll = false) {
   selected = id;
   const c = state.byId[id];
-  if (c && c.kind !== kind) { kind = c.kind; renderMap(); }
-  $("#map").querySelectorAll("path").forEach((p) => p.classList.toggle("active", p.dataset.id === id));
+  history.replaceState(null, "", "#" + id);
+  if (c && c.kind !== kind) { kind = c.kind; renderCompare(); }
+  markActive();
   renderPanel();
+  if (scroll) $("#panel").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+// ------------------------------------------------------------ selected seat
 function renderPanel() {
   const c = state.byId[selected];
-  if (!c) { $("#panel").innerHTML = `<p class="muted">${t("selectPrompt")}</p>`; return; }
+  if (!c) { $("#panel").innerHTML = `<p class="muted">${t("selectPrompt")}</p>`; $("#detail").hidden = true; return; }
   const res = c.reserved === "GEN" ? t("gen") : t(c.reserved);
-  const pcId0 = c.kind === "PC" ? c.id : c.pc_id;
-  const sum0 = state.summary.seats[pcId0];
+  const pcId = c.kind === "PC" ? c.id : c.pc_id;
   let extra = "";
   if (c.kind === "PC") {
     const acs = state.cons.filter((a) => a.pc_id === c.id);
-    extra = `<dt>${t("assemblySeats")}</dt><dd><div class="chips">${acs.map((a) => `<button type="button" data-go="${a.id}">${esc(a.name)}</button>`).join("")}</div></dd>`;
+    extra = `<dt>${t("assemblySeats")}</dt><dd><div class="chips">${acs.map((a) => `<button type="button" data-go="${a.id}">${esc(nm(a))}</button>`).join("")}</div></dd>`;
   } else {
     const pc = state.byId[c.pc_id];
-    extra = `<dt>${t("district")}</dt><dd>${esc(c.district)}</dd><dt>${t("lsSeat")}</dt><dd><div class="chips"><button type="button" data-go="${pc.id}">${esc(label(pc))}</button></div></dd>`;
+    extra = `<dt>${t("lsSeat")}</dt><dd><div class="chips"><button type="button" data-go="${pc.id}">${esc(label(pc))}</button></div></dd>`;
   }
-  const pcId = c.kind === "PC" ? c.id : c.pc_id;
-  const als = state.cAlloc.filter((a) => a.constituency_id === pcId && String(a.financial_year).startsWith("cumulative"))
-    .sort((a, b) => String(b.financial_year).localeCompare(String(a.financial_year)));
-  const al = als[0];
+  const al = state.cAlloc.filter((a) => a.constituency_id === pcId && String(a.financial_year).startsWith("cumulative"))
+    .sort((a, b) => String(b.financial_year).localeCompare(String(a.financial_year)))[0];
   const alloc = al ? `<dt>${t("mpName")}</dt><dd>${esc(al.representative || "")}</dd>
-    <dt>${t("allocLimit")}</dt><dd>${cr(al.entitled)}${c.kind === "AC" ? ` <span class="muted">(${t("viaParent")})</span>` : ""}<br>
-    <span class="muted">${t("asOn")} ${esc(al.as_of)} · <a href="${esc(al.source_url)}">eSAKSHI</a></span></dd>` : "";
-  $("#panel").innerHTML = `<h3>${esc(label(c))}</h3>
-    <dl class="kv"><dt>${c.kind === "PC" ? t("lokSabha") : t("vidhanSabha")}</dt><dd>#${c.number}</dd>
-    <dt>${t("reserved")}</dt><dd>${esc(res)}</dd>${alloc}${extra}</dl>
-    ${sum0 ? `<p><a href="#detail">${sum0.works} ${t("works")} · ${sum0.flags} ${t("flagsHere")} ↓</a></p>` : `<p class="empty">${t("noWorks")}</p>`}`;
+    <dt>${t("allocLimit")}</dt><dd>${cr(al.entitled)} <span class="muted">· <a href="${esc(al.source_url)}">eSAKSHI</a></span></dd>` : "";
+  $("#panel").innerHTML = `<h3>${esc(label(c))} <span class="tag">${esc(res)}</span></h3>
+    <dl class="kv">${alloc}${extra}</dl>
+    ${state.summary.seats[pcId] ? "" : `<p class="empty">${t("noWorks")}</p>`}`;
   $("#panel").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
-  loadSeat(c, pcId0);
+  loadSeat(c, pcId);
 }
 
 async function loadSeat(c, pcId) {
@@ -341,37 +449,55 @@ async function loadSeat(c, pcId) {
   renderDetail(c, state.seatCache[pcId]);
 }
 
-// ------------------------------------------------------------ constituency detail
 function renderDetail(c, seat) {
   const { works, flags, payments: pays, byWork } = seat;
   const box = $("#detail");
   if (!works.length) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   const pc = c.kind === "PC" ? c : state.byId[c.pc_id];
+  const m = (state.summary.metrics || {})[pc.id];
   const sum = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
   const tenures = [...new Set(works.map((w) => w.tenure || "—"))].sort();
-  const rows = tenures.map((tn) => {
+  const trows = tenures.map((tn) => {
     const ws = works.filter((w) => (w.tenure || "—") === tn);
     return `<tr><td>${esc(tn)}</td><td class="num">${ws.length}</td><td class="num">${rs(sum(ws, "sanctioned_amount"))}</td><td class="num">${rs(sum(ws, "spent_amount"))}</td></tr>`;
   }).join("");
+
+  // by type of work: top 8 + Other
+  const bySec = {};
+  works.forEach((w) => { const v = w.sanctioned_amount ?? 0; if (!v) return; const s = (bySec[(w.sector || t("other")).replace(/^\d+(\.\d+)*\s+/, "")] ||= { v: 0, n: 0 }); s.v += v; s.n++; });
+  let secs = Object.entries(bySec).sort((a, b) => b[1].v - a[1].v);
+  if (secs.length > 8) {
+    const rest = secs.slice(7).reduce((a, [, x]) => ({ v: a.v + x.v, n: a.n + x.n }), { v: 0, n: 0 });
+    secs = [...secs.slice(0, 7), [t("other"), rest]];
+  }
+  const smax = Math.max(...secs.map((s) => s[1].v), 1);
+  const secHtml = secs.map(([s, x]) => `<li><span>${esc(s)}</span><span class="num">${amt(x.v)} · ${x.n}</span>
+      <span class="hb"><span style="width:${((100 * x.v) / smax).toFixed(1)}%"></span></span></li>`).join("");
+
+  // who was paid most
   const total = sum(pays, "amount");
   const byV = {};
   pays.forEach((p) => { const v = (byV[p.vendor_name] ||= { amount: 0, n: 0 }); v.amount += p.amount; v.n++; });
   const top = Object.entries(byV).sort((a, b) => b[1].amount - a[1].amount).slice(0, 6);
   const vmax = top.length ? top[0][1].amount : 1;
-  const vendors = top.map(([v, x]) => `<li><span class="vname">${esc(v)}</span>
-      <span class="vbar"><span style="width:${(100 * x.amount / vmax).toFixed(1)}%"></span></span>
-      <span class="num">${cr(x.amount)} · ${(100 * x.amount / total).toFixed(0)}% · ${x.n} ${x.n === 1 ? t("payment") : t("payments")}</span></li>`).join("");
-  const groups = groupFlags(flags);
+  const vendors = top.map(([v, x]) => `<li><span>${esc(v)}</span><span class="num">${amt(x.amount)} · ${pct(x.amount / total)}</span>
+      <span class="hb"><span style="width:${((100 * x.amount) / vmax).toFixed(1)}%;background:var(--series-2)"></span></span></li>`).join("");
+
   const list = works.filter((w) => !flaggedOnly || byWork[w.id])
     .sort((a, b) => (b.sanctioned_amount || b.estimated_cost || 0) - (a.sanctioned_amount || a.estimated_cost || 0));
-  box.innerHTML = `<h3>${t("detailTitle")} ${esc(label(pc))}</h3>
-    ${c.kind === "AC" ? `<p class="muted">${t("acNote")} ${esc(label(pc))}.</p>` : ""}
-    <div class="detail-grid">
-      <div><table class="tbl"><thead><tr><th>${t("tenure")}</th><th class="num">${t("worksCount")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div><h4>${t("topVendors")}</h4><ul class="vendors">${vendors}</ul></div>
+  box.innerHTML = `${c.kind === "AC" ? `<p class="muted sub-note">${t("acNote")} ${esc(label(pc))}.</p>` : ""}
+    <h4>${t("pipeTitle")}</h4><ul class="pipe" id="seat-pipe"></ul>
+    <details class="table-view"><summary>${t("showTableShort")}</summary><table class="tbl"><thead><tr><th>${t("tenure")}</th><th class="num">${t("worksCount")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th></tr></thead><tbody>${trows}</tbody></table></details>
+    <div class="viz-grid">
+      <div><h4>${t("compareTitle")}</h4><p class="muted sub-note">${t("compareNote")}</p><div id="strips"></div></div>
+      <div><h4>${t("sectorsTitle")}</h4><ul class="hbars">${secHtml}</ul></div>
     </div>
-    ${groups}
+    <div class="viz-grid">
+      <div><h4>${t("monthlyTitle")}</h4><div class="chart months" id="months"></div></div>
+      <div><h4>${t("topVendors")}</h4><ul class="hbars">${vendors}</ul></div>
+    </div>
+    ${flags.length ? `<h4>${t("flagsTitle")}</h4>${groupFlags(flags)}` : ""}
     <details class="works"><summary>${t("allWorks")} (${works.length})</summary>
       <label class="chk"><input type="checkbox" id="flagged-only" ${flaggedOnly ? "checked" : ""}> ${t("flaggedOnly")}</label>
       <div class="scroll"><table class="tbl"><thead><tr><th>${t("work")}</th><th>${t("sector")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th><th>${t("status")}</th></tr></thead>
@@ -379,9 +505,90 @@ function renderDetail(c, seat) {
         <td>${esc(w.sector || "")}</td><td class="num">${rs(w.sanctioned_amount ?? w.estimated_cost)}</td><td class="num">${rs(w.spent_amount)}</td><td>${esc(w.status || "")}</td></tr>`).join("")}</tbody></table></div>
     </details>
     <p class="source">${t("dataSourceNote")} <a href="https://mplads.mospi.gov.in/">eSAKSHI</a></p>`;
+  if (m) pipe(box.querySelector("#seat-pipe"), m);
+  drawStrips(box.querySelector("#strips"), pc.id);
+  drawMonths(box.querySelector("#months"), pays);
+  wireFlags(box);
   box.querySelector("#flagged-only").addEventListener("change", (e) => { flaggedOnly = e.target.checked; renderDetail(c, seat); box.querySelector("details.works").open = true; });
 }
 
+// One row per measure: every seat as a dot, this seat highlighted, state average as a line.
+function drawStrips(el, pcId) {
+  const M = state.summary.metrics || {};
+  el.innerHTML = ["pnc", "stuck", "done", "vendor"].map((k) => `<div class="strip" data-k="${k}"><span>${t("metric")[k]}</span><svg></svg></div>`).join("");
+  el.querySelectorAll(".strip").forEach((row) => {
+    const k = row.dataset.k, sc = scaleOf(k), svg = row.querySelector("svg");
+    const W = Math.max(160, svg.clientWidth || 300), pad = 8;
+    const x = (v) => pad + ((W - 2 * pad) * v) / sc.top;
+    svg.setAttribute("viewBox", `0 0 ${W} 34`);
+    const pts = sc.seats.map((id) => ({ id, v: METRICS[k].get(M[id]) })).filter((p) => p.v != null).sort((a, b) => a.v - b.v);
+    const placed = [];
+    let g = `<line class="base" x1="${pad}" x2="${W - pad}" y1="22" y2="22"/>`;
+    pts.forEach((p) => {                       // nudge overlapping dots up or down
+      const cx = x(p.v);
+      let dy = 0;
+      for (const o of [0, -6, 6, -12]) { if (!placed.some((q) => Math.abs(q.cx - cx) < 7 && q.dy === o)) { dy = o; break; } }
+      placed.push({ cx, dy });
+      if (p.id !== pcId) g += `<circle class="d" cx="${cx.toFixed(1)}" cy="${22 + dy}" r="3.5"/>`;
+      g += `<circle class="hit" data-id="${p.id}" cx="${cx.toFixed(1)}" cy="${22 + dy}" r="7"/>`;
+    });
+    g += `<line class="avg" x1="${x(sc.avg)}" x2="${x(sc.avg)}" y1="12" y2="32"/>`;
+    const me = M[pcId] && METRICS[k].get(M[pcId]);
+    if (me != null) {
+      const mx = x(me);
+      g += `<circle class="me" cx="${mx}" cy="22" r="6.5"/><text x="${Math.min(W - 18, Math.max(18, mx))}" y="9" text-anchor="middle">${pct(me)}</text>`;
+    }
+    svg.innerHTML = g;
+    svg.querySelectorAll(".hit").forEach((h) => {
+      hover(h, () => `<strong>${esc(label(state.byId[h.dataset.id]))}</strong><br>${t("metric")[k]}: ${pct(METRICS[k].get(M[h.dataset.id]))}<br><span class="muted">${t("stateAvg")}: ${pct(sc.avg)}</span>`);
+      h.style.cursor = "pointer";
+      h.addEventListener("click", () => select(h.dataset.id));
+    });
+  });
+}
+
+// Monthly payment columns.
+function drawMonths(el, pays) {
+  const by = {};
+  pays.forEach((p) => { if (!p.paid_on) return; const k = String(p.paid_on).slice(0, 7); const b = (by[k] ||= { v: 0, n: 0 }); b.v += p.amount; b.n++; });
+  const keys = Object.keys(by).sort();
+  if (!keys.length) { el.innerHTML = ""; return; }
+  const months = [];
+  for (let [y, m] = keys[0].split("-").map(Number); ; m++) {
+    if (m > 12) { m = 1; y++; }
+    const k = `${y}-${String(m).padStart(2, "0")}`;
+    months.push(k);
+    if (k >= keys[keys.length - 1]) break;
+  }
+  const W = Math.max(280, el.clientWidth || 500), H = 180, mg = { t: 22, r: 4, b: 24, l: 40 };
+  const iw = W - mg.l - mg.r, ih = H - mg.t - mg.b;
+  const max = Math.max(...months.map((k) => by[k]?.v || 0));
+  const unit = max >= 2e7 ? 1e7 : 1e5, uName = unit === 1e7 ? t("crore") : t("lakh");
+  const step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+  const y = (v) => mg.t + ih - (v / top) * ih;
+  const band = iw / months.length, bw = Math.max(1, band - 2);
+  let g = "";
+  for (let v = 0; v <= top + 1e-6; v += step) {
+    g += `<line class="grid" x1="${mg.l}" x2="${W - mg.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${mg.l - 6}" y="${y(v) + 4}" text-anchor="end">${(v / unit).toLocaleString("en-IN", { maximumFractionDigits: 1 })}</text>`;
+  }
+  g += `<text x="${mg.l - 6}" y="${mg.t - 10}" text-anchor="end">₹ ${uName}</text>`;
+  months.forEach((k, i) => {
+    const v = by[k]?.v || 0, x0 = mg.l + band * i + 1, h = y(0) - y(v), r = Math.min(3, h, bw / 2);
+    if (v > 0) g += `<path d="M${x0},${y(0)} v${-(h - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${h - r} z" fill="var(--series-1)"/>`;
+    const firstJan = months.findIndex((q) => q.endsWith("-01"));
+    if (k.endsWith("-01") || (i === 0 && (firstJan < 0 || firstJan * band > 34))) g += `<text x="${x0}" y="${H - 6}">${k.slice(0, 4)}</text>`;
+    g += `<rect class="hit" data-k="${k}" x="${mg.l + band * i}" y="${mg.t}" width="${band}" height="${ih}"/>`;
+  });
+  g += `<line class="axis" x1="${mg.l}" x2="${W - mg.r}" y1="${y(0)}" y2="${y(0)}"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("monthlyTitle"))}">${g}</svg>`;
+  el.querySelectorAll(".hit").forEach((h) => hover(h, () => {
+    const k = h.dataset.k, b = by[k] || { v: 0, n: 0 };
+    const d = new Date(k + "-01").toLocaleString(t("months"), { month: "long", year: "numeric" });
+    return `<strong>${d}</strong><br>${amt(b.v)}<br><span class="muted">${b.n} ${b.n === 1 ? t("payment") : t("payments")}</span>`;
+  }));
+}
+
+// ------------------------------------------------------------ flags with mini charts
 function replyHref(f) {
   const seat = state.byId[f.ev.constituency_id];
   const subject = `Reply / correction: ${f.rule} — ${seat ? label(seat) : ""} — ${f.entity_id}`;
@@ -389,11 +596,52 @@ function replyHref(f) {
   return `mailto:janhisab@proton.me?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+function miniPair(rows) {
+  const top = Math.max(...rows.map((r) => r[1] || 0), 1e-9) > 1 ? Math.max(...rows.map((r) => r[1])) : 1;
+  return `<div class="mini">${rows.map(([lab, v, col]) => `<div class="pair"><span>${lab}</span>
+    <span class="t"><span style="width:${((100 * (v || 0)) / top).toFixed(1)}%;background:${col}"></span></span><span class="num">${pct(v)}</span></div>`).join("")}</div>`;
+}
+
+function flagMini(f) {
+  const e = f.ev;
+  if (f.rule === "work_cost_outlier" && e.unit_cost && e.peer_p10 != null) {
+    const lo = Math.min(e.peer_p10, e.unit_cost) / 1.6, hi = Math.max(e.peer_p90, e.unit_cost) * 1.6;
+    const W = 300, x = (v) => 10 + ((W - 20) * Math.log(v / lo)) / Math.log(hi / lo);
+    const bx0 = x(e.peer_p10), bx1 = x(e.peer_p90), me = x(e.unit_cost), mid = (bx0 + bx1) / 2;
+    return `<div class="mini"><svg viewBox="0 0 ${W} 58" role="img" aria-label="${esc(t("thisWork"))} ${amt(e.unit_cost)}; ${esc(t("usual"))} ${amt(e.peer_p10)}–${amt(e.peer_p90)}">
+      <rect class="band" x="${bx0}" y="22" width="${Math.max(3, bx1 - bx0)}" height="12" rx="4"/>
+      <line class="med" x1="${x(e.peer_median)}" x2="${x(e.peer_median)}" y1="18" y2="38"/>
+      <text x="${Math.min(W - 4, Math.max(4, mid))}" y="52" text-anchor="${mid < 90 ? "start" : mid > W - 90 ? "end" : "middle"}">${t("usual")} ${amt(e.peer_p10)}–${amt(e.peer_p90)}</text>
+      <line class="med" x1="${me}" x2="${me}" y1="16" y2="28" style="stroke-dasharray:2 2"/>
+      <circle class="me" cx="${me}" cy="28" r="7"/>
+      <text class="strong" x="${Math.min(me, W - 4)}" y="11" text-anchor="${me > W - 90 ? "end" : me < 90 ? "start" : "middle"}">${t("thisWork")} ${amt(e.unit_cost)}${(e.quantity || 1) > 1 ? ` ${t("perItem")}` : ""} · ${Math.round(e.unit_cost / e.peer_median)}×</text>
+    </svg></div>`;
+  }
+  if ((f.rule === "paid_not_completed" || f.rule === "stalled_work") && e.share != null)
+    return miniPair([[t("thisSeat"), e.share, "var(--serious)"], [t("stateAvg"), e.state_share, "var(--dot)"]]);
+  if (f.rule === "vendor_share" && e.total)
+    return miniPair([[`<span title="${esc(e.vendor)}">${esc(e.vendor)}</span>`, e.amount / e.total, "var(--series-2)"]]);
+  if (f.rule === "same_day_cluster") {
+    const days = (e.days || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const mx = Math.max(...days.map((d) => d.works), 1), W = 300, bw = Math.min(34, (W - 8) / Math.max(days.length, 1) - 4);
+    const cols = days.map((d, i) => {
+      const h = Math.max(2, (44 * d.works) / mx), x0 = 4 + i * (bw + 4), r = Math.min(4, h / 2, bw / 2);
+      return `<path d="M${x0},62 v${-(h - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${h - r} z" fill="var(--series-2)"><title>${esc(d.date)}: ${d.works} ${t("worksN")}, ${amt(d.total)}</title></path>
+        <text class="strong" x="${x0 + bw / 2}" y="${58 - h}" text-anchor="middle">${d.works}</text>`
+        + (days.length <= 6 ? `<text x="${x0 + bw / 2}" y="76" text-anchor="middle">${new Date(d.date).toLocaleDateString(t("months"), { day: "numeric", month: "short" })}</text>` : "");
+    }).join("");
+    return `<div class="mini"><div class="chips facts"><span>${num((e.works || []).length)} ${t("worksN")}</span><span>${amt(e.total)}</span><span>${esc(String(e.sector || "").replace(/^\d+(\.\d+)*\s+/, ""))}</span></div>
+      <svg viewBox="0 0 ${W} 80" role="img" aria-label="${days.map((d) => `${d.date}: ${d.works}`).join(", ")}">${cols}</svg></div>`;
+  }
+  return "";
+}
+
 function flagCard(f, seat) {
   const c = seat && state.byId[f.ev.constituency_id];
-  return `<div class="flag ${esc(f.severity)}"><span class="sev">${esc(t("sev")[f.severity] || f.severity)}</span>${c ? ` · <button type="button" class="linkish" data-go="${c.id}">${esc(label(c))}</button>` : ""}
-      <div>${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</div>${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}
-      <a class="reply" href="${replyHref(f)}">${t("replyLink")}</a></div>`;
+  return `<div class="flag ${esc(f.severity)}"><div class="fhead">${c ? `<button type="button" class="seatlink" data-go="${c.id}">${esc(nm(c))}</button>` : ""}<span class="sev">${esc(t("sev")[f.severity] || f.severity)}</span></div>
+      ${flagMini(f)}
+      <div class="why" tabindex="0">${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</div>
+      <div class="links">${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}<a class="reply" href="${replyHref(f)}">${t("replyLink")}</a></div></div>`;
 }
 
 function groupFlags(flags, seat = false) {
@@ -402,23 +650,76 @@ function groupFlags(flags, seat = false) {
   const order = Object.keys(by).sort((a, b) => SEV[by[a][0].severity] - SEV[by[b][0].severity] || by[b].length - by[a].length);
   return order.map((r) => {
     const fs = by[r], head = fs.slice(0, 3), rest = fs.slice(3);
-    return `<section class="fgroup"><h4>${esc(t("ruleTitle")[r] || r)} <span class="count">${fs.length}</span></h4>
-      <p class="muted">${esc(t("rules")[r] || "")}</p>${head.map((f) => flagCard(f, seat)).join("")}
-      ${rest.length ? `<details><summary>${t("showAll")} (${fs.length})</summary>${rest.map((f) => flagCard(f, seat)).join("")}</details>` : ""}</section>`;
+    return `<section class="fgroup"><h4>${esc(t("ruleTitle")[r] || r)} <span class="count">${fs.length}</span> <span class="info" data-rule="${r}" tabindex="0" aria-label="${esc(t("rules")[r] || "")}">ⓘ</span></h4>
+      <div class="fcards">${head.map((f) => flagCard(f, seat)).join("")}</div>
+      ${rest.length ? `<details><summary>${t("showAll")} (${fs.length})</summary><div class="fcards">${rest.map((f) => flagCard(f, seat)).join("")}</div></details>` : ""}</section>`;
   }).join("");
 }
 
-// ------------------------------------------------------------ flags
+function wireFlags(root) {
+  root.querySelectorAll(".info").forEach((i) => hover(i, () => esc(t("rules")[i.dataset.rule] || "")));
+  root.querySelectorAll(".why").forEach((w) => w.addEventListener("click", () => w.classList.toggle("open")));
+  root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go, true)));
+}
+
 function renderFlags() {
   const rules = Object.entries(state.summary.rules)
     .sort((a, b) => SEV[a[1].severity] - SEV[b[1].severity] || b[1].count - a[1].count);
   if (!rules.length) { $("#flags").innerHTML = `<p class="muted">${t("noFlags")}</p>`; return; }
-  $("#flags").innerHTML = `<p class="muted">${t("flagsIntro")}</p>` + rules.map(([r, x]) =>
-    `<section class="fgroup"><h4>${esc(t("ruleTitle")[r] || r)} <span class="count">${x.count}</span></h4>
-      <p class="muted">${esc(t("rules")[r] || "")}</p>${x.top.slice(0, 3).map((f) => flagCard(f, true)).join("")}</section>`).join("");
-  $("#flags").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
-    select(b.dataset.go); $("#h-map").scrollIntoView({ behavior: "smooth" });
-  }));
+  // overview bar: how many flags of each kind
+  const max = Math.max(...rules.map((r) => r[1].count));
+  $("#flags").innerHTML = `<ul class="hbars flag-counts">${rules.map(([r, x]) => `<li><span>${esc(t("ruleTitle")[r] || r)}</span><span class="num">${x.count}</span>
+      <span class="hb"><span style="width:${((100 * x.count) / max).toFixed(1)}%"></span></span></li>`).join("")}</ul>`
+    + rules.map(([r, x]) =>
+    `<section class="fgroup"><h4>${esc(t("ruleTitle")[r] || r)} <span class="count">${x.count}</span> <span class="info" data-rule="${r}" tabindex="0" aria-label="${esc(t("rules")[r] || "")}">ⓘ</span></h4>
+      <div class="fcards">${x.top.slice(0, 3).map((f) => flagCard(f, true)).join("")}</div></section>`).join("");
+  wireFlags($("#flags"));
+}
+
+// ------------------------------------------------------------ year-by-year funds chart (data.gov.in)
+function renderFunds() {
+  const rows = state.alloc.filter((r) => r.scheme === "MPLADS");
+  $("#h-funds").closest("section").hidden = !rows.length;
+  if (!rows.length) return;
+  $("#fund-legend").innerHTML = `<span style="--c:var(--series-1)">${t("released")}</span><span style="--c:var(--series-2)">${t("spent")}</span>`;
+  const W = Math.max(300, Math.min(1000, $("#fund-chart").clientWidth || 720));
+  const H = W < 500 ? 220 : 260, m = { t: 26, r: 8, b: 40, l: 44 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const max = Math.max(...rows.map((r) => Math.max(r.released, r.spent)));
+  const step = niceStep(max / 4);
+  const top = Math.ceil(max / step) * step;
+  const y = (v) => m.t + ih - (v / top) * ih;
+  const band = iw / rows.length, bw = Math.min(28, band / 3.2), gap = 2;
+  let g = "";
+  for (let v = 0; v <= top; v += step) {
+    g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
+    g += `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${(v / 1e7).toLocaleString("en-IN")}</text>`;
+  }
+  g += `<text x="${m.l - 8}" y="${m.t - 14}" text-anchor="end">₹ ${t("crore")}</text>`;
+  rows.forEach((r, i) => {
+    const cx = m.l + band * i + band / 2;
+    const bar = (v, x, c) => {
+      const h = Math.max(0, y(0) - y(v)), rr = Math.min(4, h / 2);
+      return `<path d="M${x},${y(0)} v${-(h - rr)} q0,${-rr} ${rr},${-rr} h${bw - 2 * rr} q${rr},0 ${rr},${rr} v${h - rr} z" fill="var(${c})"/>`;
+    };
+    const fy = W < 500 ? r.financial_year.slice(2) : r.financial_year;
+    g += `<g class="col" data-i="${i}"><rect class="hit" x="${cx - band / 2}" y="${m.t}" width="${band}" height="${ih}"/>`
+      + bar(r.released, cx - bw - gap / 2, "--series-1") + bar(r.spent, cx + gap / 2, "--series-2")
+      + `<text x="${cx}" y="${H - m.b + 18}" text-anchor="middle">${r.as_of ? fy + "*" : fy}</text></g>`;
+  });
+  g += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}"/>`;
+  $("#fund-chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+  $("#fund-chart").querySelectorAll(".col").forEach((el) => {
+    const r = rows[+el.dataset.i];
+    hover(el, () => `<strong>${r.financial_year}</strong>${r.as_of ? ` <span class="muted">(${t("partial")} ${r.as_of})</span>` : ""}<br>
+      <span class="sw" style="background:var(--series-1)"></span>${t("released")}: ${cr(r.released)}<br>
+      <span class="sw" style="background:var(--series-2)"></span>${t("spent")}: ${cr(r.spent)} (${pct(r.spent / r.released)})`);
+  });
+  $("#fund-table").innerHTML = `<table><thead><tr><th>${t("year")}</th><th>${t("released")}</th><th>${t("recommended")}</th><th>${t("sanctioned")}</th><th>${t("spent")}</th></tr></thead><tbody>${rows
+    .map((r) => `<tr><td>${r.financial_year}${r.as_of ? ` (${t("partial")} ${r.as_of})` : ""}</td><td>${crore(r.released)}</td><td>${crore(r.recommended)}</td><td>${crore(r.sanctioned)}</td><td>${crore(r.spent)}</td></tr>`)
+    .join("")}</tbody></table><p class="source">₹ ${t("crore")}</p>`;
+  const s = rows[0];
+  $("#fund-source").innerHTML = `${t("source")}: <a href="${esc(s.source_url)}">${esc(s.source_title)}</a>, data.gov.in (GODL).${rows.some((r) => r.as_of) ? ` * ${t("partial")} ${rows.find((r) => r.as_of).as_of}.` : ""}`;
 }
 
 // ------------------------------------------------------------ tooltip
@@ -427,8 +728,8 @@ function hover(el, html) {
   el.addEventListener("pointermove", (e) => {
     tip.innerHTML = html(); tip.hidden = false;
     const r = tip.getBoundingClientRect();
-    tip.style.left = Math.min(e.clientX + 14, innerWidth - r.width - 8) + "px";
-    tip.style.top = Math.max(8, e.clientY - r.height - 12) + "px";
+    tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - r.width - 8)) + "px";
+    tip.style.top = (e.clientY - r.height - 12 < 8 ? e.clientY + 18 : e.clientY - r.height - 12) + "px";
   });
   el.addEventListener("pointerleave", () => (tip.hidden = true));
 }
@@ -438,7 +739,7 @@ document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("clic
   lang = b.dataset.lang; localStorage.setItem("jh-lang", lang); render();
 }));
 document.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => {
-  kind = b.dataset.kind; renderMap();
+  kind = b.dataset.kind; renderCompare();
 }));
 $("#search").addEventListener("change", (e) => {
   const v = e.target.value.trim().toLowerCase();
@@ -448,10 +749,15 @@ $("#search").addEventListener("change", (e) => {
     || pool.find((c) => c.name.toLowerCase().startsWith(v))
     || pool.find((c) => c.name.toLowerCase().includes(v) || (c.name_hi || "").includes(v))
     || pool.find((c) => (c.district || "").toLowerCase().includes(v));
-  if (c) select(c.id);
+  if (c) select(c.id, true);
 });
 
-let rz;
-addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => state.alloc && renderFunds(), 150); });
+let rz, lastW = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth === lastW) return;            // ignore mobile address-bar resizes
+  lastW = innerWidth;
+  clearTimeout(rz);
+  rz = setTimeout(() => { if (!state.alloc) return; renderFunds(); if (selected) renderPanel(); }, 150);
+});
 
 load();

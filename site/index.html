@@ -24,17 +24,54 @@
   </div>
 </header>
 
-<div class="notice wrap" role="note">
-  <strong data-i18n="previewTitle">Early preview.</strong>
-  <span data-i18n="previewBody">Data is still being added. A flag on this site is a question that deserves an answer, never an accusation. Every figure links to its official source.</span>
-</div>
-
 <main class="wrap">
 
-  <section aria-labelledby="h-funds" class="card">
-    <h2 id="h-funds" data-i18n="fundsTitle">MP funds (MPLADS) in Madhya Pradesh</h2>
-    <p class="muted" data-i18n="fundsIntro">Each Member of Parliament can recommend ₹5 crore of local works a year. Madhya Pradesh has 29 Lok Sabha and 11 Rajya Sabha MPs.</p>
+  <section aria-labelledby="h-glance" class="card hero">
+    <h2 id="h-glance" data-i18n="glanceTitle">MP funds in Madhya Pradesh</h2>
+    <p class="muted sub-note" data-i18n="glanceSub">29 Lok Sabha seats · 17th &amp; 18th Lok Sabha (2019 onward)</p>
     <div class="stats" id="stats"></div>
+    <h3 class="h3" data-i18n="pipeTitle">Where the money is</h3>
+    <ul class="pipe" id="pipe"></ul>
+  </section>
+
+  <section aria-labelledby="h-map" class="card">
+    <h2 id="h-map" data-i18n="mapTitle">Compare constituencies</h2>
+    <div class="map-controls">
+      <div class="seg" role="group" aria-label="Measure" id="metric-seg"></div>
+      <label class="search">
+        <span class="visually-hidden" data-i18n="searchLabel">Search constituency</span>
+        <input id="search" list="cons-list" autocomplete="off" data-i18n-placeholder="searchPlaceholder" placeholder="Search by name or district…">
+        <datalist id="cons-list"></datalist>
+      </label>
+    </div>
+    <p class="muted metric-desc" id="metric-desc"></p>
+    <div class="compare-layout">
+      <div>
+        <div class="seg small" role="group" aria-label="Constituency type">
+          <button type="button" data-kind="PC" aria-pressed="true" data-i18n="lokSabha">Lok Sabha (MP)</button>
+          <button type="button" data-kind="AC" aria-pressed="false" data-i18n="vidhanSabha">Vidhan Sabha (MLA)</button>
+        </div>
+        <div class="map" id="map"></div>
+        <div class="scale" id="scale"></div>
+      </div>
+      <div>
+        <h3 class="h3" data-i18n="rankTitle">All 29 seats, ranked</h3>
+        <ul class="rank" id="rank"></ul>
+        <details class="table-view"><summary data-i18n="showTable">Show as table</summary><div id="rank-table"></div></details>
+      </div>
+    </div>
+    <aside class="seat-head" id="panel" aria-live="polite"></aside>
+    <div id="detail" class="detail" hidden></div>
+  </section>
+
+  <section aria-labelledby="h-flags" class="card">
+    <h2 id="h-flags" data-i18n="flagsTitle">Patterns worth a closer look</h2>
+    <p class="muted sub-note" data-i18n-html="flagsSub">A flag is a question, not an accusation. <a href="about.html#flags">How flags work</a></p>
+    <div id="flags"></div>
+  </section>
+
+  <section aria-labelledby="h-funds" class="card">
+    <h2 id="h-funds" data-i18n="fundsTitle">Year by year: released vs spent</h2>
     <div class="legend" id="fund-legend"></div>
     <div class="chart" id="fund-chart" role="img" aria-label="Bar chart of MPLADS funds released and spent in Madhya Pradesh by year"></div>
     <details class="table-view">
@@ -44,55 +81,11 @@
     <p class="source" id="fund-source"></p>
   </section>
 
-  <section aria-labelledby="h-map" class="card">
-    <h2 id="h-map" data-i18n="mapTitle">Find your constituency</h2>
-    <div class="map-controls">
-      <div class="seg" role="group" aria-label="Constituency type">
-        <button type="button" data-kind="PC" aria-pressed="true" data-i18n="lokSabha">Lok Sabha (MP)</button>
-        <button type="button" data-kind="AC" aria-pressed="false" data-i18n="vidhanSabha">Vidhan Sabha (MLA)</button>
-      </div>
-      <label class="search">
-        <span class="visually-hidden" data-i18n="searchLabel">Search constituency</span>
-        <input id="search" list="cons-list" autocomplete="off" data-i18n-placeholder="searchPlaceholder" placeholder="Search by name or district…">
-        <datalist id="cons-list"></datalist>
-      </label>
-    </div>
-    <div class="map-layout">
-      <div class="map" id="map"></div>
-      <aside class="panel" id="panel" aria-live="polite"></aside>
-    </div>
-    <div id="detail" class="detail" hidden></div>
-    <p class="source" data-i18n-html="mapSource">Boundaries: <a href="https://github.com/datameet/maps">DataMeet</a> (CC BY 2.5 IN / CC0). 2008 delimitation.</p>
-  </section>
-
-  <section aria-labelledby="h-flags" class="card">
-    <h2 id="h-flags" data-i18n="flagsTitle">Patterns worth a closer look</h2>
-    <div id="flags"></div>
-  </section>
-
-  <section aria-labelledby="h-how" class="card">
-    <h2 id="h-how" data-i18n="howTitle">How we flag things</h2>
-    <p class="muted" data-i18n="howIntro">Simple rules anyone can check. Officials and vendors can send a reply, which we show beside the flag.</p>
-    <ul class="rules" id="rules"></ul>
-    <p><a href="about.html#flags" data-i18n="fullMethod">Full methodology, thresholds and limits →</a></p>
-    <p data-i18n-html="replyNote">Named in a flag, or spotted an error? Write to <a href="mailto:janhisab@proton.me">janhisab@proton.me</a>. Replies are published beside the flag.</p>
-  </section>
-
-  <section aria-labelledby="h-help" class="card">
-    <h2 id="h-help" data-i18n="helpTitle">Help bring the data out</h2>
-    <ul class="help">
-      <li data-i18n-html="help1">Download your MP's works list from the <a href="https://mplads.mospi.gov.in/">MPLADS eSAKSHI dashboard</a> and send it to us.</li>
-      <li data-i18n-html="help2">File an RTI with your district collectorate for MLA fund (Vidhayak Nidhi) works and payments.</li>
-      <li data-i18n-html="help3">Visit a completed work and share what you see, with a photo of its public signboard. Stay on public land and do not confront anyone. <em>(coming soon)</em></li>
-      <li data-i18n-html="help4">Code and data are open. Contribute on GitHub.</li>
-    </ul>
-  </section>
-
 </main>
 
 <footer class="wrap foot">
-  <p data-i18n-html="footer">State totals from data.gov.in are reused under the <a href="https://data.gov.in/government-open-data-license-india">Government Open Data License – India</a>. MPLADS works and payments are reproduced from the public <a href="https://mplads.mospi.gov.in/">eSAKSHI dashboard</a>. Contains data from the Ministry of Statistics and Programme Implementation, Government of India. Code: MIT licence. Not affiliated with any government body, party or candidate.</p>
-  <p><a href="about.html#disclaimer" data-i18n="disclaimerLink">Disclaimer</a> · <a href="mailto:janhisab@proton.me">janhisab@proton.me</a></p>
+  <p data-i18n-html="footer">Data: <a href="https://mplads.mospi.gov.in/">MPLADS eSAKSHI</a> (MoSPI) and <a href="https://data.gov.in/government-open-data-license-india">data.gov.in</a> (GODL). Maps: <a href="https://github.com/datameet/maps">DataMeet</a>. Not affiliated with any government body, party or candidate.</p>
+  <p><a href="about.html" data-i18n="aboutLink">How it works</a> · <a href="about.html#disclaimer" data-i18n="disclaimerLink">Disclaimer</a> · <a href="https://github.com/jan-hisab/jan-hisab">GitHub</a> · <a href="mailto:janhisab@proton.me">janhisab@proton.me</a></p>
   <p class="muted" id="generated"></p>
 </footer>
 

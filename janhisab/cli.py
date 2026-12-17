@@ -103,7 +103,7 @@ def export(con, out: Path):
     works, payments and flags go in their own file (seats/<id>.json) that loads when it is opened."""
     out.mkdir(parents=True, exist_ok=True)
     q = lambda sql, *p: json.loads(con.execute(sql, list(p)).df().to_json(orient="records", date_format="iso"))
-    dump = lambda name, obj, **kw: (out / name).write_text(json.dumps(obj, ensure_ascii=False, **kw))
+    dump = lambda name, obj, **kw: (out / name).write_text(json.dumps(obj, ensure_ascii=False, **kw))  # noqa: E731
     dump("constituencies.json", q("SELECT * FROM constituency ORDER BY kind, number"), indent=1)
     dump("state_allocation.json", q("SELECT * EXCLUDE (fetched_at) FROM state_allocation ORDER BY financial_year"), indent=1)
     for f in ["mp_assembly.geojson", "mp_parliamentary.geojson"]:
@@ -149,7 +149,10 @@ def export(con, out: Path):
         r["count"] += 1
         if len(r["top"]) < 5:
             r["top"].append(fl)
-    dump("summary.json", {"seats": seats, "rules": rules}, separators=(",", ":"))
+    w = con.execute("SELECT * FROM work").df()
+    p = con.execute("SELECT * FROM payment").df()
+    metrics = anomalies.seat_metrics(w, p, json.loads((ROOT / "config" / "rules.json").read_text()), date.today())
+    dump("summary.json", {"seats": seats, "rules": rules, "metrics": metrics}, separators=(",", ":"), default=str)
     cfg = json.loads((ROOT / "config" / "rules.json").read_text())
     dump("meta.json", {"generated_at": date.today().isoformat(),
                        "updated_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes"),
