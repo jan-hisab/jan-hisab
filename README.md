@@ -39,8 +39,8 @@ python -m janhisab export site/data
 cd site && python -m http.server 8000   # open http://localhost:8000
 ```
 
-Pushing to `main` on GitHub deploys `site/` to GitHub Pages (`.github/workflows/pages.yml`).
-Enable it once under Settings → Pages → Source: GitHub Actions.
+`.github/workflows/pages.yml` deploys `site/` to GitHub Pages. It runs manually for now; at launch, make the repo
+public, set Settings → Pages → Source: GitHub Actions, and re-enable the push trigger.
 
 ## Quick start
 

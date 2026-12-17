@@ -1,8 +1,10 @@
-# Publishes the site/ folder to GitHub Pages on every push to main.
+# Publishes the site/ folder to GitHub Pages.
+# Manual for now (Actions tab -> Deploy site -> Run workflow), because Pages
+# needs a public repo on the free plan. At launch, add back:
+#   push:
+#     branches: [main]
 name: Deploy site
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
