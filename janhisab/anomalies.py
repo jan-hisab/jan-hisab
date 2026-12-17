@@ -197,7 +197,8 @@ def stalled_works(w, cfg, today: date):
 # quantities written into work descriptions: "19 Tenkars", "bus-sheds at 15 places", "24 tanker"
 _UNIT = (r"(?:nos?\.?|numbers?|tankers?|tenkars?|tankars?|tanks?|places?|locations?|units?|sets?|pieces?|pcs|"
          r"poles?|lights?|benches|bench|sheds?|hand\s*pumps?|handpumps?|tricycles?|machines?|buildings?|rooms?|"
-         r"नग|पीस|टैंकर|स्थानों|स्थान)")
+         r"gram\s*panchayats?|panchayats?|villages?|schools?|divyang\w*|persons?|beneficiar\w*|labharth\w*|"
+         r"नग|पीस|टैंकर|स्थानों|स्थान|ग्राम\s*पंचायत\w*|दिव्यांग\w*|लाभार्थी\w*|व्यक्ति\w*)")
 _QTY = __import__("re").compile(r"(?<![\d.x×*/])(\d{1,4})\s*-?\s*" + _UNIT + r"\b(?!\s*(?:for each|each|per))",
                                 __import__("re").I)
 _MEASURE = __import__("re").compile(r"\d+(?:\.\d+)?\s*(?:litre|liter|ltr|l\b|watt|w\b|meter|metre|mtr|m\b|feet|ft|"
@@ -213,6 +214,9 @@ def quantity(text) -> int | None:
     q = sum(int(m.group(1)) for m in _QTY.finditer(t) if 1 <= int(m.group(1)) <= 500)
     if q > 1:
         return q
+    numbered = __import__("re").findall(r"(?m)(?:^|\s)(\d{1,3})\s*[.)]\s*(?:gram|village|ग्राम|ग्रा\.|gp\b)", text, __import__("re").I)
+    if len(numbered) > 1:
+        return len(numbered)
     m = _VILLAGES.search(text)
     if m:
         names = [x for x in m.group(1).split(",") if x.strip()]
@@ -235,6 +239,22 @@ def work_cost_outliers(w, cfg):
     d["ratio"] = d.unit / d["median"]
     k = d.sanctioned_amount / d["median"]
     multiple = d.qty.isna() & (k >= 2) & ((k - k.round()).abs() <= cfg["multiple_tolerance"])
+    # ... or an exact multiple of a price that recurs in the same type of work (a standard unit rate,
+    # e.g. 10 bus shelters at Rs 2,59,942)
+    common = {}
+    for sec, x in d.groupby("sector").sanctioned_amount:
+        vc = x.round().value_counts()
+        common[sec] = [u for u, n in vc.items() if n >= 3 and u > 0]
+
+    def batch(r):
+        for u in common.get(r.sector, []):
+            n = r.sanctioned_amount / u
+            # the implied price of one item must match the standard rate to the rupee
+            if 2 <= round(n) <= 200 and abs(r.sanctioned_amount / round(n) - u) <= 1.0:
+                return True
+        return False
+    cand = d[d.qty.isna() & (k >= cfg["min_ratio"]) & (d.sanctioned_amount >= cfg["min_amount"]) & ~multiple]
+    multiple = multiple | d.index.isin([i for i, r in cand.iterrows() if batch(r)])
     lg = np.log(d.unit)
     mid = lg.groupby(d.sector).transform("median")
     mad = (lg - mid).abs().groupby(d.sector).transform("median")

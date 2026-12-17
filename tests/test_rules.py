@@ -168,6 +168,8 @@ def test_works_rules():
     assert anomalies.quantity("Janpad Bajna 19 Tenkars") == 19
     assert anomalies.quantity("Tanker 5000 Litre, filter 30 litre x 11 nos for each tanker") is None
     assert anomalies.quantity("AS PER LIST ATTACHED VILLAGE NAME -BARBAI,BARRI,TENKU") == 3
+    assert anomalies.quantity("ujjain sansadiy kshetra me 35 divyangjano ko electric tricycle") == 35
+    assert anomalies.quantity("bus shelter model 3\n1. Gram Panchayat A\n2. Gram Panchayat B") == 2
     cost = anomalies.work_cost_outliers(w, {"min_peers": 8, "min_ratio": 5, "min_amount": 1000000,
                                             "robust_z": 3.5, "multiple_tolerance": 0.02})
     assert [f["entity_id"] for f in cost] == ["W102"]
