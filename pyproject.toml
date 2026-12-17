@@ -1,0 +1,10 @@
+[project]
+name = "janhisab"
+version = "0.1.0"
+description = "Public fund transparency for Indian constituencies"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
