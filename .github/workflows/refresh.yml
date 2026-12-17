@@ -48,7 +48,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: echo "public=$(gh api repos/${{ github.repository }} --jq '.private | not')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
-        with: { path: site }
+        with: { path: site, retention-days: 1 }   # only needed until the deploy job picks it up
   deploy:
     needs: refresh
     if: needs.refresh.outputs.public == 'true'
