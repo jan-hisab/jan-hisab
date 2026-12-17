@@ -1,0 +1,61 @@
+# Every 6 hours: download the latest MPLADS data from eSAKSHI and data.gov.in, run the
+# flag rules, archive the raw downloads, and publish the website.
+#
+# Where things are kept:
+#   * Website + processed data  -> GitHub Pages (only once the repo is public)
+#   * Raw downloads (archive)   -> GitHub Releases, one release per month, one file per day
+#   * Nothing is committed back to the repo, so it does not grow with every refresh.
+name: Refresh data and publish
+on:
+  schedule:
+    - cron: "41 */6 * * *"        # 00:41, 06:41, 12:41, 18:41 UTC (06:11, 12:11, 18:11, 00:11 IST)
+  workflow_dispatch:               # Actions tab -> Refresh data and publish -> Run workflow
+  push:
+    branches: [main]
+    paths: ["site/**", "janhisab/**", "config/**", ".github/workflows/refresh.yml"]
+permissions:
+  contents: write                  # to upload the raw archive to Releases
+  pages: write
+  id-token: write
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      public: ${{ steps.vis.outputs.public }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Download, check and analyse
+        run: python -m janhisab refresh site/data
+      - name: Archive raw downloads
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          day=$(date -u +%F); month=$(date -u +%Y-%m)
+          tar -czf "esakshi-$day.tar.gz" -C data/raw/esakshi "$day"
+          gh release view "archive-$month" >/dev/null 2>&1 || \
+            gh release create "archive-$month" --title "Raw data archive $month" \
+              --notes "Raw responses from mplads.mospi.gov.in (eSAKSHI), one file per day (the day's last refresh)." --latest=false
+          gh release upload "archive-$month" "esakshi-$day.tar.gz" --clobber
+      - id: vis
+        name: Is the repository public?
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: echo "public=$(gh api repos/${{ github.repository }} --jq '.private | not')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.public == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

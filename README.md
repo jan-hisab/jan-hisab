@@ -36,15 +36,25 @@ public-fund data for every constituency, starting with **Madhya Pradesh**
 * Exports JSON for a static, bilingual (English/हिंदी) website in `site/`: MPLADS chart,
   clickable map of all Lok Sabha and Vidhan Sabha seats, flags and methodology
 
-## Website
+## Website and automatic refresh
+
+`.github/workflows/refresh.yml` runs every 6 hours (and on demand from the Actions tab):
+
+1. downloads all MPLADS works, sanctions, completions and payments for Madhya Pradesh from the
+   eSAKSHI public dashboard API, plus state totals from data.gov.in (`python -m janhisab refresh`);
+2. refuses to publish if the download looks incomplete, so the site keeps its last good data;
+3. runs the flag rules and writes the site data (`site/data/`, one file per Lok Sabha seat);
+4. archives the raw downloads to GitHub Releases (`archive-YYYY-MM`, one file per day);
+5. publishes `site/` to GitHub Pages, once the repository is public
+   (then set Settings → Pages → Source: GitHub Actions).
+
+Generated data is not committed, so the repository does not grow with every refresh.
+To preview locally:
 
 ```bash
-python -m janhisab export site/data
-cd site && python -m http.server 8000   # open http://localhost:8000
+python -m janhisab refresh site/data     # about 3 minutes, needs internet
+cd site && python -m http.server 8000     # open http://localhost:8000
 ```
-
-`.github/workflows/pages.yml` deploys `site/` to GitHub Pages. It runs manually for now; at launch, make the repo
-public, set Settings → Pages → Source: GitHub Actions, and re-enable the push trigger.
 
 ## Quick start
 
@@ -69,7 +79,7 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 | Data | Source | Status |
 |---|---|---|
 | MP funds | data.gov.in (state totals) | **live** |
-| MP funds by constituency / work | mplads.mospi.gov.in (eSAKSHI) | CSV import ready; dashboard data is obfuscated, use its Excel export |
+| MP funds by constituency / work | mplads.mospi.gov.in (eSAKSHI) | **live**, every 6 hours (public dashboard API); CSV import kept as a fallback |
 | MLA funds (₹3 crore/MLA/year since 2022) | MP Vidhan Sabha / Planning, Economics & Statistics Dept., district collectorates, RTI | to investigate |
 | State tenders & awards | mptenders.gov.in | CSV import ready; site appears to block non-Indian IPs, scraper must run from India |
 | Central tenders & awards | eprocure.gov.in (CPPP) | CSV import ready, scraper pending |

@@ -214,7 +214,9 @@ def paid_not_completed(w, pay, cfg, today: date):
 
 
 def overpaid_works(w, cfg):
-    d = w[(w.sanctioned_amount > 0) & (w.spent_amount > w.sanctioned_amount * (1 + cfg["tolerance"]))]
+    extra = w.spent_amount - w.sanctioned_amount
+    d = w[(w.sanctioned_amount > 0) & (extra > w.sanctioned_amount * cfg["tolerance"])
+          & (extra >= cfg.get("min_amount", 0))]
     return [_flag("work", r.id, "overpaid_work", "high", r.spent_amount / r.sanctioned_amount,
                   f"“{r.title}”: payments of {inr(r.spent_amount)} exceed the sanctioned {inr(r.sanctioned_amount)}.",
                   constituency_id=r.constituency_id, source_url=r.source_url)

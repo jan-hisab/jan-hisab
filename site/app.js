@@ -65,7 +65,9 @@ const T = {
     allWorks: "All works", flaggedOnly: "Show flagged works only", showAll: "Show all",
     acNote: "eSAKSHI records MP fund works by Lok Sabha seat, not by assembly seat, so the works below are for the whole",
     notSanctioned: "not yet sanctioned", inThisSeat: "in this constituency",
-    dataSourceNote: "From the MPLADS eSAKSHI portal exports. Amounts in rupees. A work can be paid in instalments.",
+    loading: "Loading works…", loadFailed: "Could not load this constituency's works. Please try again.",
+    flagsIntro: "Across Madhya Pradesh. The strongest examples of each kind are shown; open a constituency on the map to see all of its flags.",
+    dataSourceNote: "From the MPLADS eSAKSHI portal. Amounts in rupees. A work can be paid in instalments.",
   },
   hi: {
     tagline: "मध्य प्रदेश में जनता का पैसा कहाँ जा रहा है — हर निर्वाचन क्षेत्र का हिसाब।",
@@ -129,7 +131,9 @@ const T = {
     allWorks: "सभी कार्य", flaggedOnly: "सिर्फ़ फ़्लैग वाले कार्य दिखाएँ", showAll: "सभी दिखाएँ",
     acNote: "ई-साक्षी सांसद निधि के कार्य लोकसभा सीट के हिसाब से दर्ज करता है, विधानसभा सीट के हिसाब से नहीं। इसलिए नीचे के कार्य पूरी लोकसभा सीट के हैं:",
     notSanctioned: "अभी स्वीकृत नहीं", inThisSeat: "इस क्षेत्र में",
-    dataSourceNote: "MPLADS ई-साक्षी पोर्टल के एक्सपोर्ट से। राशि रुपये में। किसी कार्य का भुगतान किस्तों में हो सकता है।",
+    loading: "कार्य लोड हो रहे हैं…", loadFailed: "इस क्षेत्र के कार्य लोड नहीं हो सके। कृपया फिर कोशिश करें।",
+    flagsIntro: "पूरे मध्य प्रदेश में। हर तरह के सबसे बड़े उदाहरण यहाँ हैं; किसी क्षेत्र के सारे फ़्लैग देखने के लिए नक़्शे पर उसे खोलें।",
+    dataSourceNote: "MPLADS ई-साक्षी पोर्टल से। राशि रुपये में। किसी कार्य का भुगतान किस्तों में हो सकता है।",
   },
 };
 
@@ -149,17 +153,14 @@ let flaggedOnly = false;
 
 async function load() {
   const get = (f) => fetch(`data/${f}`).then((r) => r.json());
-  [state.cons, state.alloc, state.flags, state.works, state.meta, state.pcGeo, state.acGeo, state.cAlloc] = await Promise.all([
-    get("constituencies.json"), get("state_allocation.json"), get("flags.json"), get("works.json"),
+  [state.cons, state.alloc, state.summary, state.meta, state.pcGeo, state.acGeo, state.cAlloc] = await Promise.all([
+    get("constituencies.json"), get("state_allocation.json"), get("summary.json").catch(() => ({ seats: {}, rules: {} })),
     get("meta.json"), get("mp_parliamentary.geojson"), get("mp_assembly.geojson"),
     get("allocations.json").catch(() => []),
   ]);
-  state.payments = await get("payments.json").catch(() => []);
-  state.flags.forEach((f) => (f.ev = ev(f)));
-  state.flags.sort((a, b) => SEV[a.severity] - SEV[b.severity] || (b.score || 0) - (a.score || 0));
-  state.flagsByWork = {};
-  state.flags.forEach((f) => (state.flagsByWork[f.entity_id] ||= []).push(f));
-  state.hasData = new Set(state.works.map((w) => w.constituency_id));
+  Object.values(state.summary.rules).forEach((r) => r.top.forEach((f) => (f.ev = ev(f))));
+  state.hasData = new Set(Object.keys(state.summary.seats));
+  state.seatCache = {};
   state.byId = Object.fromEntries(state.cons.map((c) => [c.id, c]));
   render();
 }
@@ -175,7 +176,7 @@ function render() {
   renderPanel();
   renderFlags();
   $("#rules").innerHTML = Object.entries(t("rules")).map(([k, v]) => `<li><code>${k}</code> — ${esc(v)}</li>`).join("");
-  $("#generated").textContent = `${t("generated")}: ${state.meta.generated_at}`;
+  $("#generated").textContent = `${t("generated")}: ${(state.meta.updated_at || state.meta.generated_at).replace("T", " ")}`;
 }
 
 // ------------------------------------------------------------ funds chart
@@ -293,8 +294,7 @@ function renderPanel() {
   if (!c) { $("#panel").innerHTML = `<p class="muted">${t("selectPrompt")}</p>`; return; }
   const res = c.reserved === "GEN" ? t("gen") : t(c.reserved);
   const pcId0 = c.kind === "PC" ? c.id : c.pc_id;
-  const works = state.works.filter((w) => w.constituency_id === pcId0);
-  const flags = state.flags.filter((f) => f.ev.constituency_id === pcId0);
+  const sum0 = state.summary.seats[pcId0];
   let extra = "";
   if (c.kind === "PC") {
     const acs = state.cons.filter((a) => a.pc_id === c.id);
@@ -304,20 +304,40 @@ function renderPanel() {
     extra = `<dt>${t("district")}</dt><dd>${esc(c.district)}</dd><dt>${t("lsSeat")}</dt><dd><div class="chips"><button type="button" data-go="${pc.id}">${esc(label(pc))}</button></div></dd>`;
   }
   const pcId = c.kind === "PC" ? c.id : c.pc_id;
-  const al = state.cAlloc.find((a) => a.constituency_id === pcId && a.financial_year === "cumulative");
+  const als = state.cAlloc.filter((a) => a.constituency_id === pcId && String(a.financial_year).startsWith("cumulative"))
+    .sort((a, b) => String(b.financial_year).localeCompare(String(a.financial_year)));
+  const al = als[0];
   const alloc = al ? `<dt>${t("mpName")}</dt><dd>${esc(al.representative || "")}</dd>
     <dt>${t("allocLimit")}</dt><dd>${cr(al.entitled)}${c.kind === "AC" ? ` <span class="muted">(${t("viaParent")})</span>` : ""}<br>
     <span class="muted">${t("asOn")} ${esc(al.as_of)} · <a href="${esc(al.source_url)}">eSAKSHI</a></span></dd>` : "";
   $("#panel").innerHTML = `<h3>${esc(label(c))}</h3>
     <dl class="kv"><dt>${c.kind === "PC" ? t("lokSabha") : t("vidhanSabha")}</dt><dd>#${c.number}</dd>
     <dt>${t("reserved")}</dt><dd>${esc(res)}</dd>${alloc}${extra}</dl>
-    ${works.length ? `<p><a href="#detail">${works.length} ${t("works")} · ${flags.length} ${t("flagsHere")} ↓</a></p>` : `<p class="empty">${t("noWorks")}</p>`}`;
+    ${sum0 ? `<p><a href="#detail">${sum0.works} ${t("works")} · ${sum0.flags} ${t("flagsHere")} ↓</a></p>` : `<p class="empty">${t("noWorks")}</p>`}`;
   $("#panel").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
-  renderDetail(c, works, flags);
+  loadSeat(c, pcId0);
+}
+
+async function loadSeat(c, pcId) {
+  const box = $("#detail");
+  if (!state.summary.seats[pcId]) { box.hidden = true; box.innerHTML = ""; return; }
+  if (!state.seatCache[pcId]) {
+    box.hidden = false; box.innerHTML = `<p class="muted">${t("loading")}</p>`;
+    try {
+      const d = await fetch(`data/seats/${pcId}.json`).then((r) => r.json());
+      d.flags.forEach((f) => (f.ev = ev(f)));
+      d.byWork = {};
+      d.flags.forEach((f) => (d.byWork[f.entity_id] ||= []).push(f));
+      state.seatCache[pcId] = d;
+    } catch (e) { box.innerHTML = `<p class="empty">${t("loadFailed")}</p>`; return; }
+  }
+  if (state.byId[selected] !== c) return;     // the visitor moved on while this loaded
+  renderDetail(c, state.seatCache[pcId]);
 }
 
 // ------------------------------------------------------------ constituency detail
-function renderDetail(c, works, flags) {
+function renderDetail(c, seat) {
+  const { works, flags, payments: pays, byWork } = seat;
   const box = $("#detail");
   if (!works.length) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
@@ -328,7 +348,6 @@ function renderDetail(c, works, flags) {
     const ws = works.filter((w) => (w.tenure || "—") === tn);
     return `<tr><td>${esc(tn)}</td><td class="num">${ws.length}</td><td class="num">${rs(sum(ws, "sanctioned_amount"))}</td><td class="num">${rs(sum(ws, "spent_amount"))}</td></tr>`;
   }).join("");
-  const pays = state.payments.filter((p) => p.constituency_id === pc.id);
   const total = sum(pays, "amount");
   const byV = {};
   pays.forEach((p) => { const v = (byV[p.vendor_name] ||= { amount: 0, n: 0 }); v.amount += p.amount; v.n++; });
@@ -338,7 +357,7 @@ function renderDetail(c, works, flags) {
       <span class="vbar"><span style="width:${(100 * x.amount / vmax).toFixed(1)}%"></span></span>
       <span class="num">${cr(x.amount)} · ${(100 * x.amount / total).toFixed(0)}% · ${x.n} ${x.n === 1 ? t("payment") : t("payments")}</span></li>`).join("");
   const groups = groupFlags(flags);
-  const list = works.filter((w) => !flaggedOnly || state.flagsByWork[w.id])
+  const list = works.filter((w) => !flaggedOnly || byWork[w.id])
     .sort((a, b) => (b.sanctioned_amount || b.estimated_cost || 0) - (a.sanctioned_amount || a.estimated_cost || 0));
   box.innerHTML = `<h3>${t("detailTitle")} ${esc(label(pc))}</h3>
     ${c.kind === "AC" ? `<p class="muted">${t("acNote")} ${esc(label(pc))}.</p>` : ""}
@@ -350,11 +369,11 @@ function renderDetail(c, works, flags) {
     <details class="works"><summary>${t("allWorks")} (${works.length})</summary>
       <label class="chk"><input type="checkbox" id="flagged-only" ${flaggedOnly ? "checked" : ""}> ${t("flaggedOnly")}</label>
       <div class="scroll"><table class="tbl"><thead><tr><th>${t("work")}</th><th>${t("sector")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th><th>${t("status")}</th></tr></thead>
-      <tbody>${list.map((w) => `<tr${state.flagsByWork[w.id] ? ' class="flagged"' : ""}><td>${esc(w.title)}<br><span class="muted id">${esc(w.id.replace("MPLADS:", ""))}${w.district ? " · " + esc(w.district) : ""}</span></td>
+      <tbody>${list.map((w) => `<tr${byWork[w.id] ? ' class="flagged"' : ""}><td>${esc(w.title)}<br><span class="muted id">${esc(w.id.replace("MPLADS:", ""))}${w.district ? " · " + esc(w.district) : ""}</span></td>
         <td>${esc(w.sector || "")}</td><td class="num">${rs(w.sanctioned_amount ?? w.estimated_cost)}</td><td class="num">${rs(w.spent_amount)}</td><td>${esc(w.status || "")}</td></tr>`).join("")}</tbody></table></div>
     </details>
     <p class="source">${t("dataSourceNote")} <a href="https://mplads.mospi.gov.in/">eSAKSHI</a></p>`;
-  box.querySelector("#flagged-only").addEventListener("change", (e) => { flaggedOnly = e.target.checked; renderDetail(c, works, flags); box.querySelector("details.works").open = true; });
+  box.querySelector("#flagged-only").addEventListener("change", (e) => { flaggedOnly = e.target.checked; renderDetail(c, seat); box.querySelector("details.works").open = true; });
 }
 
 function flagCard(f, seat) {
@@ -377,8 +396,12 @@ function groupFlags(flags, seat = false) {
 
 // ------------------------------------------------------------ flags
 function renderFlags() {
-  if (!state.flags.length) { $("#flags").innerHTML = `<p class="muted">${t("noFlags")}</p>`; return; }
-  $("#flags").innerHTML = groupFlags(state.flags, true);
+  const rules = Object.entries(state.summary.rules)
+    .sort((a, b) => SEV[a[1].severity] - SEV[b[1].severity] || b[1].count - a[1].count);
+  if (!rules.length) { $("#flags").innerHTML = `<p class="muted">${t("noFlags")}</p>`; return; }
+  $("#flags").innerHTML = `<p class="muted">${t("flagsIntro")}</p>` + rules.map(([r, x]) =>
+    `<section class="fgroup"><h4>${esc(t("ruleTitle")[r] || r)} <span class="count">${x.count}</span></h4>
+      <p class="muted">${esc(t("rules")[r] || "")}</p>${x.top.slice(0, 3).map((f) => flagCard(f, true)).join("")}</section>`).join("");
   $("#flags").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
     select(b.dataset.go); $("#h-map").scrollIntoView({ behavior: "smooth" });
   }));

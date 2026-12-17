@@ -8,6 +8,7 @@
   import-esakshi-limit FILE --as-of YYYY-MM-DD   eSAKSHI 'Allocated Limit for Hon'ble MPs' export
   fetch-esakshi [--state S] [--from-raw DIR]   download all MPLADS works/payments for a state live
   import-esakshi-works FILE [FILE ...]          eSAKSHI works recommended/sanctioned/completed/expenditure CSVs
+  refresh [OUTDIR]             rebuild from live sources, run rules, export (the scheduled job)
   fetch-state-mplads           MPLADS state totals for MP from data.gov.in
   categorise                   re-run item categorisation after editing config/categories.json
   flags                        run all anomaly rules and print a summary
@@ -41,6 +42,7 @@ def main(argv=None):
     ew = sub.add_parser("import-esakshi-works"); ew.add_argument("files", nargs="+")
     fe = sub.add_parser("fetch-esakshi"); fe.add_argument("--state", default="Madhya Pradesh")
     fe.add_argument("--from-raw", help="reload a saved raw snapshot folder instead of downloading")
+    rf = sub.add_parser("refresh"); rf.add_argument("outdir", nargs="?", default="site/data")
     sub.add_parser("fetch-state-mplads")
     sub.add_parser("categorise")
     sub.add_parser("flags")
@@ -49,6 +51,9 @@ def main(argv=None):
 
     con = connect(a.db)
     unit = "lakhs" if getattr(a, "lakhs", False) else "rupees"
+    if a.cmd == "refresh":
+        con.close()
+        return refresh(Path(a.db), Path(a.outdir))
     if a.cmd == "init":
         pcs, acs = boundaries.load(con)
         print(f"Loaded {pcs} Lok Sabha and {acs} Vidhan Sabha constituencies for Madhya Pradesh.")
@@ -94,24 +99,78 @@ def main(argv=None):
 
 
 def export(con, out: Path):
+    """Write the static site's data. Small state-wide files load up front; each Lok Sabha seat's
+    works, payments and flags go in their own file (seats/<id>.json) that loads when it is opened."""
     out.mkdir(parents=True, exist_ok=True)
-    q = lambda sql: json.loads(con.execute(sql).df().to_json(orient="records", date_format="iso"))
-    (out / "constituencies.json").write_text(json.dumps(q("SELECT * FROM constituency ORDER BY kind, number"),
-                                                        ensure_ascii=False, indent=1))
-    (out / "state_allocation.json").write_text(json.dumps(
-        q("SELECT * EXCLUDE (fetched_at) FROM state_allocation ORDER BY financial_year"), ensure_ascii=False, indent=1))
-    rules = json.loads((ROOT / "config" / "rules.json").read_text())
-    (out / "meta.json").write_text(json.dumps({"generated_at": date.today().isoformat(),
-                                               "rules": rules}, indent=1))
+    q = lambda sql, *p: json.loads(con.execute(sql, list(p)).df().to_json(orient="records", date_format="iso"))
+    dump = lambda name, obj, **kw: (out / name).write_text(json.dumps(obj, ensure_ascii=False, **kw))
+    dump("constituencies.json", q("SELECT * FROM constituency ORDER BY kind, number"), indent=1)
+    dump("state_allocation.json", q("SELECT * EXCLUDE (fetched_at) FROM state_allocation ORDER BY financial_year"), indent=1)
     for f in ["mp_assembly.geojson", "mp_parliamentary.geojson"]:
         shutil.copy(ROOT / "data" / "boundaries" / f, out / f)
-    (out / "allocations.json").write_text(json.dumps(
-        q("SELECT * EXCLUDE (fetched_at) FROM allocation ORDER BY constituency_id, financial_year"), ensure_ascii=False, indent=1))
-    (out / "works.json").write_text(json.dumps(q("SELECT * EXCLUDE (fetched_at) FROM work"), ensure_ascii=False))
-    (out / "payments.json").write_text(json.dumps(q("SELECT * FROM payment ORDER BY paid_on"), ensure_ascii=False))
-    (out / "purchases.json").write_text(json.dumps(q("SELECT * EXCLUDE (fetched_at) FROM purchase"), ensure_ascii=False))
-    (out / "flags.json").write_text(json.dumps(q("SELECT * FROM flag ORDER BY severity, score DESC"), ensure_ascii=False))
-    print(f"Wrote site data to {out}")
+    dump("allocations.json", q("SELECT * EXCLUDE (fetched_at) FROM allocation ORDER BY constituency_id, financial_year"), indent=1)
+
+    flags = q("SELECT * FROM flag")
+    for fl in flags:
+        fl["evidence"] = json.loads(fl["evidence"]) if fl["evidence"] else {}
+    sev = {"high": 0, "medium": 1, "info": 2}
+    flags.sort(key=lambda f: (sev.get(f["severity"], 9), -(f["score"] or 0)))
+    by_seat: dict = {}
+    for fl in flags:
+        by_seat.setdefault(fl["evidence"].get("constituency_id"), []).append(fl)
+
+    seats_dir = out / "seats"
+    if seats_dir.exists():
+        shutil.rmtree(seats_dir)
+    seats_dir.mkdir()
+    work_cols = ("id, tenure, title, sector, district, implementing_agency, estimated_cost, sanctioned_amount, "
+                 "spent_amount, status, recommended_on, sanctioned_on, completed_on")
+    seats = {}
+    for (cid,) in con.execute("SELECT DISTINCT constituency_id FROM work WHERE constituency_id IS NOT NULL").fetchall():
+        works = q(f"SELECT {work_cols} FROM work WHERE constituency_id = ? ORDER BY sanctioned_amount DESC NULLS LAST", cid)
+        pays = q("SELECT work_id, agency, paid_on, vendor_name, amount FROM payment WHERE constituency_id = ? "
+                 "ORDER BY paid_on", cid)
+        fl = by_seat.get(cid, [])
+        (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
+                                                          ensure_ascii=False, separators=(",", ":")))
+        tot = con.execute("SELECT tenure, count(*), sum(sanctioned_amount), sum(spent_amount) FROM work "
+                          "WHERE constituency_id = ? GROUP BY 1", [cid]).fetchall()
+        seats[cid] = {"works": sum(t[1] for t in tot), "flags": len(fl),
+                      "tenures": {t[0]: {"works": t[1], "sanctioned": t[2], "paid": t[3]} for t in tot}}
+
+    # state-wide summary: counts per rule and the strongest few examples of each
+    rules: dict = {}
+    for fl in flags:
+        r = rules.setdefault(fl["rule"], {"count": 0, "severity": fl["severity"], "top": []})
+        r["count"] += 1
+        if len(r["top"]) < 5:
+            r["top"].append(fl)
+    dump("summary.json", {"seats": seats, "rules": rules}, separators=(",", ":"))
+    cfg = json.loads((ROOT / "config" / "rules.json").read_text())
+    dump("meta.json", {"generated_at": date.today().isoformat(),
+                       "updated_at": __import__("datetime").datetime.now().astimezone().isoformat(timespec="minutes"),
+                       "rules": cfg}, indent=1)
+    print(f"Wrote site data for {len(seats)} seats to {out}")
+
+
+def refresh(db: Path, out: Path):
+    """Rebuild everything from the live sources: what the scheduled job runs."""
+    from .ingest import esakshi_api
+    if db.exists():
+        db.unlink()
+    con = connect(db)
+    boundaries.load(con)
+    try:
+        print("data.gov.in:", datagovin.import_mplads_statewise(con))
+    except Exception as e:  # state totals are a nice-to-have; never block the main refresh
+        print("data.gov.in state totals failed:", e)
+    r = esakshi_api.load(con, esakshi_api.fetch("Madhya Pradesh"))
+    print(f"eSAKSHI: {r['works']} works, {r['payments_loaded']} payments, unmatched: {r['unmatched'] or 'none'}")
+    if r["works"] < 1000 or r["unmatched"]:
+        raise SystemExit("eSAKSHI returned too little data or unknown seats; keeping the previous site.")
+    df = anomalies.run(con)
+    print(df.groupby(["rule", "severity"]).size().to_string())
+    export(con, out)
 
 
 if __name__ == "__main__":

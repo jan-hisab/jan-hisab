@@ -141,7 +141,7 @@ def test_payment_rules(con):
     pnc = anomalies.paid_not_completed(w, pay, {"min_paid_share": 0.95, "months": 12}, date(2026, 1, 1))
     assert len(pnc) == 1 and pnc[0]["score"] == 7          # one summary flag for the whole constituency
     assert anomalies.paid_not_completed(w, pay, {"min_paid_share": 0.95, "months": 12}, date(2024, 6, 1)) == []
-    assert [f["entity_id"] for f in anomalies.overpaid_works(w, {"tolerance": 0})] == ["W9"]
+    assert [f["entity_id"] for f in anomalies.overpaid_works(w, {"tolerance": 0.01, "min_amount": 1000})] == ["W9"]
     cl = anomalies.payment_clusters(w, pay, {"min_works": 5, "min_total": 1000000})
     assert len(cl) == 1 and cl[0]["score"] == 6
     vs = anomalies.vendor_share(pay, {"min_share": 0.25, "min_payments": 5})
@@ -149,3 +149,17 @@ def test_payment_rules(con):
     # fully paid works are not 'stalled'
     w["sanctioned_on"] = date(2020, 1, 1)
     assert anomalies.stalled_works(w, {"months": 18}, date(2026, 1, 1)) == []
+
+
+def test_export_writes_one_file_per_seat(con, tmp_path):
+    from janhisab.cli import export
+    from janhisab.ingest import esakshi
+
+    esakshi.import_works_exports(con, sorted(ESAKSHI.glob("*_rewa_1?ls_*.csv")))
+    anomalies.run(con, date(2026, 12, 17))
+    export(con, tmp_path)
+    seat = json.loads((tmp_path / "seats" / "MP-PC-10.json").read_text())
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert len(seat["works"]) == summary["seats"]["MP-PC-10"]["works"] > 200
+    assert seat["payments"] and all(f["evidence"]["constituency_id"] == "MP-PC-10" for f in seat["flags"])
+    assert not (tmp_path / "works.json").exists()
