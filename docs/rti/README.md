@@ -41,7 +41,7 @@ Each template is bilingual. Send it in **one** language: Hindi is often answered
 ## Safety and privacy
 
 * The applicant's **name and address go on the application** and to the department. RTI users have faced
-  harassment. Volunteers should decide for themselves whether to file, and can file as a group of several citizens.
+  harassment. Volunteers should decide for themselves whether to file, and several people can each file a similar application in their own name (some Information Commissions do not accept one application from a group). Ask for business names and amounts, not personal details: since the DPDP Act 2023 amended RTI section 8(1)(j), information officers may refuse personal information.
 * **Do not publish personal data from replies:** beneficiaries' names, phone numbers, Aadhaar/PAN of individuals,
   bank details. Vendors' business names and amounts paid from public money are fine.
 * Keep the original reply (scan it). Every published figure must be traceable to a document.

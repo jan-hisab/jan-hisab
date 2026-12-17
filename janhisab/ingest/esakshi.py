@@ -121,7 +121,14 @@ def _tenure_from(path) -> str | None:
 def import_works_exports(con, paths, tenure: str | None = None, state: str = "Madhya Pradesh") -> dict:
     """Load any mix of eSAKSHI 'Works Recommended / Sanctioned / Completed' and 'Expenditure'
     CSV exports downloaded from the dashboard."""
-    frames = [(detect(p), _clean(pd.read_csv(p, dtype=str)), _tenure_from(p) or tenure) for p in paths]
+    from .. import redact
+    frames = []
+    for p in paths:
+        df = _clean(pd.read_csv(p, dtype=str))
+        for c in df.columns:
+            if c in redact.TEXT_FIELDS:
+                df[c] = df[c].map(redact.text)
+        frames.append((detect(p), df, _tenure_from(p) or tenure))
     return load_frames(con, frames, state)
 
 

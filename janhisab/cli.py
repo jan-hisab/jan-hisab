@@ -111,10 +111,14 @@ def export(con, out: Path):
     dump("allocations.json", q("SELECT * EXCLUDE (fetched_at) FROM allocation ORDER BY constituency_id, financial_year"), indent=1)
 
     flags = q("SELECT * FROM flag")
+    silent = _silenced(date.today())
+    if silent:
+        print("Election silence, no flags published for:", ", ".join(sorted(silent)))
     for fl in flags:
         fl["evidence"] = json.loads(fl["evidence"]) if fl["evidence"] else {}
     sev = {"high": 0, "medium": 1, "info": 2}
     flags.sort(key=lambda f: (sev.get(f["severity"], 9), -(f["score"] or 0)))
+    flags = [fl for fl in flags if fl["evidence"].get("constituency_id") not in silent]
     by_seat: dict = {}
     for fl in flags:
         by_seat.setdefault(fl["evidence"].get("constituency_id"), []).append(fl)
@@ -151,6 +155,18 @@ def export(con, out: Path):
                        "updated_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes"),
                        "rules": cfg}, indent=1)
     print(f"Wrote site data for {len(seats)} seats to {out}")
+
+
+def _silenced(today) -> set:
+    """Constituencies inside an election silence window today (config/election_silence.json)."""
+    f = ROOT / "config" / "election_silence.json"
+    if not f.exists():
+        return set()
+    out = set()
+    for p in json.loads(f.read_text()).get("periods", []):
+        if date.fromisoformat(p["from"]) <= today <= date.fromisoformat(p["to"]):
+            out.update(p["constituencies"])
+    return out
 
 
 def refresh(db: Path, out: Path):

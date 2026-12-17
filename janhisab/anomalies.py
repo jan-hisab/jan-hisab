@@ -107,7 +107,8 @@ def split_purchases(p, cfg):
                         "purchase", r.id, "split_purchase", "medium", win.total_value.sum() / t,
                         f"{buyer} placed {len(win)} orders with {vendor} within "
                         f"{cfg['window_days']} days, each just below {inr(t)} but {inr(win.total_value.sum())} in total. "
-                        "Splitting orders can avoid the scrutiny a single larger purchase would need.",
+                        "Orders close to a limit can be normal; the rules on splitting purchases are worth checking "
+                        "against the record.",
                         related=win.id.tolist(), source_url=r.source_url))
     return out
 
@@ -116,8 +117,8 @@ def march_rush(p, cfg):
     d = p.dropna(subset=["awarded_on"])
     hit = d[(pd.to_datetime(d.awarded_on).dt.month == 3) & (d.total_value >= cfg["min_value"])]
     return [_flag("purchase", r.id, "march_rush", "info", None,
-                  f"Contract worth {inr(r.total_value)} awarded in March, the last month of the financial year, "
-                  "when unspent budgets are often rushed out.", source_url=r.source_url)
+                  f"Contract worth {inr(r.total_value)} awarded in March, the last month of the financial year.",
+                  source_url=r.source_url)
             for r in hit.itertuples()]
 
 
@@ -185,10 +186,12 @@ def stalled_works(w, cfg, today: date):
             f"{len(g)} of {base} works sanctioned more than {m} months ago ({_pct(share)}, state average "
             f"{_pct(state_share)}) are not complete and have received at most half their money; "
             f"{unpaid} have received nothing. Together they were sanctioned {inr(g.sanctioned_amount.sum())}. "
-            "Money sanctioned but not used for two years is money the area is not getting.",
+            "Delays can have many causes, such as site, land or approval issues, or slow data entry; the record "
+            "does not say which.",
             f"{m} महीने से पहले स्वीकृत {base} में से {len(g)} कार्य ({_pct(share)}, राज्य औसत "
             f"{_pct(state_share)}) पूरे नहीं हुए और उन्हें आधी से ज़्यादा राशि नहीं मिली; {unpaid} को कुछ भी नहीं मिला। "
-            f"इनकी कुल स्वीकृत राशि {inr(g.sanctioned_amount.sum())} है।",
+            f"इनकी कुल स्वीकृत राशि {inr(g.sanctioned_amount.sum())} है। देरी के कई कारण हो सकते हैं, जैसे स्थल, "
+            "भूमि या अनुमति की समस्या, या डेटा देर से दर्ज होना; रिकॉर्ड में कारण नहीं लिखा है।",
             constituency_id=cid, works=sorted(g.id), share=share, state_share=state_share,
             total=g.sanctioned_amount.sum(), source_url=g.source_url.iloc[0]))
     return out
@@ -270,10 +273,11 @@ def work_cost_outliers(w, cfg):
             "work", r.id, "work_cost_outlier", "medium", r.ratio,
             f"“{r.title}” was sanctioned {inr(r.sanctioned_amount)}{per}, {r.ratio:.0f}× the usual "
             f"{inr(r.median)} for '{r.sector}' across {int(r.peers)} works in Madhya Pradesh. The record does not "
-            "say what makes it so much larger; the estimate and what was delivered are worth checking.",
+            "say what makes it so much larger, and may not give the quantity or specification, which can "
+            "explain the difference. The estimate and what was delivered are worth a look.",
             f"“{r.title}” के लिए {inr(r.sanctioned_amount)}{per_hi} स्वीकृत हुए — मध्य प्रदेश के {int(r.peers)} "
             f"'{r.sector}' कार्यों की सामान्य लागत {inr(r.median)} का {r.ratio:.0f} गुना। रिकॉर्ड में इसका कारण "
-            "नहीं लिखा है; अनुमान और आपूर्ति की जाँच होनी चाहिए।",
+            "नहीं लिखा है, और मात्रा या विवरण न होना भी अंतर का कारण हो सकता है। अनुमान और आपूर्ति देखना उपयोगी होगा।",
             constituency_id=r.constituency_id, quantity=None if pd.isna(r.qty) else int(r.qty), unit_cost=r.unit,
             peer_median=r.median, peers=int(r.peers), source_url=r.source_url))
     return out
@@ -303,11 +307,13 @@ def paid_not_completed(w, pay, cfg, today: date):
             _compare(share, state_share), share,
             f"{len(g)} of {base} works paid in full more than {m} months ago ({_pct(share)}, state average "
             f"{_pct(state_share)}) are still not marked complete; together {inr(g.spent_amount.sum())}, the oldest "
-            f"paid on {oldest}. Either the records were never updated, or money was released before the work "
-            "was done. Each can be checked on the ground.",
+            f"paid on {oldest}. The record alone does not show why; common reasons include completion not yet "
+            "entered on eSAKSHI or completion certificates pending. Each work can be checked on the ground or "
+            "through an RTI application.",
             f"{m} महीने से पहले पूरा भुगतान पाए {base} में से {len(g)} कार्य ({_pct(share)}, राज्य औसत "
             f"{_pct(state_share)}) अब भी पूरे दर्ज नहीं हैं; कुल {inr(g.spent_amount.sum())}, सबसे पुराना भुगतान "
-            f"{oldest} को। या तो रिकॉर्ड अपडेट नहीं हुआ, या काम पूरा होने से पहले पैसा जारी हुआ।",
+            f"{oldest} को। केवल रिकॉर्ड से कारण पता नहीं चलता — जैसे ई-साक्षी में पूर्णता दर्ज न होना या पूर्णता "
+            "प्रमाणपत्र लंबित होना। हर कार्य ज़मीन पर या RTI से जाँचा जा सकता है।",
             constituency_id=cid, works=sorted(g.id), share=share, state_share=state_share,
             total=g.spent_amount.sum(), oldest_payment=oldest, source_url=g.source_url.iloc[0]))
     return out
@@ -318,8 +324,10 @@ def overpaid_works(w, cfg):
     d = w[(w.sanctioned_amount > 0) & (extra > w.sanctioned_amount * cfg["tolerance"])
           & (extra >= cfg.get("min_amount", 0))]
     return [_flag("work", r.id, "overpaid_work", "high", r.spent_amount / r.sanctioned_amount,
-                  f"“{r.title}”: payments of {inr(r.spent_amount)} exceed the sanctioned {inr(r.sanctioned_amount)}.",
-                  f"“{r.title}”: {inr(r.spent_amount)} का भुगतान, स्वीकृत {inr(r.sanctioned_amount)} से ज़्यादा।",
+                  f"“{r.title}”: payments of {inr(r.spent_amount)} exceed the sanctioned {inr(r.sanctioned_amount)}. "
+                  "This can reflect a revised estimate or cost escalation not shown in the record.",
+                  f"“{r.title}”: {inr(r.spent_amount)} का भुगतान, स्वीकृत {inr(r.sanctioned_amount)} से ज़्यादा। यह "
+                  "संशोधित अनुमान या लागत वृद्धि के कारण हो सकता है जो रिकॉर्ड में नहीं दिखती।",
                   constituency_id=r.constituency_id, source_url=r.source_url)
             for r in d.itertuples()]
 
@@ -345,11 +353,12 @@ def payment_clusters(w, pay, cfg):
                    f"{int(top.works)} कार्य, {inr(top.total)})")
         out.append(_flag(
             "payment_cluster", f"{cid}|{vendor}|{sector}", "same_day_cluster", "info", n,
-            f"{vendor} was paid {inr(total)} for {n} separate ‘{sector}’ works in same-day batches {when}. Bulk "
-            "supply to many villages can be normal; it is worth checking that each item reached the place "
-            "the record names.",
-            f"{vendor} को ‘{sector}’ के {n} अलग-अलग कार्यों के लिए एक ही दिन के बैचों में {inr(total)} मिले, {when_hi}। "
-            "कई गाँवों में थोक आपूर्ति सामान्य हो सकती है; जाँचना चाहिए कि हर सामान रिकॉर्ड में लिखी जगह पहुँचा।",
+            f"{vendor} (as named in eSAKSHI) was paid {inr(total)} for {n} separate ‘{sector}’ works in same-day "
+            f"batches {when}. Bulk supply to many villages can be normal; delivery to each place can be confirmed "
+            "from the asset register or on the ground.",
+            f"{vendor} (ई-साक्षी में दर्ज नाम) को ‘{sector}’ के {n} अलग-अलग कार्यों के लिए एक ही दिन के बैचों में "
+            f"{inr(total)} मिले, {when_hi}। कई गाँवों में थोक आपूर्ति सामान्य हो सकती है; हर जगह आपूर्ति की पुष्टि "
+            "परिसंपत्ति रजिस्टर से या ज़मीन पर की जा सकती है।",
             constituency_id=cid, vendor=vendor, sector=sector, total=total,
             days=[{"date": str(r.paid_on), "works": int(r.works), "total": r.total} for r in g.itertuples()],
             works=sorted({i for ids in g.ids for i in ids}), source_url=top.src))
@@ -368,12 +377,12 @@ def vendor_share(pay, cfg):
             if share >= cfg["min_share"] and r.n >= cfg["min_payments"]:
                 out.append(_flag(
                     "vendor", f"{cid}|{scheme}|{vendor}", "vendor_share", "info", share,
-                    f"{vendor} received {share:.0%} of all {scheme} payments in this constituency "
-                    f"({inr(r.amount)} in {int(r.n)} payments out of {inr(total)}). A large share is not wrong in "
-                    "itself; it is a reason to ask how vendors were chosen.",
-                    f"इस क्षेत्र में {scheme} के कुल भुगतान का {share:.0%} {vendor} को मिला ({inr(total)} में से "
-                    f"{inr(r.amount)}, {int(r.n)} भुगतान)। बड़ा हिस्सा अपने आप में ग़लत नहीं, पर यह पूछने का कारण है "
-                    "कि विक्रेता कैसे चुने गए।",
+                    f"{vendor} (as named in eSAKSHI) received {share:.0%} of all {scheme} payments in this "
+                    f"constituency ({inr(r.amount)} in {int(r.n)} payments out of {inr(total)}). A large share is not "
+                    "wrong in itself. Vendors are chosen by the implementing agency, and the record does not show how.",
+                    f"इस क्षेत्र में {scheme} के कुल भुगतान का {share:.0%} {vendor} (ई-साक्षी में दर्ज नाम) को मिला "
+                    f"({inr(total)} में से {inr(r.amount)}, {int(r.n)} भुगतान)। बड़ा हिस्सा अपने आप में ग़लत नहीं। "
+                    "विक्रेता का चयन क्रियान्वयन एजेंसी करती है; रिकॉर्ड में चयन का तरीका नहीं है।",
                     constituency_id=cid, vendor=vendor, amount=r.amount, payments=int(r.n), total=total,
                     source_url=g.source_url.iloc[0]))
     return out

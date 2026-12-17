@@ -1,6 +1,6 @@
 # Jan Hisab (जन हिसाब)
 
-Where is public money going in my constituency, and does anything look wrong?
+Where is public money going in my constituency, and which patterns are worth a closer look?
 
 Jan Hisab is a free, open-source pipeline (and soon a website) that brings together
 public-fund data for every constituency, starting with **Madhya Pradesh**

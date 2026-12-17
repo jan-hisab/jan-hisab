@@ -1,0 +1,4 @@
+{
+  "_note": "Before each poll, add the constituencies and the 48-hour silence window (Representation of the People Act s.126). While a window is active, the export publishes no flags for that constituency; data tables stay visible. Dates are inclusive, in IST.",
+  "periods": []
+}

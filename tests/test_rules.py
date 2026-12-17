@@ -189,3 +189,15 @@ def test_export_writes_one_file_per_seat(con, tmp_path):
     assert len(seat["works"]) == summary["seats"]["MP-PC-10"]["works"] > 200
     assert seat["payments"] and all(f["evidence"]["constituency_id"] == "MP-PC-10" for f in seat["flags"])
     assert not (tmp_path / "works.json").exists()
+
+
+def test_redaction():
+    from janhisab import redact
+    assert redact.text("SAMUDAYIK BHAWAN MR. Ram 7000712345") == "SAMUDAYIK BHAWAN MR. Ram [contact removed]"
+    assert "97526" not in redact.text("Contact No - Shyam 97526 12345")
+    assert "245678" not in redact.text("Ph. 07662-245678 office")
+    assert "@" not in redact.text("write to a.b@gmail.com")
+    for keep in ["WS/MP644/2024-2025/154674", "Water Tanker 5000 Litre 900*20", "Road 2.5 km 1500000 rs"]:
+        assert redact.text(keep) == keep
+    r = redact.record({"WORK_DESCRIPTION": "x 9876543210", "WORK_ID": "WS/MP644/2024-2025/154674", "AMT": 9876543210})
+    assert r == {"WORK_DESCRIPTION": "x [contact removed]", "WORK_ID": "WS/MP644/2024-2025/154674", "AMT": 9876543210}

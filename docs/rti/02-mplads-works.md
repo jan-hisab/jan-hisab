@@ -51,7 +51,7 @@ Please provide the following information about the MPLADS funds of the Hon'ble M
 
 1. A list of all recommended works: name, location, sector, date of recommendation, estimated cost, sanctioned amount, date of sanction, implementing agency, expenditure and current status.
 2. A list of works that were rejected, with the reason for rejection.
-3. A list of works sanctioned more than 18 months ago that are not yet complete, with the reason for delay.
+3. A list of works sanctioned more than 24 months ago that are not yet complete, with the reason for delay.
 4. A list of site inspections by the district authority (date, work, designation of inspecting officer), as required by the MPLADS guidelines.
 5. A copy of the asset register for completed works.
 

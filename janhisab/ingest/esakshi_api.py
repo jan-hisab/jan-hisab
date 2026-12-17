@@ -4,7 +4,7 @@ These are the same JSON calls the public dashboard makes when a visitor picks a 
 clicks a tile: no login, no CAPTCHA. They return exactly what the dashboard's CSV buttons
 export, plus a few extra fields (implementing agency, vendor id, letter number).
 
-Be polite: one request at a time, a pause between requests, and one full refresh a day.
+Be polite: one request at a time, a pause between requests, and a full refresh every 6 hours.
 A whole state is five requests per Lok Sabha term.
 """
 from __future__ import annotations
@@ -19,6 +19,7 @@ import pandas as pd
 import requests
 
 from ..db import ROOT
+from .. import redact
 from ..boundaries import resolve
 from . import upsert
 from .esakshi import SOURCE, load_frames
@@ -26,7 +27,6 @@ from .esakshi import SOURCE, load_frames
 BASE = "https://mplads.mospi.gov.in/rest/PreLoginDashboardData/"
 HEADERS = {
     "User-Agent": "jan-hisab/0.1 (open data client)",
-    "X-Client-UA": "jan-hisab/0.1 (open data client)",
     "Content-Type": "application/json; charset=utf-8",
 }
 LOK_SABHA = "2"
@@ -74,7 +74,8 @@ class Client:
         rows = []
         for v in d.values():
             rows += json.loads(v) if isinstance(v, str) else (v or [])
-        return [r for r in rows if r.get("CONSTITUENCY")]     # drop the totals row
+        # drop the totals row; remove private phone numbers etc. before anything is stored
+        return [redact.record(r) for r in rows if r.get("CONSTITUENCY")]
 
 
 def fetch(state: str = "Madhya Pradesh", tenures: list[str] | None = None,
