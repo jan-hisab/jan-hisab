@@ -25,7 +25,7 @@ API = "https://mplads.mospi.gov.in/rest/PreLoginCitizenWorkRcmdRest/"
 BLOCK_RADIUS_KM = 40      # a village this far from the middle of its block is a namesake elsewhere
 
 
-def fetch_lists(out, state="Madhya Pradesh", pause=10.0):
+def fetch_lists(out, state="Madhya Pradesh", pause=20.0):
     """Download the lists. The server limits how often it may be asked, so go slowly, wait two minutes
     whenever it says so, and carry on from what is already in the file."""
     import os

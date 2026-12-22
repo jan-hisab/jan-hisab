@@ -82,7 +82,7 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
   departments and others. Edit the patterns to fix a wrong sorting.
 * **Village matching** (`janhisab/places.py`): finds the village, town or block named in each work, by sound and typing
   distance, within the same district and Lok Sabha seat. Ambiguous names are left unplaced.
-* **Village list** (`data/gazetteer/`): villages (official lists for 29 of 55 districts, OpenStreetMap names for the rest) with OpenStreetMap positions. It changes rarely; rebuild it
+* **Village list** (`data/gazetteer/`): villages (official lists for 36 of 55 districts, OpenStreetMap names for the rest) with OpenStreetMap positions. It changes rarely; rebuild it
   with `python -m janhisab.gazetteer`.
 
 ## Data sources (Madhya Pradesh)
@@ -91,7 +91,7 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 |---|---|---|
 | MP funds | data.gov.in (state totals) | **live** |
 | MP funds by constituency / work | mplads.mospi.gov.in (eSAKSHI) | **live**, every 6 hours (public dashboard API); CSV import kept as a fallback |
-| Village lists | eSAKSHI public form (district > tehsil > village) | 29 of 55 districts; the rest use OpenStreetMap village names |
+| Village lists | eSAKSHI public form (district > tehsil > village) | 36 of 55 districts; the rest use OpenStreetMap village names |
 | Village and town positions | OpenStreetMap, through Overture Maps (ODbL) | loaded |
 | MLA funds (₹3 crore/MLA/year since 2022) | MP Vidhan Sabha / Planning, Economics & Statistics Dept., district collectorates, RTI | to investigate |
 | State tenders & awards | mptenders.gov.in | CSV import ready; site appears to block non-Indian IPs, scraper must run from India |
