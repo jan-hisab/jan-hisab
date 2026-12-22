@@ -10,114 +10,55 @@
 <body>
 <header class="top">
   <div class="wrap top-row">
-    <div>
-      <h1><a href="#" class="home"><span lang="hi">जन हिसाब</span> <span class="sep">·</span> Jan Hisab</a></h1>
-      <p class="tagline" data-i18n="tagline">Where public money goes in Madhya Pradesh, constituency by constituency.</p>
-    </div>
-    <div class="top-links">
+    <h1><a href="#" class="home"><span lang="hi">जन हिसाब</span> <span class="sep">·</span> Jan Hisab</a></h1>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">English</button>
       <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिंदी</button>
     </div>
-    </div>
   </div>
   <nav class="wrap nav" id="nav" aria-label="Pages">
     <a href="#" data-nav="home" data-i18n="navHome">Home</a>
-    <a href="#money" data-nav="money" data-i18n="navMoney">Follow the money</a>
-    <a href="#compare" data-nav="compare" data-i18n="navCompare">Compare seats</a>
-    <a href="#flags" data-nav="flags" data-i18n="navFlags">Closer look</a>
+    <a href="#compare" data-nav="compare" data-i18n="navCompare">All seats</a>
+    <a href="#flags" data-nav="flags" data-i18n="navFlags">Questions</a>
     <a href="about.html" data-i18n="aboutLink">How it works</a>
   </nav>
 </header>
 
 <main class="wrap">
 
-<div data-page="home">
-  <section aria-labelledby="h-glance" class="card hero home-grid">
-   <div>
-    <h2 id="h-glance" data-i18n="homeTitle">What happened to your MP's development fund?</h2>
-    <p class="lead" id="lead"></p>
+<div data-page="home" class="home-grid">
+  <div>
+    <h2 class="title" data-i18n="homeTitle">Where did your MP's development money go?</h2>
     <div class="village"><label for="village" data-i18n="findTitle">Find your place</label>
       <input type="search" id="village" autocomplete="off" data-i18n-placeholder="findPh" placeholder="Village, town or constituency">
       <div id="village-out" class="village-out" aria-live="polite"></div></div>
-   </div>
-   <div>
-    <h3 class="h3" data-i18n="homeMap">Or pick your Lok Sabha seat</h3>
+    <p class="phone-only"><a href="#compare" data-i18n="pickSeat">Or choose from all 29 seats</a></p>
+    <section class="sec" id="home-money"></section>
+  </div>
+  <div class="home-side">
+    <h3 data-i18n="homeMap">Or pick your seat on the map</h3>
     <div class="map home-map" id="home-map"></div>
-   </div>
-  </section>
-  <nav class="doors" id="doors" data-i18n-label="moreNav" aria-label="More to explore"></nav>
+  </div>
+  <section class="sec wide" id="home-how"></section>
 </div>
 
-<div data-page="money" hidden>
-  <section aria-labelledby="h-flow" class="card">
-    <h2 id="h-flow" data-i18n="flowTitle">Follow the money</h2>
-    <p class="muted sub-note" data-i18n="flowSub">Every rupee paid from MP funds, from the kind of work to who was paid.</p>
-    <div id="state-flow"></div>
-  </section>
-
-  <section aria-labelledby="h-pipe" class="card">
-    <h2 id="h-pipe" data-i18n="pipeTitle">Where the money is</h2>
-    <ul class="pipe" id="pipe"></ul>
-  </section>
-
-  <section aria-labelledby="h-funds" class="card">
-    <h2 id="h-funds" data-i18n="fundsTitle">Year by year: released vs spent</h2>
-    <div class="legend" id="fund-legend"></div>
-    <div class="chart" id="fund-chart" role="img" aria-label="Bar chart of MPLADS funds released and spent in Madhya Pradesh by year"></div>
-    <details class="table-view">
-      <summary data-i18n="showTable">Show as table</summary>
-      <div id="fund-table"></div>
-    </details>
-    <p class="source" id="fund-source"></p>
-  </section>
+<div data-page="money" class="column" hidden></div>
+<div data-page="compare" class="column" hidden>
+  <h2 class="title" data-i18n="compareTitle">All 29 seats</h2>
+  <p><label class="pick"><span data-i18n="showLabel">Show</span> <select id="metric"></select></label></p>
+  <p class="answer" id="compare-answer"></p>
+  <p class="note" id="metric-desc"></p>
+  <ul class="rank" id="rank"></ul>
+  <details class="more" id="map-more"><summary data-i18n="onMap">See this on a map</summary>
+    <div class="map" id="map"></div><div class="scale" id="scale"></div></details>
 </div>
-
-<div data-page="compare" hidden>
-  <section aria-labelledby="h-map" class="card">
-    <h2 id="h-map" data-i18n="mapTitle">Compare constituencies</h2>
-    <div class="map-controls">
-      <div class="seg" role="group" aria-label="Measure" id="metric-seg"></div>
-      <label class="search">
-        <span class="visually-hidden" data-i18n="searchLabel">Search constituency</span>
-        <input id="search" list="cons-list" autocomplete="off" data-i18n-placeholder="searchPlaceholder" placeholder="Search by name or district…">
-        <datalist id="cons-list"></datalist>
-      </label>
-    </div>
-    <p class="muted metric-desc" id="metric-desc"></p>
-    <div class="compare-layout">
-      <div>
-        <div class="seg small" role="group" aria-label="Constituency type">
-          <button type="button" data-kind="PC" aria-pressed="true" data-i18n="lokSabha">Lok Sabha (MP)</button>
-          <button type="button" data-kind="AC" aria-pressed="false" data-i18n="vidhanSabha">Vidhan Sabha (MLA)</button>
-        </div>
-        <div class="map" id="map"></div>
-        <div class="scale" id="scale"></div>
-      </div>
-      <div>
-        <h3 class="h3" data-i18n="rankTitle">All 29 seats, ranked</h3>
-        <ul class="rank" id="rank"></ul>
-        <details class="table-view"><summary data-i18n="showTable">Show as table</summary><div id="rank-table"></div></details>
-      </div>
-    </div>
-  </section>
+<div data-page="flags" class="column" hidden>
+  <h2 class="title" data-i18n="flagsTitle">Questions worth asking</h2>
+  <p class="answer" id="flags-answer"></p>
+  <p class="note" data-i18n-html="flagsSub"></p>
+  <div id="flags"></div>
 </div>
-
-<div data-page="flags" hidden>
-  <section aria-labelledby="h-flags" class="card">
-    <h2 id="h-flags" data-i18n="flagsTitle">Patterns worth a closer look</h2>
-    <p class="muted sub-note" data-i18n-html="flagsSub">A flag is a question, not an accusation. <a href="about.html#flags">How flags work</a></p>
-    <div id="flags"></div>
-  </section>
-</div>
-
-<div data-page="seat" hidden>
-  <section class="card">
-    <p class="crumb"><a href="#compare" data-i18n="allSeats">← All seats</a></p>
-    <aside class="seat-head" id="panel" aria-live="polite"></aside>
-    <div id="detail" class="detail" hidden></div>
-  </section>
-</div>
+<div data-page="seat" hidden><div id="seat"></div></div>
 
 </main>
 
@@ -129,9 +70,11 @@
 
 <div class="tooltip" id="tooltip" role="status" hidden></div>
 <dialog id="work" class="work"></dialog>
+<script src="strings.js"></script>
 <script src="worktypes.js"></script>
 <script src="app.js"></script>
 <script src="vendor/d3-force.min.js"></script>
 <script src="explore.js"></script>
+<script src="story.js"></script>
 </body>
 </html>

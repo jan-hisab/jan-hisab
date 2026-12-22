@@ -74,6 +74,18 @@ pytest
 
 Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 
+## How the site is organised
+
+One question per section, one answer in words, one picture; details open on request.
+
+* **Home**: find your place, then where all approved money in the state is now.
+* **A seat** (`#MP-PC-10`): approved and paid, finished or not, what for, who was paid, how much is left, questions, comparison.
+* **All seats** (`#compare`), **Questions** (`#flags`, the published flags) and the state's spending (`#money`).
+* **The money bar** always adds up to 100% of approved money. Its three colours mean the same thing everywhere:
+  paid and marked complete, paid and not marked complete, approved and not paid yet.
+* **Files**: `strings.js` (all wording, English and Hindi), `story.js` (these pages), `explore.js` (list of works and charts),
+  `app.js` (loading, links between pages, shared helpers).
+
 ## Following the money
 
 * **Flow, network, village map and every-work views** (`site/explore.js`) share one filter per seat; links such as
