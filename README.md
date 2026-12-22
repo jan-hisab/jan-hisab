@@ -83,7 +83,7 @@ One question per section, one answer in words, one picture; details open on requ
   Picking a kind of work or a name narrows the whole page to it.
 * **Follow payments** (`#follow`): starts from one question with a few payments and grows as you pick things. Links between seats
   come from eSAKSHI's vendor id, or from our grouping of state corporations, and the page says which.
-* **All seats** (`#compare`), **Questions** (`#flags`, the published flags) and the state's spending (`#money`).
+* **All seats** (`#compare`, one measure on a map and as a list), **Questions** (`#flags`, the published flags, with what could explain each) and the state's spending (`#money`).
 * **The money bar** always adds up to 100% of approved money. Its three colours mean the same thing everywhere:
   paid and marked complete, paid and not marked complete, approved and not paid yet.
 * **Files**: `strings.js` (all wording, English and Hindi), `story.js` (these pages), `pictures.js` (the home and seat pictures), `follow.js` (Follow payments), `explore.js` (list of works and charts),

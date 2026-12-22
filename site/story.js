@@ -83,23 +83,48 @@ async function renderMoney() {
     <section class="sec">${fold(t("trailT"), `<div id="state-flow"></div>`, "trail")}</section>`;
   $("#trail").addEventListener("toggle", (e) => { if (e.target.open) renderState(); });
 }
-// ------------------------------------------------------------ all seats
+// ------------------------------------------------------------ all seats: a map and a list of the same measure
 function renderCompare() {
-  const M = state.summary.metrics || {}, sc = scaleOf(metric), g = METRICS[metric].get;
-  $("#metric").innerHTML = Object.keys(METRICS).map((k) => `<option value="${k}" ${k === metric ? "selected" : ""}>${t("metric")[k]}</option>`).join("");
-  $("#metric").onchange = (e) => { metric = e.target.value; renderCompare(); };
+  $("#metric").innerHTML = Object.keys(METRICS).map((k) => `<button type="button" data-k="${k}">${t("metric")[k]}</button>`).join("");
+  $("#metric").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { metric = b.dataset.k; compareBy(paths, true); }));
+  const paths = seatMapPic($("#map"), t("onMap"));
+  $("#rank").innerHTML = "";
+  compareBy(paths, false);
+}
+function compareBy(paths, move) {
+  const M = state.summary.metrics || {}, sc = scaleOf(metric), val = (id) => (M[id] ? METRICS[metric].get(M[id]) : null), list = $("#rank");
+  $("#metric").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === metric));
   $("#metric-desc").textContent = t("metricDesc")[metric];
-  const rows = state.cons.filter((c) => c.kind === "PC").map((c) => ({ c, v: M[c.id] ? g(M[c.id]) : null })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
-  const known = rows.filter((x) => x.v != null), hi = known[0], lo = known[known.length - 1];
-  $("#compare-answer").textContent = hi ? t("compareAnswer")(nm(hi.c), pct(hi.v), nm(lo.c), pct(lo.v), pct(sc.avg)) : "";
-  const line = (name, v, attr, cls = "") => `<li class="${cls}"><${attr ? "button" : "div"} class="rk" ${attr}><span class="nm">${esc(name)}</span><span class="tr"><span style="width:${((100 * (v || 0)) / sc.top).toFixed(1)}%"></span></span><span class="v">${fmtM(v)}</span></${attr ? "button" : "div"}></li>`;
-  let placed = false;                          // the state average sits in the list where it falls
-  $("#rank").innerHTML = rows.map(({ c, v }) => {
-    const avg = !placed && (v ?? -1) < sc.avg ? ((placed = true), line(t("stateAvg"), sc.avg, "", "avg")) : "";
-    return avg + line(nm(c), v, `type="button" data-id="${c.id}"`);
-  }).join("");
-  $("#rank").querySelectorAll("[data-id]").forEach((b) => b.addEventListener("click", () => select(b.dataset.id)));
-  renderMap();
+  const rows = state.cons.filter((c) => c.kind === "PC").map((c) => ({ id: c.id, name: nm(c), v: val(c.id) })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+  const known = rows.filter((r) => r.v != null), hi = known[0], lo = known[known.length - 1];
+  $("#compare-answer").textContent = hi ? t("compareAnswer")(hi.name, pct(hi.v), lo.name, pct(lo.v), pct(sc.avg)) : "";
+  const at = rows.findIndex((r) => (r.v ?? -1) < sc.avg);           // the state average sits in the list where it falls
+  rows.splice(at < 0 ? rows.length : at, 0, { id: "avg", name: t("stateAvg"), v: sc.avg });
+
+  const was = new Map([...list.children].map((li) => [li.dataset.id, li.getBoundingClientRect().top]));
+  rows.forEach((r) => {
+    let li = list.querySelector(`[data-id="${r.id}"]`);
+    if (!li) {
+      const tag = r.id === "avg" ? "div" : "button";
+      li = document.createElement("li"); li.dataset.id = r.id; li.className = r.id === "avg" ? "avg" : "";
+      li.innerHTML = `<${tag} class="rk" ${tag === "button" ? 'type="button"' : ""}><span class="nm">${esc(r.name)}</span><span class="tr"><span></span></span><span class="v"></span></${tag}>`;
+      if (tag === "button") li.firstChild.addEventListener("click", () => select(r.id));
+    }
+    li.querySelector(".tr > span").style.width = `${((100 * (r.v || 0)) / sc.top).toFixed(1)}%`;
+    li.querySelector(".v").textContent = fmtM(r.v);
+    list.append(li);                                                // the order read aloud is the order shown
+  });
+  if (move && !still()) [...list.children].forEach((li) => { const dy = was.get(li.dataset.id) - li.getBoundingClientRect().top; if (dy) li.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 650, easing: "cubic-bezier(.3,.8,.3,1)" }); });
+
+  paths.forEach((p) => {
+    const v = val(p.dataset.id), li = list.querySelector(`[data-id="${p.dataset.id}"]`), both = (on) => () => { p.classList.toggle("hot", on); li.classList.toggle("hot", on); };
+    p.style.fill = seqVar(sc.cls(v)); p.dataset.value = `${fmtM(v)} · ${t("stateAvg")}: ${fmtM(sc.avg)}`;
+    p.setAttribute("aria-label", `${nm(state.byId[p.dataset.id])}: ${fmtM(v)}`);
+    if (!move && matchMedia("(hover: hover)").matches) [p, li].forEach((el) => { el.addEventListener("pointerenter", both(true)); el.addEventListener("pointerleave", both(false)); });
+  });
+  $("#map .tapped").innerHTML = "";
+  const b = (i) => `${Math.round((sc.top * i * 100) / 5)}%`;
+  $("#scale").innerHTML = [0, 1, 2, 3, 4].map((i) => `<span style="--c:var(--seq-${i + 1})">${b(i)}–${b(i + 1)}</span>`).join("");
 }
 
 // ------------------------------------------------------------ questions (flags)
@@ -123,10 +148,17 @@ function wireFlags(root) {
   root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
   root.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => explore({}, "list", b.dataset.open)));
 }
+// One card for each question: what it means, what could explain it, and a real example
 function renderFlags() {
   const rules = Object.entries(state.summary.rules).map(([r, x]) => ({ r, x, n: x.count, sev: x.severity })).sort(bySeverity);
   $("#flags-answer").textContent = rules.length ? t("flagsAnswer")(num(rules.reduce((a, q) => a + q.n, 0))) : t("askNone");
-  $("#flags").innerHTML = rules.map(({ r, x, n }) => question(r, n, t("rules")[r] || "", x.top.map((f) => flagCard(f, true)).join("") + (n > x.top.length ? `<p class="note">${t("topOnly")(x.top.length, num(n))}</p>` : ""))).join("");
+  const pick = $("#flags-seat"), S = state.summary.seats;
+  pick.innerHTML = `<option value="">${t("listPick")}</option>${state.cons.filter((c) => c.kind === "PC").map((c) => [nm(c), c.id, S[c.id]?.flags || 0]).sort((a, b) => a[0].localeCompare(b[0], lang)).map(([n, id, k]) => `<option value="${id}">${esc(n)} (${num(k)})</option>`).join("")}`;
+  pick.onchange = () => { if (pick.value) location.hash = `${pick.value}?tab=flags`; };
+  $("#flags").innerHTML = rules.map(({ r, x, n }) => { const a = Follow.has(r), [first, ...rest] = x.top;
+    return `<section class="qcard"><div><p class="qn">${num(n)}</p><h3 class="h-big">${esc(t("askRule")[r] || t("ruleTitle")[r] || r)}</h3><p>${esc(t("rules")[r] || "")}</p>
+      ${t("qWhy")[r] ? `<p class="why-ok"><strong>${t("qExplain")}</strong> ${esc(t("qWhy")[r])}</p>` : ""}${a ? `<p><a class="btn main" href="#follow?rule=${r}">${t("seePicture")}</a></p>` : ""}</div>
+      <div><p class="note">${t("qExample")}</p>${flagCard(first, true)}${rest.length ? `<details class="more"><summary>${t("qMore")}</summary>${rest.map((f) => flagCard(f, true)).join("")}${n > x.top.length ? `<p class="note">${t("topOnly")(x.top.length, num(n))}</p>` : ""}</details>` : ""}</div></section>`; }).join("");
   wireFlags($("#flags"));
 }
 

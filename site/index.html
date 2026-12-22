@@ -53,19 +53,21 @@
 </div>
 
 <div data-page="money" class="column" hidden></div>
-<div data-page="compare" class="column" hidden>
-  <h2 class="title" data-i18n="compareTitle">All 29 seats</h2>
-  <p><label class="pick"><span data-i18n="showLabel">Show</span> <select id="metric"></select></label></p>
-  <p class="answer" id="compare-answer"></p>
-  <p class="note" id="metric-desc"></p>
-  <ul class="rank" id="rank"></ul>
-  <details class="more" id="map-more"><summary data-i18n="onMap">See this on a map</summary>
-    <div class="map" id="map"></div><div class="scale" id="scale"></div></details>
+<div data-page="compare" hidden>
+  <h2 class="title big" data-i18n="compareTitle">All 29 seats</h2>
+  <div class="pills" id="metric" role="group" data-i18n-label="showLabel"></div>
+  <p class="lead-say" id="compare-answer" aria-live="polite"></p>
+  <p class="muted" id="metric-desc"></p>
+  <div class="cmp">
+    <div class="cmp-map"><div class="map seatmap" id="map"></div><div class="scale" id="scale"></div></div>
+    <ol class="rank" id="rank"></ol>
+  </div>
 </div>
-<div data-page="flags" class="column" hidden>
-  <h2 class="title" data-i18n="flagsTitle">Questions worth asking</h2>
-  <p class="answer" id="flags-answer"></p>
+<div data-page="flags" hidden>
+  <h2 class="title big" data-i18n="flagsTitle">Questions worth asking</h2>
+  <p class="lead" id="flags-answer"></p>
   <p class="note" data-i18n-html="flagsSub"></p>
+  <p class="pickline narrow"><label for="flags-seat" data-i18n="qYourSeat"></label> <select id="flags-seat"></select></p>
   <div id="flags"></div>
 </div>
 <div data-page="follow" hidden>

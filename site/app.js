@@ -7,7 +7,7 @@ const typeName = (s) => (s || "Other").replace(/^\d+(\.\d+)*\s+/, "");
 const typeLabel = (n) => (n === "Other" ? t("noType") : WORK_TYPES[n]?.[lang === "hi" ? 1 : 0] || n);
 const PAGES = ["money", "compare", "flags", "follow"], TABS = ["summary", "money", "compare", "flags"];
 let lang = localStorage.getItem("jh-lang") || "en";
-let metric = "share";
+let metric = "done";
 let selected = null;
 const state = {};
 const $ = (s) => document.querySelector(s);
@@ -116,21 +116,6 @@ function projection(geo) {
   const W = 700, H = Math.round((W * (y1 - y0)) / ((x1 - x0) * k));
   const px = (p) => `${(((p[0] - x0) * k) / ((x1 - x0) * k) * W).toFixed(1)},${(((y1 - p[1]) / (y1 - y0)) * H).toFixed(1)}`;
   return { W, H, d: (f) => rings(f.geometry).map((r) => "M" + r.map(px).join("L") + "Z").join("") };
-}
-
-function renderMap() {
-  const M = state.summary.metrics || {}, sc = scaleOf(metric), { W, H, d } = projection(state.pcGeo);
-  const val = (id) => (M[id] ? METRICS[metric].get(M[id]) : null);
-  $("#map").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(t("onMap"))}">${state.pcGeo.features.map((f) => {
-    const id = f.properties.id, v = val(id);
-    return `<path d="${d(f)}" data-id="${id}" tabindex="0" role="link" aria-label="${esc(label(state.byId[id]))}: ${fmtM(v)}" style="fill:${seqVar(sc.cls(v))}"/>`;
-  }).join("")}</svg>`;
-  $("#map").querySelectorAll("path").forEach((p) => {
-    act(p, () => select(p.dataset.id));
-    hover(p, () => `<strong>${esc(label(state.byId[p.dataset.id]))}</strong><br>${fmtM(val(p.dataset.id))}<br><span class="muted">${t("stateAvg")}: ${fmtM(sc.avg)}</span>`);
-  });
-  const b = (i) => `${Math.round((sc.top * i * 100) / 5)}%`;
-  $("#scale").innerHTML = [0, 1, 2, 3, 4].map((i) => `<span style="--c:var(--seq-${i + 1})">${b(i)}–${b(i + 1)}</span>`).join("");
 }
 
 function rings(g) {
