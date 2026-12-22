@@ -48,25 +48,20 @@ const linkRow = (items) => `<ul class="links-list">${items.map(([href, text]) =>
 const cleanName = (s) => { const n = String(s || "").replace(/\(.*?\)/g, "").trim(); return n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s.])\w/g, (c) => c.toUpperCase()) : n; };
 
 // ------------------------------------------------------------ home
+let riverPlayed = false;                       // the picture moves once per visit, then only when asked
 function renderHome() {
   const m = (state.summary.metrics || {})._state;
   if (m) {
-    const q = moneyParts(m), n = Object.values(state.summary.rules).reduce((a, r) => a + r.count, 0);
-    $("#home-money").innerHTML = `<h3>${t("acrossState")}</h3><p class="answer">${t("answerState")(cr(q.whole), cr(q.paid))}</p>${moneyBar(m)}<p class="note">${t("period")}</p>
-      ${linkRow([["#money", t("toMoney")], ["#compare", t("toCompare")], ["#flags", t("toFlags")(num(n))]])}`;
+    drawRiver(m, !riverPlayed); riverPlayed = true;
+    $("#river-again").onclick = () => drawRiver(m, true);
+    $("#river-note").textContent = `${t("period")} ${t("openMeans")}`;
   }
-  $("#home-how").innerHTML = `<h3>${t("howTitle")}</h3><ol class="steps">${t("how").map(([a, b]) => `<li><strong>${a}</strong><small>${b}</small></li>`).join("")}</ol><p class="note">${t("howNote")}</p>`;
-  const el = $("#home-map");
-  if (!el.clientWidth) return;                 // hidden on phones, where the list of seats is easier to tap
-  const { W, H, d } = projection(state.pcGeo), size = (11.5 * W) / Math.min(W, el.clientWidth);
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(t("homeMap"))}">${state.pcGeo.features.map((f) =>
-    `<path d="${d(f)}" data-id="${f.properties.id}" tabindex="0" role="link" aria-label="${esc(label(state.byId[f.properties.id]))}"/>`).join("")}</svg>`;
-  const svg = el.querySelector("svg"), paths = [...el.querySelectorAll("path")];
-  paths.forEach((p) => { act(p, () => select(p.dataset.id)); hover(p, () => `<strong>${esc(label(state.byId[p.dataset.id]))}</strong>`); });
-  svg.insertAdjacentHTML("beforeend", paths.map((p) => {
-    const b = p.getBBox();
-    return `<text x="${(b.x + b.width / 2).toFixed(1)}" y="${(b.y + b.height / 2 + 4).toFixed(1)}" text-anchor="middle" font-size="${size.toFixed(1)}">${esc(nm(state.byId[p.dataset.id]))}</text>`;
-  }).join(""));
+  const list = $("#seat-list"), seats = state.cons.filter((c) => c.kind === "PC").map((c) => [nm(c), c.id]).sort((a, b) => a[0].localeCompare(b[0], lang));
+  list.innerHTML = `<option value="">${t("listPick")}</option>${seats.map(([n, id]) => `<option value="${id}">${esc(n)}</option>`).join("")}`;
+  list.onchange = () => { if (list.value) select(list.value); };
+  $("#home-how").innerHTML = `<h3 class="h-big">${t("howTitle")}</h3><ol class="how">${t("how").map(([a, b]) => `<li><strong>${a}</strong><span>${b}</span></li>`).join("")}</ol><p class="note">${t("howNote")}</p>`;
+  drawLapse();
+  $("#home-next").innerHTML = `<h3 class="h-big">${t("nextT")}</h3><div class="next">${t("next").map(([href, a, b]) => `<a href="${href}"><strong>${a}</strong><span>${b}</span></a>`).join("")}</div>`;
 }
 
 // ------------------------------------------------------------ the state's money: what for, and who was paid
@@ -172,30 +167,25 @@ async function renderSeat() {
   seatStory(box, c, pc, X.seat);
 }
 
+// The one thing to say first: whichever of "marked complete" and "paid out" is furthest from the other seats.
+function seatLead(pc, m) {
+  const M = state.summary.metrics, ids = Object.keys(M).filter((id) => id !== "_state");
+  const off = (k) => { const v = ids.map((id) => METRICS[k].get(M[id])).filter((x) => x != null), a = v.reduce((x, y) => x + y, 0) / v.length;
+    return Math.abs(METRICS[k].get(m) - a) / (Math.sqrt(v.reduce((x, y) => x + (y - a) ** 2, 0) / v.length) || 1); };
+  const k = off("done") >= off("share") ? "done" : "share", ctx = t("leadCtx")(pct(METRICS[k].get(m)), pct(METRICS[k].get(M._state))), q = moneyParts(m);
+  return k === "done" ? [t("finished")(num(m.completed_n), num(m.sanctioned_n)), `${ctx} ${t("finishedNote")}`]
+    : [t("leadPaid")(cr(q.paid), cr(q.whole)), `${ctx} ${t("leadPaidNote")}`];
+}
+
 function seatStory(box, c, pc, d) {
-  const m = state.summary.metrics[pc.id], q = moneyParts(m), SM = state.summary.metrics._state, name = esc(nm(pc));
-  const paidOn = (s) => total(d.works.filter((w) => w.stage === s), "spent_amount");
-  const open = roundParts([paidOn("full"), paidOn("part")], 1e6, q.v[1]);
+  const m = state.summary.metrics[pc.id], q = moneyParts(m), SM = state.summary.metrics._state, name = esc(nm(pc)), [lead, ctx] = seatLead(pc, m);
+  if (state.pick?.seat !== pc.id) state.pick = { seat: pc.id, type: null, payee: null, more: {} };
   // terms, latest first
   const terms = state.cAlloc.filter((a) => a.constituency_id === pc.id && String(a.financial_year).startsWith("cumulative")).map((a) => {
     const term = a.financial_year.replace("cumulative ", ""), ws = d.works.filter((w) => w.tenure === term);
     return { term, mp: cleanName(a.representative), limit: a.entitled, ok: total(ws, "sanctioned_amount"), paid: total(ws, "spent_amount"), n: ws.filter((w) => w.sanctioned_amount).length };
   }).sort((a, b) => b.term.localeCompare(a.term));
   const now = terms[0];
-
-  // what for
-  const ty = new Map();
-  d.works.forEach((w) => { if (w.sanctioned_amount) { const o = ty.get(w.type) || { v: 0, n: 0 }; o.v += w.sanctioned_amount; o.n++; ty.set(w.type, o); } });
-  const types = [...ty].sort((a, b) => b[1].v - a[1].v).map(([k, o]) => ({ k, name: typeLabel(k), v: o.v, right: `${amt(o.v)} · ${num(o.n)} ${t("worksN")}`, pick: ["type", k] }));
-  const topType = types.find((x) => x.k !== "Other");
-
-  // who was paid
-  const paidSum = total(d.payments, "amount");
-  const names = [...group(d.payments, (p) => p.key, (p) => p.amount)].filter(([k]) => k !== "small").sort((a, b) => b[1] - a[1])
-    .map(([k, v]) => ({ name: payeeName(k), v, right: `${amt(v)} · ${pct(v / paidSum)}`, pick: ["payee", k] }));
-  const top3 = names.slice(0, 3).reduce((a, x) => a + x.v, 0), five = names.slice(0, 5), restN = new Set(d.payments.map((p) => p.vendor_id || p.vendor_name)).size - five.length;
-  const restV = paidSum - total(five, "v");
-  const whoRows = restN > 0 ? [...five, { name: t("everyone")(num(restN)), v: restV, right: `${amt(restV)} · ${pct(restV / paidSum)}` }] : five;
 
   const left = now && now.limit > 0 && now.ok <= now.limit ? (() => {
     const v = roundParts([now.ok, now.limit - now.ok], 1e6), w = v[0] + v[1], p = roundParts([(100 * now.ok) / now.limit, 100 - (100 * now.ok) / now.limit], 1);
@@ -205,32 +195,74 @@ function seatStory(box, c, pc, d) {
       + fold(t("byTermT"), `<div class="scroll"><table class="tbl"><thead><tr><th>${t("term")}</th><th>${t("mpOf")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th></tr></thead><tbody>${terms.map((r) =>
         `<tr><td>${esc(r.term)}</td><td>${esc(r.mp)}</td><td class="num">${cr(r.ok)}</td><td class="num">${cr(r.paid)}</td></tr>`).join("")}</tbody></table></div>`));
   })() : "";
-
   const comp = `<ul class="versus">${["share", "done", "pnc"].filter((k) => METRICS[k].get(m) != null).map((k) => { const a = METRICS[k].get(m), b = METRICS[k].get(SM);
     return `<li><strong>${t("metric")[k]}</strong>${[[nm(pc), a, "me"], [t("stateAvg"), b, ""]].map(([l, v, cls]) => `<div class="rk ${cls}"><span class="nm">${esc(l)}</span><span class="tr"><span style="width:${(100 * v).toFixed(1)}%"></span></span><span class="v">${pct(v)}</span></div>`).join("")}</li>`; }).join("")}</ul>`;
   const acs = state.cons.filter((a) => a.pc_id === pc.id);
 
-  box.innerHTML = `<div class="column">
-    <p class="crumb"><a href="#compare">← ${t("compareTitle")}</a></p>
-    <h2 class="title">${esc(nm(c))}</h2>${c.kind === "AC" ? `<p class="note">${t("acNote")} <a href="#${pc.id}">${name}</a>.</p>` : ""}
-    ${now ? `<p class="muted mp">${t("mpOf")}: ${esc(now.mp)}</p>` : ""}
-    <section class="sec first"><p class="answer">${t("answerSeat")(cr(q.whole), cr(q.paid), num(m.sanctioned_n), name)}</p>${moneyBar(m, t("mOpenSplit")(cr(open[0]), cr(open[1])), true)}
+  box.innerHTML = `<section class="field hero">
+      <p class="crumb"><a href="#compare">← ${t("compareTitle")}</a></p>
+      <div class="seat-top"><div>
+        <h2 class="title big">${esc(nm(c))}</h2>${c.kind === "AC" ? `<p class="note">${t("acNote")} <a href="#${pc.id}">${name}</a>.</p>` : ""}
+        ${now ? `<p class="muted mp">${t("mpOf")}: ${esc(now.mp)}</p>` : ""}
+        <p class="lead-say">${lead}</p><p class="muted">${ctx}</p>
+        <ul class="three"><li><strong>${cr(q.whole)}</strong>${t("sanctioned")}</li><li><strong>${cr(q.paid)}</strong>${t("paid")}</li><li><strong>${cr(q.v[2])}</strong>${t("notPaid")}</li></ul></div>
+      <div><p class="sq-title" id="squares-t"></p><div id="squares"></div><ul class="sq-key" id="squares-key"></ul></div></div>
       <p class="note">${t("period")} ${t("recordLine")}, <a href="https://mplads.mospi.gov.in/">eSAKSHI</a>.</p></section>
-    ${sec(t("finishedT"), t("finished")(num(m.completed_n), num(m.sanctioned_n)), `<div class="progress" aria-hidden="true"><span style="width:${((100 * m.completed_n) / (m.sanctioned_n || 1)).toFixed(1)}%"></span></div><p class="note">${t("finishedNote")}</p>`)}
-    ${sec(t("whatT"), topType ? t("what")(esc(topType.name)) : "", bars(types.slice(0, 5), types[0].v) + (types.length > 5 ? fold(t("allTypes")(types.length - 5), bars(types.slice(5), types[0].v)) : ""))}
-    ${names.length ? sec(t("whoT"), t("who")(pct(top3 / paidSum)), bars(whoRows, Math.max(five[0].v, restV)) + `<p class="note">${t("whoNote")}</p>` + (names.length > 5 ? fold(t("morePayees"), bars(names.slice(5, 30), five[0].v) + (names.length > 30 ? `<p class="note">${t("restNames")(num(restN - 25))}</p>` : "")) : "")) : ""}
-    ${left}
-    <section class="sec" id="s-flags"><h3>${t("askT")}</h3><p class="answer">${d.flags.length ? t("ask")(d.flags.length) : t("askNone")}</p>${d.flags.length ? `<p class="note">${t("flagsSub")}</p>${seatQuestions(d.flags)}` : ""}</section>
-    <section class="sec" id="s-compare"><h3>${t("compT")}</h3>${comp}${linkRow([["#compare", t("toCompare")]])}</section>
-    ${sec(t("deepT"), "", linkRow([[`#${selected}?tab=money`, t("everyWork")(num(d.works.length))],
-      ...(c.kind === "AC" && d.works.some((w) => w.place?.ac === c.id) ? [[`#${selected}?ac=${c.id}&tab=money`, t("inAc")(esc(nm(c)))]] : []),
-      [`#${selected}?tab=money&view=map`, t("onVillage")], [`#${selected}?tab=money&view=flow`, t("trail")]])
-      + fold(t("monthlyTitle"), `<div class="chart" id="months"></div>`, "months-more")
-      + fold(t("seatList"), `<div class="chips">${acs.map((a) => `<a href="#${a.id}">${esc(nm(a))}</a>`).join("")}</div>`))}
-  </div>`;
-  box.querySelectorAll("[data-stage]").forEach((b) => b.addEventListener("click", () => explore({ stage: b.dataset.stage }, "list")));
-  box.querySelectorAll("[data-f] button").forEach((b) => b.addEventListener("click", () => { const li = b.closest("li"); explore({ [li.dataset.f]: li.dataset.v }, "list"); }));
+    <div class="pickbar" id="pickbar" aria-live="polite"></div>
+    <div class="tiles">
+      <section><h3 class="h-big">${t("whatT")}</h3><p class="note">${t("whatSub")}</p><div id="s-what"></div></section>
+      <section><h3 class="h-big">${t("whoT")}</h3><p class="note">${t("whoNote")}</p><div id="s-who"></div></section>
+      <section class="wide"><h3 class="h-big">${t("followT")}</h3><ul class="sq-key flat"><li><i class="key done"></i>${t("stages").done}</li><li><i class="key open"></i>${t("notDone")}</li></ul><div id="s-flow"></div><button type="button" class="linkish more-btn" id="flow-more"></button></section>
+    </div>
+    <div class="tiles lower">
+      <section class="wide" id="s-flags"><h3 class="h-big">${t("askT")}</h3><p class="answer">${d.flags.length ? t("ask")(d.flags.length) : t("askNone")}</p>${d.flags.length ? `<p class="note">${t("flagsSub")}</p>${seatQuestions(d.flags)}` : ""}</section>
+      ${left ? `<div>${left}</div>` : ""}
+      <section class="sec" id="s-compare"><h3>${t("compT")}</h3>${comp}${linkRow([["#compare", t("toCompare")]])}</section>
+      <div class="wide">${sec(t("deepT"), "", linkRow([[`#${selected}?tab=money`, t("everyWork")(num(d.works.length))],
+        ...(c.kind === "AC" && d.works.some((w) => w.place?.ac === c.id) ? [[`#${selected}?ac=${c.id}&tab=money`, t("inAc")(esc(nm(c)))]] : []),
+        [`#${selected}?tab=money&view=map`, t("onVillage")], [`#${selected}?tab=money&view=flow`, t("trail")]])
+        + fold(t("monthlyTitle"), `<div class="chart" id="months"></div>`, "months-more")
+        + fold(t("seatList"), `<div class="chips">${acs.map((a) => `<a href="#${a.id}">${esc(nm(a))}</a>`).join("")}</div>`))}</div>
+    </div>`;
   $("#months-more").addEventListener("toggle", (e) => { if (e.target.open) drawMonths($("#months"), d.payments); });
+  $("#flow-more").addEventListener("click", () => { state.pick.more.flow = !state.pick.more.flow; seatParts(d); });
   wireFlags(box);
+  seatParts(d);
   if (state.tab === "flags" || state.tab === "compare") $(`#s-${state.tab}`).scrollIntoView();
+}
+
+// The parts of a seat's page that follow what the visitor picked: a kind of work, or a name that was paid
+function seatParts(d) {
+  const K = state.pick, works = d.works.filter((w) => w.sanctioned_amount), typeOf = (p) => d.byId.get(p.work_id)?.type || "Other";
+  const chosen = works.filter((w) => (K.type == null || w.type === K.type) && (K.payee == null || w.pays.some((p) => p.key === K.payee)));
+  const again = (k, v) => { K[k] = K[k] === v ? null : v; if (k === "type") K.payee = null; seatParts(d); };
+  const label = [K.type != null && typeLabel(K.type), K.payee != null && payeeName(K.payee)].filter(Boolean).join(" → ");
+  drawSquares(chosen, label ? t("squaresOf")(label) : t("squares"));
+
+  $("#pickbar").innerHTML = label ? `<span><strong>${esc(label)}</strong> · ${num(chosen.length)} ${t("worksN")} · ${amt(total(chosen, "sanctioned_amount"))} ${t("approvedWord")}</span>
+    <button type="button" class="btn main" id="pick-list">${t("seeThese")(chosen.length)}</button><button type="button" class="btn" id="pick-all">${t("showAll")}</button>` : `<span>${t("pickHint")}</span>`;
+  $("#pick-all")?.addEventListener("click", () => { K.type = K.payee = null; seatParts(d); });
+  $("#pick-list")?.addEventListener("click", () => explore({ ...(K.type != null && { type: K.type }), ...(K.payee != null && { payee: K.payee }) }, "list"));
+
+  // what for: approved money, split by where it is now
+  const ty = new Map();
+  works.forEach((w) => { const o = ty.get(w.type) || { all: 0, done: 0, open: 0 }, paid = w.spent_amount || 0; o.all += w.sanctioned_amount; o[w.stage === "done" ? "done" : "open"] += paid; ty.set(w.type, o); });
+  const types = [...ty].sort((a, b) => (a[0] === "Other") - (b[0] === "Other") || b[1].all - a[1].all), tmax = Math.max(...types.map((x) => x[1].all), 1);
+  $("#s-what").innerHTML = types.slice(0, K.more.type ? undefined : 5).map(([k, o]) => `<button type="button" class="pbar" data-type="${esc(k)}" aria-pressed="${K.type === k}"><span class="n">${esc(typeLabel(k))}</span><strong>${amt(o.all)}</strong>
+    <span class="tr">${[["done", o.done], ["open", o.open], ["wait", Math.max(0, o.all - o.done - o.open)]].map(([c, v]) => (v > 0 ? `<i class="${c}" style="width:${((100 * v) / tmax).toFixed(2)}%"></i>` : "")).join("")}</span></button>`).join("")
+    + (types.length > 5 ? `<button type="button" class="linkish more-btn" data-more="type">${t(K.more.type ? "fewer" : "moreKinds")}</button>` : "");
+
+  // who was paid, for the chosen kind of work
+  const pays = d.payments.filter((p) => K.type == null || typeOf(p) === K.type), sum = total(pays, "amount");
+  const names = [...group(pays, (p) => p.key, (p) => p.amount)].filter(([k]) => k !== "small").sort((a, b) => b[1] - a[1]);
+  const shown = names.slice(0, K.more.payee ? 30 : 5), rest = sum - shown.reduce((a, x) => a + x[1], 0), restN = new Set(pays.map((p) => p.vendor_id || p.vendor_name)).size - shown.length;
+  $("#s-who").innerHTML = sum ? shown.map(([k, v]) => `<button type="button" class="pbar" data-payee="${esc(k)}" aria-pressed="${K.payee === k}"><span class="n">${esc(payeeName(k))}</span><strong>${pct(v / sum)}</strong><span class="tr"><i class="plain" style="width:${((100 * v) / (names[0]?.[1] || 1)).toFixed(2)}%"></i></span></button>`).join("")
+    + (K.more.payee && restN > 0 ? `<p class="note">${t("everyone")(num(restN))}: ${pct(rest / sum)}</p>` : "")
+    + (names.length > 5 || K.more.payee ? `<button type="button" class="linkish more-btn" data-more="payee">${K.more.payee ? t("fewer") : t("restGot")(pct(rest / sum))}</button>` : restN > 0 ? `<p class="note">${t("everyone")(num(restN))}: ${pct(rest / sum)}</p>` : "") : `<p class="empty">${t("noPays")}</p>`;
+  document.querySelectorAll("#s-what [data-type]").forEach((b) => b.addEventListener("click", () => again("type", b.dataset.type)));
+  document.querySelectorAll("#s-who [data-payee]").forEach((b) => b.addEventListener("click", () => again("payee", b.dataset.payee)));
+  document.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", () => { K.more[b.dataset.more] = !K.more[b.dataset.more]; seatParts(d); }));
+
+  drawSeatFlow($("#s-flow"), pays.filter((p) => K.payee == null || p.key === K.payee).map((p) => ({ k: [typeOf(p), p.key], done: d.byId.get(p.work_id)?.stage === "done", v: p.amount })), K.more.flow ? 12 : 5, (k) => again("type", k), (k) => again("payee", k));
+  $("#flow-more").textContent = t(K.more.flow ? "fewer" : "moreFlow");
 }

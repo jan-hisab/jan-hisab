@@ -162,6 +162,7 @@ def export(con, out: Path):
     d = flows.payments(w, p)
     dump("flow.json", flows.state_flow(d), separators=(",", ":"))
     dump("network.json", flows.network(d), separators=(",", ":"))
+    dump("months.json", _months(p), separators=(",", ":"))
     dump("places.json", {"cols": ["name", "tehsil", "district", "seat", "lat", "lon", "works", "amount", "id"],
                          "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))
     dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics}, separators=(",", ":"), default=str)
@@ -170,6 +171,18 @@ def export(con, out: Path):
                        "updated_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes"),
                        "rules": cfg}, indent=1)
     print(f"Wrote site data for {len(seats)} seats to {out}")
+
+
+def _months(p) -> dict:
+    """Rupees paid per month in each seat, with every month from the first payment to the last."""
+    p = p[p.constituency_id.notna() & p.paid_on.notna() & p.amount.notna()]
+    if p.empty:
+        return {"months": [], "seats": {}}
+    m = p.paid_on.astype("datetime64[ns]").dt.to_period("M")
+    months = [str(x) for x in __import__("pandas").period_range(m.min(), m.max(), freq="M")]
+    by = p.groupby(["constituency_id", m.astype(str)]).amount.sum()
+    return {"months": months, "seats": {cid: [round(by.get((cid, k), 0)) for k in months]
+                                        for cid in sorted(p.constituency_id.unique())}}
 
 
 def _place(gaz, cid, works, pays, found, located):

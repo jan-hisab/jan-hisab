@@ -78,12 +78,13 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 
 One question per section, one answer in words, one picture; details open on request.
 
-* **Home**: find your place, then where all approved money in the state is now.
-* **A seat** (`#MP-PC-10`): approved and paid, finished or not, what for, who was paid, how much is left, questions, comparison.
+* **Home**: find your place, where all approved money in the state is now, and payments month by month.
+* **A seat** (`#MP-PC-10`): one square per approved work, what for, who was paid, the flow of payments, questions, how much is left, comparison.
+  Picking a kind of work or a name narrows the whole page to it.
 * **All seats** (`#compare`), **Questions** (`#flags`, the published flags) and the state's spending (`#money`).
 * **The money bar** always adds up to 100% of approved money. Its three colours mean the same thing everywhere:
   paid and marked complete, paid and not marked complete, approved and not paid yet.
-* **Files**: `strings.js` (all wording, English and Hindi), `story.js` (these pages), `explore.js` (list of works and charts),
+* **Files**: `strings.js` (all wording, English and Hindi), `story.js` (these pages), `pictures.js` (the home and seat pictures), `explore.js` (list of works and charts),
   `app.js` (loading, links between pages, shared helpers).
 
 ## Following the money
@@ -127,5 +128,5 @@ One question per section, one answer in words, one picture; details open on requ
 
 ## Licences
 
-Code: MIT, except `site/vendor/` (d3, ISC). Village positions: © OpenStreetMap contributors, ODbL. Boundary data: see `data/boundaries/README.md`. Government data reused under the
+Code: MIT, except `site/vendor/` (d3, ISC; Anek fonts, SIL Open Font License). Village positions: © OpenStreetMap contributors, ODbL. Boundary data: see `data/boundaries/README.md`. Government data reused under the
 Government Open Data License – India (GODL) with attribution.

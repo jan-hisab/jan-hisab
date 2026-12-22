@@ -55,10 +55,10 @@ const seqVar = (i) => (i < 0 ? "var(--nodata)" : `var(--seq-${i + 1})`);
 
 async function load() {
   const get = (f) => fetch(`data/${f}`).then((r) => r.json());
-  [state.cons, state.summary, state.meta, state.pcGeo, state.acGeo, state.cAlloc] = await Promise.all([
+  [state.cons, state.summary, state.meta, state.pcGeo, state.acGeo, state.cAlloc, state.months] = await Promise.all([
     get("constituencies.json"), get("summary.json").catch(() => ({ seats: {}, rules: {}, metrics: {} })),
     get("meta.json"), get("mp_parliamentary.geojson"), get("mp_assembly.geojson"),
-    get("allocations.json").catch(() => []),
+    get("allocations.json").catch(() => []), get("months.json").catch(() => null),
   ]);
   Object.values(state.summary.rules).forEach((r) => r.top.forEach((f) => (f.ev = ev(f))));
   state.seatCache = {};
@@ -97,6 +97,7 @@ function render() {
 
 // ------------------------------------------------------------ pages: only the open one is drawn
 function showPage() {
+  stopLapse();
   const page = state.page;
   document.querySelectorAll("[data-page]").forEach((el) => (el.hidden = el.dataset.page !== page));
   document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
