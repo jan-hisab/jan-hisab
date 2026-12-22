@@ -212,6 +212,11 @@ Object.assign(T.hi, {
   tabs: { summary: "सारांश", money: "पैसा और कार्य", compare: "बाकी सीटों से तुलना", flags: "ध्यान देने योग्य" }, seatType: "निर्वाचन क्षेत्र",
   topOnly: (k, n) => `${num(n)} में से ${k} दिख रहे हैं। किसी सीट के सभी देखने के लिए वह सीट खोलें।`,
 });
+Object.assign(T.en, { noType: "Type not recorded", officialType: "Official type" });
+Object.assign(T.hi, { noType: "प्रकार दर्ज नहीं", officialType: "सरकारी नाम" });
+// typeName: the official type without its number, the same in both languages (used in links). typeLabel: what visitors read.
+const typeName = (s) => (s || "Other").replace(/^\d+(\.\d+)*\s+/, "");
+const typeLabel = (n) => (n === "Other" ? t("noType") : WORK_TYPES[n]?.[lang === "hi" ? 1 : 0] || n);
 const PAGES = ["money", "compare", "flags"], TABS = ["summary", "money", "compare", "flags"];
 let lang = localStorage.getItem("jh-lang") || "en";
 let kind = "PC";
@@ -530,7 +535,7 @@ function renderDetail(c, seat) {
 
   // by type of work: top 8 + Other
   const bySec = {};
-  works.forEach((w) => { const v = w.sanctioned_amount ?? 0; if (!v) return; const s = (bySec[(w.sector || t("other")).replace(/^\d+(\.\d+)*\s+/, "")] ||= { v: 0, n: 0 }); s.v += v; s.n++; });
+  works.forEach((w) => { const v = w.sanctioned_amount ?? 0; if (!v) return; const s = (bySec[typeLabel(typeName(w.sector))] ||= { v: 0, n: 0 }); s.v += v; s.n++; });
   let secs = Object.entries(bySec).sort((a, b) => b[1].v - a[1].v);
   if (secs.length > 8) {
     const rest = secs.slice(7).reduce((a, [, x]) => ({ v: a.v + x.v, n: a.n + x.n }), { v: 0, n: 0 });
@@ -694,7 +699,7 @@ function flagMini(f) {
         <text class="strong" x="${x0 + bw / 2}" y="${58 - h}" text-anchor="middle">${d.works}</text>`
         + (days.length <= 6 ? `<text x="${x0 + bw / 2}" y="76" text-anchor="middle">${new Date(d.date).toLocaleDateString(t("months"), { day: "numeric", month: "short" })}</text>` : "");
     }).join("");
-    return `<div class="mini"><div class="chips facts"><span>${num((e.works || []).length)} ${t("worksN")}</span><span>${amt(e.total)}</span><span>${esc(String(e.sector || "").replace(/^\d+(\.\d+)*\s+/, ""))}</span></div>
+    return `<div class="mini"><div class="chips facts"><span>${num((e.works || []).length)} ${t("worksN")}</span><span>${amt(e.total)}</span><span>${esc(typeLabel(typeName(e.sector)))}</span></div>
       <svg viewBox="0 0 ${W} 80" role="img" aria-label="${days.map((d) => `${d.date}: ${d.works}`).join(", ")}">${cols}</svg></div>`;
   }
   return "";
