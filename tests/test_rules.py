@@ -151,6 +151,19 @@ def test_payment_rules(con):
     assert anomalies.stalled_works(w, {"months": 24, "max_paid_share": 0.5, "min_works": 1}, date(2026, 1, 1)) == []
 
 
+def test_payment_cluster_counts_each_work_once():
+    """A work paid on two of the days is one work, though both payments count towards the money."""
+    import pandas as pd
+    w = pd.DataFrame([dict(id=f"W{i}", sector="9.12 Tankers") for i in range(6)])
+    pay = pd.DataFrame([dict(work_id=f"W{i}", constituency_id="MP-PC-10", vendor_name="ACME", amount=200000.0,
+                             paid_on=day, source_url="x") for day in ("2024-03-01", "2024-03-02") for i in range(6)])
+    (f,) = anomalies.payment_clusters(w, pay, {"min_works": 5, "min_total": 1000000})
+    e = json.loads(f["evidence"])
+    assert len(e["works"]) == 6 and e["total"] == 2400000 and len(e["days"]) == 2
+    assert f["score"] == 6
+    assert "for 6 separate" in f["explanation"] and "के 6 अलग-अलग" in f["explanation_hi"]
+
+
 def test_works_rules():
     import pandas as pd
 
