@@ -63,7 +63,6 @@ const X = {
 };
 const KINDS = ["corp", "local", "dept", "other"], STAGES = ["done", "full", "part", "none", "rec"];
 const kindColor = (k) => `var(--k-${k})`, stageColor = (s) => `var(--st-${s})`;
-const typeName = (s) => (s || t("other")).replace(/^\d+(\.\d+)*\s+/, "");
 const short = (s, n) => (s.length > n ? s.slice(0, Math.max(1, n - 1)).trimEnd() + "…" : s);
 const day = (d) => (d ? new Date(d).toLocaleDateString(t("months"), { day: "numeric", month: "short", year: "numeric" }) : "—");
 const tidy = (s) => String(s || "").replace(/_\d+$/, "").replace(/\s+/g, " ").trim();
@@ -235,7 +234,7 @@ function renderState() {
     <div id="s-chips"></div><div id="s-chart"></div><div id="s-after"></div>`;
   box.querySelectorAll("[data-sview]").forEach((b) => b.addEventListener("click", () => { X.sview = b.dataset.sview; renderState(); }));
   if (X.sview === "net") return stateNetwork(box);
-  const names = { sector: (v) => v, seat: (v) => nm(state.byId[v]), tenure: (v) => v, agency_kind: (v) => t("kinds")[v], payee_kind: (v) => t("kinds")[v], stage: (v) => t("stages")[v] };
+  const names = { sector: typeLabel, seat: (v) => nm(state.byId[v]), tenure: (v) => v, agency_kind: (v) => t("kinds")[v], payee_kind: (v) => t("kinds")[v], stage: (v) => t("stages")[v] };
   const head = { agency_kind: t("colAgency"), payee_kind: t("colPayee"), stage: t("colStage"), sector: t("byType"), seat: t("bySeat"), tenure: t("byTerm") };
   const rows = state.flow.filter((r) => Object.entries(S).every(([k, v]) => r[k] === v));
   const sum = rows.reduce((a, r) => a + r.amount, 0), all = state.flow.reduce((a, r) => a + r.amount, 0);
@@ -331,14 +330,14 @@ function workHit(w) {
   if (F.ac && w.place?.ac !== F.ac) return false;
   if (F.flag && !X.seat.byWork[w.id]) return false;
   if (F.q) {
-    const h = `${w.title} ${w.id} ${w.type} ${placeName(w)} ${w.pays.map((p) => p.agencyKey + " " + payeeName(p.key)).join(" ")}`.toLowerCase();
+    const h = `${w.title} ${w.id} ${w.type} ${typeLabel(w.type)} ${placeName(w)} ${w.pays.map((p) => p.agencyKey + " " + payeeName(p.key)).join(" ")}`.toLowerCase();
     if (!F.q.toLowerCase().split(/\s+/).every((q) => h.includes(q))) return false;
   }
   return !(F.agency || F.payee) || w.pays.some(payHit);
 }
 function filterItems() {
   const F = X.F, L = { type: t("byType"), stage: t("status"), term: t("term"), district: t("district2"), tehsil: t("byTehsil"), place: t("place"), ac: t("vidhanSabha"), agency: t("agency"), payee: t("payee"), q: "⌕", flag: t("flagsHere") };
-  const V = { stage: (v) => t("stages")[v], payee: payeeName, ac: (v) => nm(state.byId[v]), flag: () => "✓",
+  const V = { type: typeLabel, stage: (v) => t("stages")[v], payee: payeeName, ac: (v) => nm(state.byId[v]), flag: () => "✓",
     place: (v) => (v === "none" ? t("noPlace") : v.startsWith("b:") ? v.slice(2) : placeName(X.seat.works.find((w) => placeKey(w) === v) || {}) || v) };
   return Object.entries(F).filter(([k, v]) => v && L[k]).map(([k, v]) => [k, L[k], V[k] ? V[k](v) : v]);
 }
@@ -378,7 +377,7 @@ function seatFlow(box, works, pays) {
   box.querySelector("#x-start").addEventListener("change", (e) => { X.start = e.target.value; renderExplore(); });
   const [title, get] = starts[X.start];
   drawFlow(box.querySelector("#x-chart"), pays.map((p) => ({ k: [get(p), p.agencyKey, p.key, w(p).stage], v: p.amount, n: 1 })), [
-    { title, label: (v) => (v === "_none" ? t("noPlace") : v), color: () => "var(--dot)", top: 10, pick: (v) => (v === "_none" ? setF("place")("none") : setF(X.start)(v)) },
+    { title, label: (v) => (v === "_none" ? t("noPlace") : X.start === "type" ? typeLabel(v) : v), color: () => "var(--dot)", top: 10, pick: (v) => (v === "_none" ? setF("place")("none") : setF(X.start)(v)) },
     { title: t("colAgency"), label: (v) => v, color: (v) => kindColor(d.agencies.get(v)), tint: true, top: 11, pick: setF("agency") },
     { title: t("colPayee"), label: payeeName, color: (v) => kindColor(v === "small" ? "other" : d.payees.get(v).kind), tint: true, top: 13, pick: setF("payee") },
     { title: t("colStage"), label: (v) => t("stages")[v], color: () => "var(--text-secondary)", top: 5, order: STAGES, pick: setF("stage") }]);
@@ -458,7 +457,7 @@ function seatTree(box, works) {
   boxes.forEach((b) => { const hd = b.h > 34 && b.w > 60 ? 17 : 0; b.hd = hd; squarify(b.a.map((w) => ({ w0: w, v: w.sanctioned_amount })).sort((p, q) => q.v - p.v), b.x + 1.5, b.y + 1.5 + hd, b.w - 3, b.h - 3 - hd, tiles); });
   el.innerHTML = `<svg class="tree" viewBox="0 0 ${W} ${H}" height="${H}" role="group" aria-label="${esc(t("vAll"))}">
     ${tiles.map((r, i) => `<rect data-i="${i}" x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${Math.max(.5, r.w - 1).toFixed(1)}" height="${Math.max(.5, r.h - 1).toFixed(1)}" rx="${Math.min(2, r.w / 4, r.h / 4).toFixed(1)}" style="fill:${stageColor(r.w0.stage)}"/>`).join("")}
-    ${boxes.filter((b) => b.hd).map((b) => `<text x="${b.x + 4}" y="${b.y + 13}">${esc(short(b.n, Math.floor((b.w - 8) / 6.3)))}</text>`).join("")}</svg>`;
+    ${boxes.filter((b) => b.hd).map((b) => `<text x="${b.x + 4}" y="${b.y + 13}">${esc(short(typeLabel(b.n), Math.floor((b.w - 8) / 6.3)))}</text>`).join("")}</svg>`;
   el.querySelectorAll("rect").forEach((r) => { const w = tiles[+r.dataset.i].w0; hover(r, () => `<strong>${esc(short(w.title, 110))}</strong><br>${amt(w.sanctioned_amount)} · ${t("stages")[w.stage]}<br><span class="muted">${esc(placeName(w) || t("noPlace"))}</span>`); r.addEventListener("click", () => openWork(w.id)); });
   box.querySelector("#x-after").innerHTML = legendHtml(STAGES.slice(0, 4).map((s) => [t("stages")[s], stageColor(s)])) + `<p class="muted sub-note">${t("allNote")} ${ws.length < works.length ? t("noSanc") : ""}</p>`;
 }
@@ -476,7 +475,7 @@ function renderList(el, works) {
     <label class="chk"><input type="checkbox" id="x-flag" ${F.flag ? "checked" : ""}> ${t("flaggedOnly2")}</label>
     <button type="button" class="linkish" id="x-csv">${t("csv")}</button></div>
     ${rows.length ? `<div class="wlist">${rows.slice(0, X.shown).map((w) => `<button type="button" class="wrow" data-w="${esc(w.id)}">
-      <span class="wt">${esc(short(w.title, 150))}<small>${esc(placeName(w) || t("noPlace"))} · ${esc(w.type)}</small></span>
+      <span class="wt">${esc(short(w.title, 150))}<small>${esc(placeName(w) || t("noPlace"))} · ${esc(typeLabel(w.type))}</small></span>
       <span class="wm"><strong>${amt(w.sanctioned_amount || w.estimated_cost)}</strong><small><i style="background:${stageColor(w.stage)}"></i>${t("stages")[w.stage]}</small></span></button>`).join("")}</div>
       ${rows.length > X.shown ? `<button type="button" class="more" id="x-more">${t("more")} (${num(rows.length - X.shown)})</button>` : ""}` : `<p class="empty">${t("nothing")}</p>`}`;
   el.querySelectorAll("[data-w]").forEach((b) => b.addEventListener("click", () => openWork(b.dataset.w)));
@@ -517,7 +516,7 @@ function openWork(id) {
   const share = w.sanctioned_amount ? (w.spent_amount || 0) / w.sanctioned_amount : null;
   const flags = X.seat.byWork[w.id] || [], ag = [...new Set(w.pays.map((p) => p.agencyKey))], pl = w.place;
   dlg.innerHTML = `<button type="button" class="x" aria-label="${t("close")}">✕</button>
-    <p class="stage-tag"><i style="background:${stageColor(w.stage)}"></i>${t("stages")[w.stage]}</p><h3>${esc(w.title)}</h3><p class="muted">${esc(w.type)}</p>
+    <p class="stage-tag"><i style="background:${stageColor(w.stage)}"></i>${t("stages")[w.stage]}</p><h3>${esc(w.title)}</h3><p class="muted">${esc(typeLabel(w.type))}${w.sector && typeLabel(w.type) !== w.type ? `<br><small>${t("officialType")}: ${esc(w.type)}</small>` : ""}</p>
     ${share != null ? `<div class="meter"><span style="width:${Math.min(100, 100 * share).toFixed(1)}%"></span></div><p class="sub-note"><strong>${rs(w.spent_amount || 0)}</strong> / ${rs(w.sanctioned_amount)} · ${pct(share)} ${t("ofSanc2")}</p>` : ""}
     <h4>${t("hist")}</h4><ol class="hist">${items.join("")}</ol>
     <dl class="kv"><dt>${t("place")}</dt><dd>${pl ? `<button type="button" class="linkish" data-place="${esc(placeKey(w))}">${esc(placeName(w))}</button> <span class="muted">(${t("approx")})</span>` : t("noPlace")}</dd>

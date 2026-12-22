@@ -246,3 +246,13 @@ def test_flow_and_network_add_up(con, tmp_path):
     assert abs(sum(r[6] for r in f["rows"]) - p.amount.sum()) < len(f["rows"])     # rounding only
     n = flows.network(d, minimum=0)
     assert abs(sum(x[2] for x in n["links"]) - p.amount.sum()) < len(n["links"])
+
+
+def test_short_work_type_names_are_unique():
+    """Two official types must never share a short name, or the charts would merge them."""
+    import re
+    src = (ROOT / "site" / "worktypes.js").read_text()
+    rows = re.findall(r'^  "(.+?)": \["(.+?)", "(.+?)"\],$', src, re.M)
+    assert len(rows) == src.count("\n  \"") > 80
+    for col in zip(*rows):
+        assert len(set(col)) == len(rows)
