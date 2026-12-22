@@ -5,9 +5,9 @@
 // typeName: the official type without its number, the same in both languages (used in links). typeLabel: what visitors read.
 const typeName = (s) => (s || "Other").replace(/^\d+(\.\d+)*\s+/, "");
 const typeLabel = (n) => (n === "Other" ? t("noType") : WORK_TYPES[n]?.[lang === "hi" ? 1 : 0] || n);
-const PAGES = ["money", "compare", "flags"], TABS = ["summary", "money", "compare", "flags"];
+const PAGES = ["money", "compare", "flags", "follow"], TABS = ["summary", "money", "compare", "flags"];
 let lang = localStorage.getItem("jh-lang") || "en";
-let metric = "share";
+let metric = "done";
 let selected = null;
 const state = {};
 const $ = (s) => document.querySelector(s);
@@ -55,10 +55,10 @@ const seqVar = (i) => (i < 0 ? "var(--nodata)" : `var(--seq-${i + 1})`);
 
 async function load() {
   const get = (f) => fetch(`data/${f}`).then((r) => r.json());
-  [state.cons, state.summary, state.meta, state.pcGeo, state.acGeo, state.cAlloc] = await Promise.all([
+  [state.cons, state.summary, state.meta, state.pcGeo, state.acGeo, state.cAlloc, state.months, state.follow] = await Promise.all([
     get("constituencies.json"), get("summary.json").catch(() => ({ seats: {}, rules: {}, metrics: {} })),
     get("meta.json"), get("mp_parliamentary.geojson"), get("mp_assembly.geojson"),
-    get("allocations.json").catch(() => []),
+    get("allocations.json").catch(() => []), get("months.json").catch(() => null), get("follow.json").catch(() => null),
   ]);
   Object.values(state.summary.rules).forEach((r) => r.top.forEach((f) => (f.ev = ev(f))));
   state.seatCache = {};
@@ -67,7 +67,7 @@ async function load() {
   render();
 }
 
-// #money, #compare, #flags: pages. #MP-PC-10: a seat's story (tab=compare or flags scrolls to that part).
+// #money, #compare, #flags, #follow: pages (follow.js reads the rest of its own address). #MP-PC-10: a seat's story (tab=compare or flags scrolls to that part).
 // #MP-PC-10?tab=money&view=map&payee=9318&work=... : the seat's list of works, a chart, filters and an open work
 function readHash() {
   const [id, q] = location.hash.slice(1).split("?");
@@ -97,13 +97,14 @@ function render() {
 
 // ------------------------------------------------------------ pages: only the open one is drawn
 function showPage() {
+  stopLapse();
   const page = state.page;
   document.querySelectorAll("[data-page]").forEach((el) => (el.hidden = el.dataset.page !== page));
   document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   $("#tooltip").hidden = true;
-  const name = page === "seat" ? nm(state.byId[selected]) : page === "home" ? "" : t({ money: "moneyTitle", compare: "navCompare", flags: "navFlags" }[page]);
+  const name = page === "seat" ? nm(state.byId[selected]) : page === "home" ? "" : t({ money: "moneyTitle", compare: "navCompare", flags: "navFlags", follow: "navFollow" }[page]);
   document.title = (name ? name + " · " : "") + "Jan Hisab · जन हिसाब";
-  ({ home: renderHome, money: renderMoney, compare: renderCompare, flags: renderFlags, seat: renderSeat })[page]();
+  ({ home: renderHome, money: renderMoney, compare: renderCompare, flags: renderFlags, seat: renderSeat, follow: renderFollow })[page]();
 }
 
 // ------------------------------------------------------------ map + ranking
@@ -115,21 +116,6 @@ function projection(geo) {
   const W = 700, H = Math.round((W * (y1 - y0)) / ((x1 - x0) * k));
   const px = (p) => `${(((p[0] - x0) * k) / ((x1 - x0) * k) * W).toFixed(1)},${(((y1 - p[1]) / (y1 - y0)) * H).toFixed(1)}`;
   return { W, H, d: (f) => rings(f.geometry).map((r) => "M" + r.map(px).join("L") + "Z").join("") };
-}
-
-function renderMap() {
-  const M = state.summary.metrics || {}, sc = scaleOf(metric), { W, H, d } = projection(state.pcGeo);
-  const val = (id) => (M[id] ? METRICS[metric].get(M[id]) : null);
-  $("#map").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(t("onMap"))}">${state.pcGeo.features.map((f) => {
-    const id = f.properties.id, v = val(id);
-    return `<path d="${d(f)}" data-id="${id}" tabindex="0" role="link" aria-label="${esc(label(state.byId[id]))}: ${fmtM(v)}" style="fill:${seqVar(sc.cls(v))}"/>`;
-  }).join("")}</svg>`;
-  $("#map").querySelectorAll("path").forEach((p) => {
-    act(p, () => select(p.dataset.id));
-    hover(p, () => `<strong>${esc(label(state.byId[p.dataset.id]))}</strong><br>${fmtM(val(p.dataset.id))}<br><span class="muted">${t("stateAvg")}: ${fmtM(sc.avg)}</span>`);
-  });
-  const b = (i) => `${Math.round((sc.top * i * 100) / 5)}%`;
-  $("#scale").innerHTML = [0, 1, 2, 3, 4].map((i) => `<span style="--c:var(--seq-${i + 1})">${b(i)}–${b(i + 1)}</span>`).join("");
 }
 
 function rings(g) {

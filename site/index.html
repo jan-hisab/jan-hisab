@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jan Hisab · जन हिसाब — Madhya Pradesh public funds</title>
 <meta name="description" content="Where public money goes in every Madhya Pradesh constituency, and patterns in the official records worth a closer look. Free, open data, open source.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,43 +21,69 @@
     <a href="#" data-nav="home" data-i18n="navHome">Home</a>
     <a href="#compare" data-nav="compare" data-i18n="navCompare">All seats</a>
     <a href="#flags" data-nav="flags" data-i18n="navFlags">Questions</a>
+    <a href="#follow" data-nav="follow" data-i18n="navFollow">Follow payments</a>
     <a href="about.html" data-i18n="aboutLink">How it works</a>
   </nav>
 </header>
 
 <main class="wrap">
 
-<div data-page="home" class="home-grid">
-  <div>
-    <h2 class="title" data-i18n="homeTitle">Where did your MP's development money go?</h2>
-    <div class="village"><label for="village" data-i18n="findTitle">Find your place</label>
-      <input type="search" id="village" autocomplete="off" data-i18n-placeholder="findPh" placeholder="Village, town or constituency">
-      <div id="village-out" class="village-out" aria-live="polite"></div></div>
-    <p class="phone-only"><a href="#compare" data-i18n="pickSeat">Or choose from all 29 seats</a></p>
-    <section class="sec" id="home-money"></section>
-  </div>
-  <div class="home-side">
-    <h3 data-i18n="homeMap">Or pick your seat on the map</h3>
-    <div class="map home-map" id="home-map"></div>
-  </div>
-  <section class="sec wide" id="home-how"></section>
+<div data-page="home">
+  <section class="field hero">
+    <div class="hero-top">
+      <div><h2 class="title big" data-i18n="homeTitle">Where did your MP's development money go?</h2><p class="lead" data-i18n="homeLead"></p></div>
+      <div>
+        <div class="village"><label for="village" data-i18n="findTitle">Find your place</label>
+          <input type="search" id="village" autocomplete="off" data-i18n-placeholder="findPh" placeholder="Village, town or constituency">
+          <div id="village-out" class="village-out" aria-live="polite"></div></div>
+        <p class="pickline"><label for="seat-list" data-i18n="listLabel">Or choose from the list</label> <select id="seat-list"></select></p>
+      </div>
+    </div>
+    <div class="river"><div id="river-pic"></div><ul id="river-ends"></ul></div>
+    <div class="river-foot"><p class="note" id="river-note"></p><button type="button" class="btn" id="river-again" data-i18n="replay">Replay</button></div>
+  </section>
+  <section class="band" id="home-how"></section>
+  <section class="band lapse" id="home-lapse" hidden>
+    <div><h3 class="h-big" data-i18n="lapseT"></h3><p class="sum" id="lapse-sum"></p><p class="muted" id="lapse-when"></p>
+      <div class="cols" id="lapse-cols"></div>
+      <div class="ctl"><button type="button" class="btn main" id="lapse-play"></button><input type="range" id="lapse-month" min="0" data-i18n-label="monthL"></div></div>
+    <div><div class="map seatmap" id="lapse-map"></div><div class="scale" id="lapse-scale"></div><p class="note" data-i18n="lapseMap"></p></div>
+  </section>
+  <section class="field band" id="home-next"></section>
 </div>
 
 <div data-page="money" class="column" hidden></div>
-<div data-page="compare" class="column" hidden>
-  <h2 class="title" data-i18n="compareTitle">All 29 seats</h2>
-  <p><label class="pick"><span data-i18n="showLabel">Show</span> <select id="metric"></select></label></p>
-  <p class="answer" id="compare-answer"></p>
-  <p class="note" id="metric-desc"></p>
-  <ul class="rank" id="rank"></ul>
-  <details class="more" id="map-more"><summary data-i18n="onMap">See this on a map</summary>
-    <div class="map" id="map"></div><div class="scale" id="scale"></div></details>
+<div data-page="compare" hidden>
+  <h2 class="title big" data-i18n="compareTitle">All 29 seats</h2>
+  <div class="pills" id="metric" role="group" data-i18n-label="showLabel"></div>
+  <p class="lead-say" id="compare-answer" aria-live="polite"></p>
+  <p class="muted" id="metric-desc"></p>
+  <div class="cmp">
+    <div class="cmp-map"><div class="map seatmap" id="map"></div><div class="scale" id="scale"></div></div>
+    <ol class="rank" id="rank"></ol>
+  </div>
 </div>
-<div data-page="flags" class="column" hidden>
-  <h2 class="title" data-i18n="flagsTitle">Questions worth asking</h2>
-  <p class="answer" id="flags-answer"></p>
+<div data-page="flags" hidden>
+  <h2 class="title big" data-i18n="flagsTitle">Questions worth asking</h2>
+  <p class="lead" id="flags-answer"></p>
   <p class="note" data-i18n-html="flagsSub"></p>
+  <p class="pickline narrow"><label for="flags-seat" data-i18n="qYourSeat"></label> <select id="flags-seat"></select></p>
   <div id="flags"></div>
+</div>
+<div data-page="follow" hidden>
+  <h2 class="title big" data-i18n="fTitle">See the payments behind a question</h2>
+  <p class="lead" data-i18n="fLead"></p>
+  <div class="f-kinds" id="f-kinds" role="group" data-i18n-label="navFlags"></div>
+  <div class="f-bar"><label for="f-case" data-i18n="fExample">Example</label><select id="f-case"></select><button type="button" class="btn" id="f-next" data-i18n="fNext">Next</button></div>
+  <details class="more" id="f-any"><summary data-i18n="fAny">Or start from any name</summary>
+    <div class="f-bar"><label for="f-seat" data-i18n="fSeat">Seat</label><select id="f-seat"></select><input type="search" id="f-name" autocomplete="off" data-i18n-placeholder="fNamePh" data-i18n-label="fNamePh"></div>
+    <div class="village-out" id="f-names" aria-live="polite"></div></details>
+  <div class="f-grid">
+    <div><div class="f-frame"><div id="f-net"></div><div class="f-tools"><button type="button" id="f-back" data-i18n="fBack">Back</button><button type="button" id="f-reset" data-i18n="fReset">Start again</button></div></div>
+      <p class="f-how" data-i18n="fHow"></p>
+      <ul class="sq-key flat"><li><i class="key f-ring"></i><span data-i18n="payee"></span></li><li><i class="key f-ag"></i><span data-i18n="agency"></span></li><li><i class="key done"></i><span data-i18n="fKeyDone"></span></li><li><i class="key open"></i><span data-i18n="fKeyOpen"></span></li><li><i class="key f-more"></i><span data-i18n="fKeyMore"></span></li><li><i class="key f-thick"></i><span data-i18n="fKeyThick"></span></li></ul></div>
+    <div><p id="f-why" aria-live="polite"></p><p class="note" id="f-note"><span data-i18n="fNote"></span> <span id="f-reply"></span></p><div id="f-side"></div></div>
+  </div>
 </div>
 <div data-page="seat" hidden><div id="seat"></div></div>
 
@@ -75,6 +102,8 @@
 <script src="app.js"></script>
 <script src="vendor/d3-force.min.js"></script>
 <script src="explore.js"></script>
+<script src="pictures.js"></script>
+<script src="follow.js"></script>
 <script src="story.js"></script>
 </body>
 </html>

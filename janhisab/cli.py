@@ -20,7 +20,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from . import anomalies, boundaries, categorise, flows, places
+from . import anomalies, boundaries, categorise, flows, follow, places
 from .db import DEFAULT_DB, ROOT, connect
 from .ingest import datagovin, esakshi, mplads, procurement
 
@@ -103,7 +103,7 @@ def export(con, out: Path):
     works, payments and flags go in their own file (seats/<id>.json) that loads when it is opened."""
     out.mkdir(parents=True, exist_ok=True)
     q = lambda sql, *p: json.loads(con.execute(sql, list(p)).df().to_json(orient="records", date_format="iso"))
-    dump = lambda name, obj, **kw: (out / name).write_text(json.dumps(obj, ensure_ascii=False, **kw))  # noqa: E731
+    dump = lambda name, obj, **kw: (out / name).write_text(json.dumps(obj, ensure_ascii=False, **kw), encoding="utf-8")  # noqa: E731
     dump("constituencies.json", q("SELECT * FROM constituency ORDER BY kind, number"), indent=1)
     dump("state_allocation.json", q("SELECT * EXCLUDE (fetched_at) FROM state_allocation ORDER BY financial_year"), indent=1)
     for f in ["mp_assembly.geojson", "mp_parliamentary.geojson"]:
@@ -129,7 +129,7 @@ def export(con, out: Path):
     seats_dir.mkdir()
     work_cols = ("id, tenure, title, sector, district, implementing_agency, estimated_cost, sanctioned_amount, "
                  "spent_amount, status, recommended_on, sanctioned_on, completed_on")
-    seats, found, located = {}, {}, {}
+    seats, found, located, trail = {}, {}, {}, follow.Follow()
     gaz = places.Gazetteer.load(pc_of=dict(con.execute("SELECT id, pc_id FROM constituency WHERE kind = 'AC'").fetchall()))
     for (cid,) in con.execute("SELECT DISTINCT constituency_id FROM work WHERE constituency_id IS NOT NULL").fetchall():
         works = q(f"SELECT {work_cols} FROM work WHERE constituency_id = ? ORDER BY sanctioned_amount DESC NULLS LAST", cid)
@@ -142,8 +142,9 @@ def export(con, out: Path):
             p["payee_kind"], p["corp"] = flows.classify(p["vendor_name"])
         _place(gaz, cid, works, pays, found, located)
         fl = by_seat.get(cid, [])
+        trail.add(cid, works, pays, fl)
         (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
-                                                          ensure_ascii=False, separators=(",", ":")))
+                                                          ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         tot = con.execute("SELECT tenure, count(*), sum(sanctioned_amount), sum(spent_amount) FROM work "
                           "WHERE constituency_id = ? GROUP BY 1", [cid]).fetchall()
         seats[cid] = {"works": sum(t[1] for t in tot), "flags": len(fl),
@@ -158,18 +159,32 @@ def export(con, out: Path):
             r["top"].append(fl)
     w = con.execute("SELECT * FROM work").df()
     p = con.execute("SELECT * FROM payment").df()
-    metrics = anomalies.seat_metrics(w, p, json.loads((ROOT / "config" / "rules.json").read_text()), date.today())
+    metrics = anomalies.seat_metrics(w, p, json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8")), date.today())
     d = flows.payments(w, p)
     dump("flow.json", flows.state_flow(d), separators=(",", ":"))
     dump("network.json", flows.network(d), separators=(",", ":"))
+    dump("follow.json", trail.result(), separators=(",", ":"))
+    dump("months.json", _months(p), separators=(",", ":"))
     dump("places.json", {"cols": ["name", "tehsil", "district", "seat", "lat", "lon", "works", "amount", "id"],
                          "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))
     dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics}, separators=(",", ":"), default=str)
-    cfg = json.loads((ROOT / "config" / "rules.json").read_text())
+    cfg = json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8"))
     dump("meta.json", {"generated_at": date.today().isoformat(),
                        "updated_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes"),
                        "rules": cfg}, indent=1)
     print(f"Wrote site data for {len(seats)} seats to {out}")
+
+
+def _months(p) -> dict:
+    """Rupees paid per month in each seat, with every month from the first payment to the last."""
+    p = p[p.constituency_id.notna() & p.paid_on.notna() & p.amount.notna()]
+    if p.empty:
+        return {"months": [], "seats": {}}
+    m = p.paid_on.astype("datetime64[ns]").dt.to_period("M")
+    months = [str(x) for x in __import__("pandas").period_range(m.min(), m.max(), freq="M")]
+    by = p.groupby(["constituency_id", m.astype(str)]).amount.sum()
+    return {"months": months, "seats": {cid: [round(by.get((cid, k), 0)) for k in months]
+                                        for cid in sorted(p.constituency_id.unique())}}
 
 
 def _place(gaz, cid, works, pays, found, located):
@@ -201,7 +216,7 @@ def _silenced(today) -> set:
     if not f.exists():
         return set()
     out = set()
-    for p in json.loads(f.read_text()).get("periods", []):
+    for p in json.loads(f.read_text(encoding="utf-8")).get("periods", []):
         if date.fromisoformat(p["from"]) <= today <= date.fromisoformat(p["to"]):
             out.update(p["constituencies"])
     return out

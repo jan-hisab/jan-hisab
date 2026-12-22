@@ -20,14 +20,14 @@ NETWORK_MIN = 1_000_000     # payees below this stay out of the state network; i
 
 @lru_cache(maxsize=1)
 def _rules():
-    c = json.loads(CONFIG.read_text())
+    c = json.loads(CONFIG.read_text(encoding="utf-8"))
     comp = lambda xs: [(x["id"], re.compile(x["pattern"])) for x in xs]  # noqa: E731
     return comp(c["corporations"]), comp(c["kinds"])
 
 
 def corporations() -> dict:
     return {c["id"]: {"name": c["name"], "name_hi": c["name_hi"]}
-            for c in json.loads(CONFIG.read_text())["corporations"]}
+            for c in json.loads(CONFIG.read_text(encoding="utf-8"))["corporations"]}
 
 
 @lru_cache(maxsize=None)

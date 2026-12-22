@@ -355,7 +355,8 @@ def payment_clusters(w, pay, cfg):
     days = days[(days.works >= cfg["min_works"]) & (days.total >= cfg["min_total"])]
     out = []
     for (cid, vendor, sector), g in days.groupby(["constituency_id", "vendor_name", "sector"]):
-        n, total = int(g.works.sum()), g.total.sum()
+        ids = sorted({i for day in g.ids for i in day})     # a work paid on two of the days is still one work
+        n, total = len(ids), g.total.sum()
         g = g.sort_values("total", ascending=False)
         top = g.iloc[0]
         when = (f"on {top.paid_on}" if len(g) == 1 else
@@ -372,7 +373,7 @@ def payment_clusters(w, pay, cfg):
             "परिसंपत्ति रजिस्टर से या ज़मीन पर की जा सकती है।",
             constituency_id=cid, vendor=vendor, sector=sector, total=total,
             days=[{"date": str(r.paid_on), "works": int(r.works), "total": r.total} for r in g.itertuples()],
-            works=sorted({i for ids in g.ids for i in ids}), source_url=top.src))
+            works=ids, source_url=top.src))
     return out
 
 
@@ -436,7 +437,7 @@ def seat_metrics(w, pay, cfg, today: date) -> dict:
 # ---------------------------------------------------------------- runner
 
 def run(con, today: date | None = None) -> pd.DataFrame:
-    cfg = json.loads(CONFIG.read_text())
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     today = today or date.today()
     p = con.execute("SELECT * FROM purchase").df()
     a = con.execute("SELECT * FROM allocation").df()
