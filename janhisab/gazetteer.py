@@ -1,7 +1,7 @@
 """Build data/gazetteer/mp_villages.csv.gz: every official village of Madhya Pradesh with its tehsil
 (eSAKSHI calls it a block) and, where OpenStreetMap knows the village, a position. Run by hand now and then, not on every refresh:
 
-    python -m janhisab.gazetteer lists VILLAGES.json              # about 20 minutes, one request at a time
+    python -m janhisab.gazetteer lists VILLAGES.json              # about an hour, one request at a time
     python -m janhisab.gazetteer build VILLAGES.json OVERTURE.parquet
 
 VILLAGES.json: the district > block > village lists behind eSAKSHI's public form.
@@ -25,7 +25,7 @@ API = "https://mplads.mospi.gov.in/rest/PreLoginCitizenWorkRcmdRest/"
 BLOCK_RADIUS_KM = 40      # a village this far from the middle of its block is a namesake elsewhere
 
 
-def fetch_lists(out, state="Madhya Pradesh", pause=3.0):
+def fetch_lists(out, state="Madhya Pradesh", pause=10.0):
     """Download the lists. The server limits how often it may be asked, so go slowly, wait two minutes
     whenever it says so, and carry on from what is already in the file."""
     import os
