@@ -1,0 +1,16 @@
+{
+  "_note": "Sorts the names of payees and implementing agencies in eSAKSHI into broad kinds, using only the words in the name. First match wins; a name nothing matches is 'other'. This is Jan Hisab's reading of the name, not an official classification.",
+  "corporations": [
+    {"id": "agro", "name": "MP State Agro Industries Development Corporation", "name_hi": "एमपी स्टेट एग्रो इंडस्ट्रीज़ डेवलपमेंट कॉर्पोरेशन",
+     "pattern": "\\bm\\.? ?p\\.? ?(state|satae)? ?agro|\\bmp ?state ?agro|\\bmpagro|\\bmpsaidc|\\bstate agro ind"},
+    {"id": "markfed", "name": "MP State Cooperative Marketing Federation (Markfed)", "name_hi": "एमपी राज्य सहकारी विपणन संघ (मार्कफ़ेड)",
+     "pattern": "\\bmark ?fed|marketing fed|\\bco marketing|sahkari vip(n|an)an sangh"},
+    {"id": "discom", "name": "State electricity companies", "name_hi": "राज्य की बिजली कंपनियाँ",
+     "pattern": "mpp?k ?v ?v|m ?p ?p ?k ?v ?v ?c|mpmkvv|m\\.p\\.p\\.k\\.v|\\bmpeb\\b|vid(h)?yut vitran|vidhyat vitran"}
+  ],
+  "kinds": [
+    {"id": "other", "pattern": "\\bpvt\\b|private limited|traders|enterpri[sc]es|saraswati|sar[a]?swati|shi[ks]+ha samiti|bar association"},
+    {"id": "local", "pattern": "gram ?pan|\\bg\\.? ?p\\.? |^gp\\b|jan[a]?pa[dt]\\b|japnad|\\bj\\.? ?p\\.?\\b|\\bceo ?jp|zil+a pan|jila pan|sarpanch|nagar ?(pal|par|nig|pan)|mun(i)?cipal|gram ?kosh|panch(a)?y|panch parmeshwar|\\bcmo\\b|gram sabha|^ceo\\b|^block\\b"},
+    {"id": "dept", "pattern": "\\bpwd\\b|public works|lok nirman|\\bres\\b|rural engineering|gramin yantriki|executive eng|\\bee\\b|education (officer|office|dep)|sh?iks?ha adhikari|\\bdeo\\b|collector|\\bphe\\b|water resources|police|forest dep|statistic|medical college|(civil|dist|district|memorial) hospital|\\bcmho\\b|helth officer|health officer|\\bgovt\\b|government|shaskiya|samajik nyay|yuva kalyan"}
+  ]
+}

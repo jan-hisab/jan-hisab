@@ -7,7 +7,7 @@ import pytest
 from janhisab import anomalies, boundaries
 from janhisab.anomalies import inr
 from janhisab.categorise import categorise
-from janhisab.db import connect
+from janhisab.db import ROOT, connect
 from janhisab.ingest import mplads, procurement
 
 SAMPLES = Path(__file__).parent.parent / "data" / "samples"
@@ -201,3 +201,48 @@ def test_redaction():
         assert redact.text(keep) == keep
     r = redact.record({"WORK_DESCRIPTION": "x 9876543210", "WORK_ID": "WS/MP644/2024-2025/154674", "AMT": 9876543210})
     assert r == {"WORK_DESCRIPTION": "x [contact removed]", "WORK_ID": "WS/MP644/2024-2025/154674", "AMT": 9876543210}
+
+
+def test_payee_kinds():
+    from janhisab.flows import classify, stage
+    assert classify("M P  AGRO DHAR") == ("corp", "agro")
+    assert classify("MPSAIDC-BTL") == ("corp", "agro")
+    assert classify("NEW MALWA AGRO AND FABRICATORS DHAR") == ("other", None)   # a private firm
+    assert classify("GP DHADARI JP CHHATARPUR_2")[0] == "local"
+    assert classify("Executive engineer PWD (EM) DIV REWA")[0] == "dept"
+    assert classify("JP ENTERPRISES")[0] == "other"
+    assert stage("work completed", 100, 0) == "done"
+    assert stage("sanction", 100, 96) == "full"
+    assert stage("sanction", 100, 40) == "part"
+    assert stage("sanction", 100, float("nan")) == "none"
+    assert stage("recommended", float("nan"), None) == "rec"
+
+
+def test_village_matching():
+    from janhisab.places import Gazetteer, similarity
+    assert similarity("shahwajpur", "Shahbajpur") >= 86          # typo
+    assert similarity("Tonkkhurd", "Tonk Khurd") >= 86
+    assert similarity("Rampur Khurd", "Rampur Kalan") == 0       # two different villages
+    assert similarity("Semra", "Semri") < 86
+    row = lambda t, i, v, lat, lon, ac="": dict(district="Dhar", tehsil=t, village_id=i, village=v, lat=lat,  # noqa: E731
+                                                lon=lon, ac_id=ac, kind="village")
+    g = Gazetteer([row("Badnawar", "1", "Kheda", "23.0", "75.2", "A1"), row("Kukshi", "2", "Kheda", "22.2", "74.7", "A2"),
+                   row("Kukshi", "3", "Lohari", "22.2", "74.8", "A2"), *[row("Kukshi", f"k{i}", f"Zz{i}", "22.2", "74.75") for i in range(5)]],
+                  pc_of={"A1": "P1", "A2": "P2"})
+    assert g.locate("DHAR", "Gram Lohaari me samudayik bhavan", None, None)["village"] == "Lohari"
+    assert g.locate("DHAR", "gram Kheda me road", None, None) is None                  # two namesakes: no guess
+    assert g.locate("DHAR", "gram Kheda me road", "CEO Janpad Panchayat Kukshi", None)["village_id"] == "2"
+    assert g.locate("DHAR", "gram Kheda me road", None, None, "P1")["village_id"] == "1"   # only one is in the seat
+    assert g.locate("DHAR", "Water Tenkar", "MP AGRO", "MP AGRO") is None
+
+
+def test_flow_and_network_add_up(con, tmp_path):
+    from janhisab import flows
+    from janhisab.ingest import esakshi
+    esakshi.import_works_exports(con, sorted((ROOT / "data" / "sources" / "esakshi").glob("*_rewa_1?ls_*.csv")))
+    p = con.execute("SELECT * FROM payment").df()
+    d = flows.payments(con.execute("SELECT * FROM work").df(), p)
+    f = flows.state_flow(d)
+    assert abs(sum(r[6] for r in f["rows"]) - p.amount.sum()) < len(f["rows"])     # rounding only
+    n = flows.network(d, minimum=0)
+    assert abs(sum(x[2] for x in n["links"]) - p.amount.sum()) < len(n["links"])

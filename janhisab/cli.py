@@ -20,7 +20,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from . import anomalies, boundaries, categorise
+from . import anomalies, boundaries, categorise, flows, places
 from .db import DEFAULT_DB, ROOT, connect
 from .ingest import datagovin, esakshi, mplads, procurement
 
@@ -129,11 +129,18 @@ def export(con, out: Path):
     seats_dir.mkdir()
     work_cols = ("id, tenure, title, sector, district, implementing_agency, estimated_cost, sanctioned_amount, "
                  "spent_amount, status, recommended_on, sanctioned_on, completed_on")
-    seats = {}
+    seats, found, located = {}, {}, {}
+    gaz = places.Gazetteer.load(pc_of=dict(con.execute("SELECT id, pc_id FROM constituency WHERE kind = 'AC'").fetchall()))
     for (cid,) in con.execute("SELECT DISTINCT constituency_id FROM work WHERE constituency_id IS NOT NULL").fetchall():
         works = q(f"SELECT {work_cols} FROM work WHERE constituency_id = ? ORDER BY sanctioned_amount DESC NULLS LAST", cid)
-        pays = q("SELECT work_id, agency, paid_on, vendor_name, amount FROM payment WHERE constituency_id = ? "
-                 "ORDER BY paid_on", cid)
+        for w in works:
+            w["stage"] = flows.stage(w["status"], w["sanctioned_amount"], w["spent_amount"])
+        pays = q("SELECT work_id, agency, ia, paid_on, vendor_name, vendor_id, amount FROM payment "
+                 "WHERE constituency_id = ? ORDER BY paid_on", cid)
+        for p in pays:
+            p["ia_kind"] = flows.classify(p["ia"])[0]
+            p["payee_kind"], p["corp"] = flows.classify(p["vendor_name"])
+        _place(gaz, cid, works, pays, found, located)
         fl = by_seat.get(cid, [])
         (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
                                                           ensure_ascii=False, separators=(",", ":")))
@@ -152,12 +159,40 @@ def export(con, out: Path):
     w = con.execute("SELECT * FROM work").df()
     p = con.execute("SELECT * FROM payment").df()
     metrics = anomalies.seat_metrics(w, p, json.loads((ROOT / "config" / "rules.json").read_text()), date.today())
-    dump("summary.json", {"seats": seats, "rules": rules, "metrics": metrics}, separators=(",", ":"), default=str)
+    d = flows.payments(w, p)
+    dump("flow.json", flows.state_flow(d), separators=(",", ":"))
+    dump("network.json", flows.network(d), separators=(",", ":"))
+    dump("places.json", {"cols": ["name", "tehsil", "district", "seat", "lat", "lon", "works", "amount", "id"],
+                         "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))
+    dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics}, separators=(",", ":"), default=str)
     cfg = json.loads((ROOT / "config" / "rules.json").read_text())
     dump("meta.json", {"generated_at": date.today().isoformat(),
                        "updated_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes"),
                        "rules": cfg}, indent=1)
     print(f"Wrote site data for {len(seats)} seats to {out}")
+
+
+def _place(gaz, cid, works, pays, found, located):
+    """Add 'place' to each work of a seat; collect the villages found and how many works were placed."""
+    names = {}
+    for p in pays:
+        names.setdefault(p["work_id"], (p["ia"], p["vendor_name"]))
+    n = located[cid] = {"village": 0, "block": 0, "none": 0, "none_amount": 0}
+    for w in works:
+        r = gaz.locate(w["district"], w["title"], *names.get(w["id"], (None, None)), cid)
+        amount = w["sanctioned_amount"] or w["estimated_cost"] or 0
+        w["place"] = None
+        if not r:
+            n["none"] += 1
+            n["none_amount"] += amount
+            continue
+        n["block" if r["level"] == "block" else "village"] += 1
+        w["place"] = {k: v for k, v in r.items() if v is not None}
+        if r["village_id"]:
+            f = found.setdefault((cid, r["village_id"]), [r["village"], r["tehsil"], w["district"], cid,
+                                                          *(r["at"] or (None, None)), 0, 0, r["village_id"]])
+            f[6] += 1
+            f[7] += amount
 
 
 def _silenced(today) -> set:
