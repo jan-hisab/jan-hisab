@@ -3,65 +3,14 @@
 // clicking anything narrows everything. Uses the helpers in app.js; d3-force only lays out the network.
 "use strict";
 
-Object.assign(T.en, {
-  villageTitle: "Find your village or town", villagePh: "Type a village name, e.g. Sathori",
-  villageNote: "Villages are read from the works' own descriptions, so spelling mistakes are fine.", noVillage: "No work found for that name. The record may not name the village.",
-  flowTitle: "Follow the money", flowSub: "Every rupee paid from MP funds, from the kind of work to who was paid. Click any block to follow only that money.",
-  vFlow: "Money flow", vNet: "Network", vMap: "Village map", vAll: "Every work",
-  startFrom: "Start from", byType: "Type of work", bySeat: "Lok Sabha seat", byTerm: "Lok Sabha term", byTehsil: "Tehsil", byDistrict: "District",
-  colAgency: "Carried out by", colPayee: "Paid to", colStage: "The work today",
-  kinds: { corp: "State corporations", local: "Panchayats and municipalities", dept: "Government departments", other: "Businesses, societies, individuals" },
-  kindNote: "Sorted by the words in each name, by us, not by the government. Names we could not place are in the last group.",
-  stages: { done: "Marked complete", full: "Paid in full, not marked complete", part: "Partly paid", none: "Sanctioned, nothing paid", rec: "Recommended, not sanctioned" },
-  others: "All others", small: "Small payees (under ₹1 lakh each)", pause: "Pause motion", play: "Play motion", dots: "Dots show direction, not timing.",
-  clear: "Clear all", showing: "Showing", everything: "Everything. Click any part of a chart to narrow down.", paymentsN: "payments", ofTotal: "of all payments",
-  netState: "A line means a payment is on record between a seat's MP fund and a payee. It does not show any other relationship. Payees are told apart by eSAKSHI's vendor id.",
-  netSeat: "Squares are the agencies that carried out works, circles are who they paid. A line means a payment is on record and nothing more.",
-  oneCorp: "Show each state corporation as one", minPaid: "Payees paid at least", seatsN: "seats", seatN: "seat", names: "names in the record",
-  pickNode: "Hover to see connections. Click a payee for its seats, or a seat to open it.", covers: "The payees shown cover", ofMoney: "of the money paid.",
-  payee: "Payee", kind: "Kind", total: "Total", seatsCol: "Seats", biggest: "largest shown",
-  mapNote: "Each circle is a village or town, sized by money sanctioned. Positions: © OpenStreetMap contributors.",
-  placed: "placed at a village or town", blockOnly: "name only a block", unplaced: "name no place we could recognise", unplacedBtn: "See works with no place named",
-  allNote: "Each box is one work, sized by money sanctioned. Click one for its full history.", noSanc: "Works not yet sanctioned are in the list below.",
-  list: "Works", search: "Search works, villages, agencies…", sort: "Sort", sBig: "Largest first", sNew: "Newest first", sOld: "Oldest first", csv: "Download (CSV)", more: "Show more", nothing: "No works match these filters.",
-  place: "Place", tehsil: "tehsil", block: "block", approx: "matched by name", noPlace: "Place not identified",
-  hist: "History", hRec: "Recommended by the MP", hSanc: "Sanctioned by the district", hPaid: "Paid to", hDone: "Marked complete", hNotDone: "Not marked complete yet", hNotSanc: "Not sanctioned yet", hNoPay: "No payment recorded yet",
-  daysAfter: "days later", ofSanc2: "of the sanctioned amount paid", agency: "Carried out by", district2: "District", term: "Term", workId: "Work ID", copy: "Copy link", copied: "Copied", close: "Close",
-  checkIt: "To check it on eSAKSHI, choose Madhya Pradesh and this MP, then search for the work ID.", allPayee: "All payments to this payee here", flaggedOnly2: "Only works in a flag", inFlags: "This work is part of", byAc: "Only works we could place in this assembly seat are shown.",
-});
-Object.assign(T.hi, {
-  villageTitle: "अपना गाँव या शहर खोजें", villagePh: "गाँव का नाम अंग्रेज़ी में लिखें, जैसे Sathori",
-  villageNote: "गाँव के नाम कार्यों के विवरण से पढ़े गए हैं, इसलिए वर्तनी की ग़लती चलेगी।", noVillage: "इस नाम का कोई कार्य नहीं मिला। हो सकता है रिकॉर्ड में गाँव का नाम न हो।",
-  flowTitle: "पैसे का रास्ता देखें", flowSub: "सांसद निधि से हुआ हर भुगतान: किस काम के लिए, और किसे मिला। किसी भी हिस्से पर क्लिक करें और सिर्फ़ उसी पैसे को देखें।",
-  vFlow: "पैसे का प्रवाह", vNet: "नेटवर्क", vMap: "गाँव का नक़्शा", vAll: "हर कार्य",
-  startFrom: "शुरू करें", byType: "कार्य का प्रकार", bySeat: "लोकसभा सीट", byTerm: "लोकसभा कार्यकाल", byTehsil: "तहसील", byDistrict: "ज़िला",
-  colAgency: "किसने कराया", colPayee: "किसे भुगतान", colStage: "कार्य की आज स्थिति",
-  kinds: { corp: "राज्य के निगम", local: "पंचायतें और नगर निकाय", dept: "सरकारी विभाग", other: "व्यवसाय, संस्थाएँ, व्यक्ति" },
-  kindNote: "यह छँटाई नाम के शब्दों से हमने की है, सरकार ने नहीं। जो नाम समझ नहीं आए वे आख़िरी समूह में हैं।",
-  stages: { done: "पूर्ण दर्ज", full: "पूरा भुगतान, पूर्ण दर्ज नहीं", part: "आंशिक भुगतान", none: "स्वीकृत, भुगतान नहीं", rec: "अनुशंसित, स्वीकृत नहीं" },
-  others: "बाकी सभी", small: "छोटे प्राप्तकर्ता (₹1 लाख से कम)", pause: "गति रोकें", play: "गति चलाएँ", dots: "बिंदु दिशा दिखाते हैं, समय नहीं।",
-  clear: "सब हटाएँ", showing: "दिख रहा है", everything: "सब कुछ। छाँटने के लिए चार्ट के किसी भी हिस्से पर क्लिक करें।", paymentsN: "भुगतान", ofTotal: "कुल भुगतान का",
-  netState: "रेखा का मतलब है कि सीट की सांसद निधि से उस प्राप्तकर्ता को भुगतान दर्ज है। यह कोई और संबंध नहीं दिखाती। प्राप्तकर्ता ई-साक्षी की विक्रेता आईडी से पहचाने गए हैं।",
-  netSeat: "चौकोर वे एजेंसियाँ हैं जिन्होंने कार्य कराए, गोले वे जिन्हें भुगतान हुआ। रेखा का मतलब सिर्फ़ इतना है कि भुगतान दर्ज है।",
-  oneCorp: "हर राज्य निगम को एक साथ दिखाएँ", minPaid: "कम से कम भुगतान", seatsN: "सीटें", seatN: "सीट", names: "नाम रिकॉर्ड में",
-  pickNode: "जुड़ाव देखने के लिए माउस ले जाएँ। प्राप्तकर्ता की सीटें देखने या सीट खोलने के लिए क्लिक करें।", covers: "दिखाए गए प्राप्तकर्ताओं को मिला", ofMoney: "कुल भुगतान का।",
-  payee: "प्राप्तकर्ता", kind: "प्रकार", total: "कुल", seatsCol: "सीटें", biggest: "सबसे बड़े",
-  mapNote: "हर गोला एक गाँव या शहर है, आकार स्वीकृत राशि के अनुसार। स्थान: © OpenStreetMap contributors.",
-  placed: "गाँव या शहर तक पहचाने गए", blockOnly: "में सिर्फ़ ब्लॉक का नाम", unplaced: "में पहचानने लायक जगह का नाम नहीं", unplacedBtn: "बिना जगह वाले कार्य देखें",
-  allNote: "हर डिब्बा एक कार्य है, आकार स्वीकृत राशि के अनुसार। पूरा इतिहास देखने के लिए क्लिक करें।", noSanc: "जो कार्य स्वीकृत नहीं हुए वे नीचे सूची में हैं।",
-  list: "कार्य", search: "कार्य, गाँव, एजेंसी खोजें…", sort: "क्रम", sBig: "बड़े पहले", sNew: "नए पहले", sOld: "पुराने पहले", csv: "डाउनलोड (CSV)", more: "और दिखाएँ", nothing: "इन शर्तों से कोई कार्य नहीं मिला।",
-  place: "जगह", tehsil: "तहसील", block: "ब्लॉक", approx: "नाम से मिलाया गया", noPlace: "जगह की पहचान नहीं हुई",
-  hist: "इतिहास", hRec: "सांसद ने अनुशंसा की", hSanc: "ज़िले ने स्वीकृति दी", hPaid: "भुगतान", hDone: "पूर्ण दर्ज", hNotDone: "अभी पूर्ण दर्ज नहीं", hNotSanc: "अभी स्वीकृत नहीं", hNoPay: "अभी कोई भुगतान दर्ज नहीं",
-  daysAfter: "दिन बाद", ofSanc2: "स्वीकृत राशि का भुगतान", agency: "किसने कराया", district2: "ज़िला", term: "कार्यकाल", workId: "कार्य आईडी", copy: "लिंक कॉपी करें", copied: "कॉपी हुआ", close: "बंद करें",
-  checkIt: "ई-साक्षी पर जाँचने के लिए मध्य प्रदेश और यह सांसद चुनें, फिर कार्य आईडी खोजें।", allPayee: "यहाँ इस प्राप्तकर्ता के सभी भुगतान", flaggedOnly2: "सिर्फ़ फ़्लैग वाले कार्य", inFlags: "यह कार्य इस फ़्लैग में है", byAc: "सिर्फ़ वे कार्य दिख रहे हैं जिनकी जगह इस विधानसभा सीट में पहचानी गई।",
-});
-
 const X = {
-  F: {}, view: "flow", start: "type", sort: "big", shown: 15, seat: null, pcId: null,            // seat explorer
+  F: {}, view: "list", start: "type", sort: "big", shown: 15, seat: null, pcId: null,            // seat explorer
   S: {}, sview: "flow", sstart: "type", oneCorp: true, min: 2500000,                              // state section
-  motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  motion: false,
 };
 const KINDS = ["corp", "local", "dept", "other"], STAGES = ["done", "full", "part", "none", "rec"];
+// the two states in the money bar that cover more than one stage
+const STAGE_SET = { open: ["full", "part"], due: ["part", "none"] };
 const kindColor = (k) => `var(--k-${k})`, stageColor = (s) => `var(--st-${s})`;
 const short = (s, n) => (s.length > n ? s.slice(0, Math.max(1, n - 1)).trimEnd() + "…" : s);
 const day = (d) => (d ? new Date(d).toLocaleDateString(t("months"), { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -215,20 +164,15 @@ function drawNetwork(el, nodes, links, H = 620) {
 }
 
 // ------------------------------------------------------------ state-wide section
+async function loadFlow() {
+  const [f, n] = await Promise.all(["flow.json", "network.json"].map((x) => fetch(`data/${x}`).then((r) => r.json())));
+  state.flow = f.rows.map((r) => { const o = Object.fromEntries(f.cols.map((k, i) => [k, r[i]])); o.sector = typeName(f.sectors[o.sector]); return o; });
+  state.net = n;
+}
 const FLOW_FIELD = { type: "sector", seat: "seat", term: "tenure" };
 function renderState() {
   const box = $("#state-flow");
-  if (!state.flow) {
-    if (state.flowLoading) return;
-    state.flowLoading = true;
-    Promise.all(["flow.json", "network.json"].map((f) => fetch(`data/${f}`).then((r) => r.json()))).then(([f, n]) => {
-      const c = f.cols;
-      state.flow = f.rows.map((r) => { const o = Object.fromEntries(c.map((k, i) => [k, r[i]])); o.sector = typeName(f.sectors[o.sector]); return o; });
-      state.net = n;
-      renderState();
-    }).catch(() => (box.closest("section").hidden = true));
-    return;
-  }
+  if (!box) return;
   const S = X.S;
   box.innerHTML = `<div class="toolbar">${segHtml("sview", [["flow", t("vFlow")], ["net", t("vNet")]], X.sview)}<span id="s-tools" class="tools"></span></div>
     <div id="s-chips"></div><div id="s-chart"></div><div id="s-after"></div>`;
@@ -322,7 +266,7 @@ const payHit = (p) => (!X.F.agency || p.agencyKey === X.F.agency) && (!X.F.payee
 function workHit(w) {
   const F = X.F;
   if (F.type && w.type !== F.type) return false;
-  if (F.stage && w.stage !== F.stage) return false;
+  if (F.stage && !(STAGE_SET[F.stage] || [F.stage]).includes(w.stage)) return false;
   if (F.term && w.tenure !== F.term) return false;
   if (F.district && w.district !== F.district) return false;
   if (F.tehsil && areaOf(w) !== F.tehsil) return false;
@@ -348,7 +292,7 @@ function writeHash(work, push) {
   if (state.page !== "seat") return;
   const q = new URLSearchParams(Object.entries(X.F).filter(([, v]) => v));
   if (state.tab !== "summary" || q.toString()) q.set("tab", state.tab);
-  if (state.tab === "money" && X.view !== "flow") q.set("view", X.view);
+  if (state.tab === "money" && X.view !== "list") q.set("view", X.view);
   if (work) q.set("work", work);
   const s = q.toString();
   history[push ? "pushState" : "replaceState"](null, "", "#" + selected + (s ? "?" + s : ""));
@@ -360,12 +304,11 @@ function renderExplore() {
   const works = d.works.filter(workHit), hit = new Set(works.map((w) => w.id));
   const pays = d.payments.filter((p) => hit.has(p.work_id) && payHit(p));
   const sum = pays.reduce((a, p) => a + p.amount, 0);
-  box.innerHTML = `<h4>${t("flowTitle")}</h4>
-    <div class="toolbar">${segHtml("view", [["flow", t("vFlow")], ["net", t("vNet")], ["map", t("vMap")], ["all", t("vAll")]], X.view)}<span class="tools" id="x-tools"></span></div>
+  box.innerHTML = `<div class="toolbar"><label class="pick">${t("showLabel")} <select id="x-view">${[["list", t("vList")], ["map", t("vMap")], ["flow", t("vFlow")], ["net", t("vNet")], ["all", t("vAll")]].map(([k, l]) => `<option value="${k}" ${k === X.view ? "selected" : ""}>${l}</option>`).join("")}</select></label><span class="tools" id="x-tools"></span></div>
     <div id="x-chips"></div>${X.F.ac ? `<p class="muted sub-note">${t("byAc")}</p>` : ""}<div id="x-chart"></div><div id="x-after"></div><div id="x-list"></div>`;
-  box.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => { X.view = b.dataset.view; renderExplore(); }));
-  chips(box.querySelector("#x-chips"), filterItems(), `${num(works.length)} ${t("worksN")} · ${amt(sum)} ${t("paid").toLowerCase()}`, (k) => { k ? delete X.F[k] : (X.F = {}); renderExplore(); });
-  ({ flow: seatFlow, net: seatNetwork, map: seatMap, all: seatTree })[X.view](box, works, pays);
+  box.querySelector("#x-view").addEventListener("change", (e) => { X.view = e.target.value; renderExplore(); $("#x-view").focus(); });
+  if (X.view !== "list" || filterItems().length) chips(box.querySelector("#x-chips"), filterItems(), `${num(works.length)} ${t("worksN")} · ${amt(sum)} ${t("paid").toLowerCase()}`, (k) => { k ? delete X.F[k] : (X.F = {}); renderExplore(); });
+  ({ flow: seatFlow, net: seatNetwork, map: seatMap, all: seatTree, list: () => {} })[X.view](box, works, pays);
   renderList(box.querySelector("#x-list"), works);
   writeHash();
 }
@@ -471,11 +414,11 @@ function renderList(el, works) {
   const rows = sorted(works), F = X.F;
   el.innerHTML = `<div class="toolbar list-bar"><h4>${t("list")} <span class="count">${num(works.length)}</span></h4>
     <input type="search" id="x-q" value="${esc(F.q || "")}" placeholder="${t("search")}" aria-label="${t("search")}">
-    <label>${t("sort")} <select id="x-sort">${[["big", t("sBig")], ["new", t("sNew")], ["old", t("sOld")]].map(([k, l]) => `<option value="${k}" ${k === X.sort ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <details class="more opts"><summary>${t("moreOptions")}</summary><div class="toolbar"><label>${t("sort")} <select id="x-sort">${[["big", t("sBig")], ["new", t("sNew")], ["old", t("sOld")]].map(([k, l]) => `<option value="${k}" ${k === X.sort ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="chk"><input type="checkbox" id="x-flag" ${F.flag ? "checked" : ""}> ${t("flaggedOnly2")}</label>
-    <button type="button" class="linkish" id="x-csv">${t("csv")}</button></div>
+    <button type="button" class="linkish" id="x-csv">${t("csv")}</button></div></details></div>
     ${rows.length ? `<div class="wlist">${rows.slice(0, X.shown).map((w) => `<button type="button" class="wrow" data-w="${esc(w.id)}">
-      <span class="wt">${esc(short(w.title, 150))}<small>${esc(placeName(w) || t("noPlace"))} · ${esc(typeLabel(w.type))}</small></span>
+      <span class="wt">${esc(short(w.title, 150))}<small>${[placeName(w), typeLabel(w.type)].filter(Boolean).map(esc).join(" · ")}</small></span>
       <span class="wm"><strong>${amt(w.sanctioned_amount || w.estimated_cost)}</strong><small><i style="background:${stageColor(w.stage)}"></i>${t("stages")[w.stage]}</small></span></button>`).join("")}</div>
       ${rows.length > X.shown ? `<button type="button" class="more" id="x-more">${t("more")} (${num(rows.length - X.shown)})</button>` : ""}` : `<p class="empty">${t("nothing")}</p>`}`;
   el.querySelectorAll("[data-w]").forEach((b) => b.addEventListener("click", () => openWork(b.dataset.w)));
@@ -575,5 +518,5 @@ function wireVillage() {
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); out.querySelector("button")?.click(); } if (e.key === "Escape") out.innerHTML = ""; });
 }
 wireVillage();
-$("#work").addEventListener("close", () => writeHash());
+$("#work").addEventListener("close", () => { if (location.hash.includes("work=")) writeHash(); });   // not when Back closed it
 $("#work").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });

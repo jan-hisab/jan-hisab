@@ -10,15 +10,18 @@
 <body>
 <header class="top">
   <div class="wrap top-row">
-    <div>
-      <h1><a href="./" class="home"><span lang="hi">जन हिसाब</span> <span class="sep">·</span> Jan Hisab</a></h1>
-      <p class="tagline"><span class="l-en">How the site works</span><span class="l-hi" lang="hi">साइट कैसे काम करती है</span></p>
-    </div>
+    <h1><a href="./" class="home"><span lang="hi">जन हिसाब</span> <span class="sep">·</span> Jan Hisab</a></h1>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">English</button>
       <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिंदी</button>
     </div>
   </div>
+  <nav class="wrap nav" aria-label="Pages">
+    <a href="./"><span class="l-en">Home</span><span class="l-hi" lang="hi">मुख्य पृष्ठ</span></a>
+    <a href="./#compare"><span class="l-en">All seats</span><span class="l-hi" lang="hi">सभी सीटें</span></a>
+    <a href="./#flags"><span class="l-en">Questions</span><span class="l-hi" lang="hi">सवाल</span></a>
+    <a href="about.html" aria-current="page"><span class="l-en">How it works</span><span class="l-hi" lang="hi">साइट कैसे काम करती है</span></a>
+  </nav>
 </header>
 
 <main class="wrap prose">
@@ -85,10 +88,12 @@
 <section class="card" id="flags">
   <div class="l-en">
     <h2>3. How flags are raised</h2>
+    <p>A “question” on the site is what this page calls a flag. In the same way, “approved” means sanctioned and “suggested” means recommended in the official records.</p>
     <p>Flags come from a small number of simple, published rules. No one picks which constituency or person to flag: the same rules run on every constituency, every time the data refreshes. The rules and their thresholds are in the open-source code (<a href="https://github.com/jan-hisab/jan-hisab/blob/main/config/rules.json">config/rules.json</a>) and anyone can re-run them.</p>
   </div>
   <div class="l-hi" lang="hi">
     <h2>3. फ़्लैग कैसे लगते हैं</h2>
+    <p>साइट पर जिसे “सवाल” कहा गया है, उसे इस पृष्ठ पर फ़्लैग कहा गया है। इसी तरह “मंज़ूर” का मतलब सरकारी रिकॉर्ड में स्वीकृत और “सुझाया” का मतलब अनुशंसित है।</p>
     <p>फ़्लैग कुछ सरल, सार्वजनिक नियमों से लगते हैं। कोई व्यक्ति यह तय नहीं करता कि किस क्षेत्र या व्यक्ति पर फ़्लैग लगे: हर बार डेटा अपडेट होने पर वही नियम हर क्षेत्र पर चलते हैं। नियम और उनकी सीमाएँ ओपन-सोर्स कोड में हैं (<a href="https://github.com/jan-hisab/jan-hisab/blob/main/config/rules.json">config/rules.json</a>) और कोई भी उन्हें दोबारा चला सकता है।</p>
   </div>
   <div class="scroll"><table class="tbl" id="rule-table"><thead><tr>
