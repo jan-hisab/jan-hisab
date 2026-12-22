@@ -128,6 +128,33 @@ def seat_at(seats, at):
     return ""
 
 
+# Districts made after the 2008 delimitation, by the assembly seats they took over.
+NEW_DISTRICTS = {"Pandhurna": ("Pandhurna", "Saunsar", "Sausar"), "Niwari": ("Niwari", "Prithvipur"),
+                 "Maihar": ("Maihar", "Amarpatan"), "Mauganj": ("Mauganj", "Deotalab", "Devtalab"),
+                 "Singrauli": ("Singrauli", "Chitrangi", "Devsar"),
+                 "Agar-Malwa": ("Susner", "Agar"), "Alirajpur": ("Alirajpur", "Jobat")}
+RENAMED = {"hoshangabad": "Narmadapuram", "east nimar": "Khandwa", "west nimar": "Khargone", "ashok nagar": "Ashoknagar"}
+
+
+def fill_from_osm(lists, places, seats):
+    """Rows for districts whose official list is missing (or may be cut short: the last one fetched),
+    straight from OpenStreetMap. The assembly seat stands in for the tehsil."""
+    cons = {c["id"]: c for c in json.loads((ROOT / "data" / "boundaries" / "mp_assembly.geojson").read_text())["features"]
+            for c in [c["properties"]]}
+    have = {clean(x["district"]) for x in lists} - ({clean(lists[-1]["district"])} if lists else set())
+    out = []
+    for name, at, _, town in places:
+        sid = "" if town else seat_at(seats, at)
+        if not sid:
+            continue
+        ac = cons[sid]
+        old = clean(ac["district"])
+        d = next((n for n, acs in NEW_DISTRICTS.items() if ac["name"] in acs), RENAMED.get(old, old.title()))
+        if clean(d) not in have:
+            out.append([d, ac["name"], f"o:{at[0]:.4f},{at[1]:.4f}", name, "%.4f" % at[0], "%.4f" % at[1], sid, "village", "osm"])
+    return out
+
+
 def build(lists_file, parquet, out=GAZETTEER):
     lists = json.load(open(lists_file))
     seats = assembly_seats()
@@ -137,19 +164,22 @@ def build(lists_file, parquet, out=GAZETTEER):
     with gzip.GzipFile(out, "wb", mtime=0) as g:
         import io
         w = csv.writer(t := io.TextIOWrapper(g, encoding="utf-8", newline=""))
-        w.writerow(["district", "tehsil", "village_id", "village", "lat", "lon", "ac_id", "kind"])
+        w.writerow(["district", "tehsil", "village_id", "village", "lat", "lon", "ac_id", "kind", "source"])
         for b, v, at, _ in rows:
             w.writerow([b["district"], b["block"]["BLOCK_NAME"].strip(), v["VILLAGE_ID"], v["VILLAGE_NAME"].strip(),
-                        *(("%.4f" % at[0], "%.4f" % at[1], seat_at(seats, at)) if at else ("", "", "")), "village"])
+                        *(("%.4f" % at[0], "%.4f" % at[1], seat_at(seats, at)) if at else ("", "", "")), "village", "esakshi"])
         placed = [(at, b) for b, _, at, _ in rows if at]
         for n, at, _, town in places:              # towns are not in the village lists; borrow the nearest village's district
             if town:
                 b = min(placed, key=lambda p: km(p[0], at))[1]
                 w.writerow([b["district"], b["block"]["BLOCK_NAME"].strip(), "t:" + clean(n).replace(" ", "-"), n,
-                            "%.4f" % at[0], "%.4f" % at[1], seat_at(seats, at), "town"])
+                            "%.4f" % at[0], "%.4f" % at[1], seat_at(seats, at), "town", "osm"])
+        extra = fill_from_osm(lists, places, seats)
+        w.writerows(extra)
         t.flush()
     n = sum(1 for r in rows if r[2])
-    print(f"{len(rows)} villages, {n} with a position ({n / max(1, len(rows)):.0%})")
+    print(f"{len(rows)} villages, {n} with a position ({n / max(1, len(rows)):.0%}); "
+          f"{len(extra)} more from OpenStreetMap for {len({r[0] for r in extra})} districts")
 
 
 if __name__ == "__main__":

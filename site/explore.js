@@ -321,8 +321,10 @@ function placeName(w) {
   const p = w.place;
   if (!p) return "";
   if (!p.village) return `${p.block} (${t("block")})`;
-  return p.level === "town" ? p.village : `${p.village}, ${p.tehsil}`;
+  return p.level === "town" ? p.village : `${p.village}, ${p.tehsil || w.district}`;
 }
+// tehsil, or the district where the village is known only from OpenStreetMap
+const areaOf = (w) => (w.place ? w.place.tehsil || w.district : null);
 const payHit = (p) => (!X.F.agency || p.agencyKey === X.F.agency) && (!X.F.payee || p.key === X.F.payee || (X.F.payee.startsWith("corp:") && p.corp === X.F.payee.slice(5)));
 function workHit(w) {
   const F = X.F;
@@ -330,7 +332,7 @@ function workHit(w) {
   if (F.stage && w.stage !== F.stage) return false;
   if (F.term && w.tenure !== F.term) return false;
   if (F.district && w.district !== F.district) return false;
-  if (F.tehsil && w.place?.tehsil !== F.tehsil) return false;
+  if (F.tehsil && areaOf(w) !== F.tehsil) return false;
   if (F.place && placeKey(w) !== F.place) return false;
   if (F.ac && w.place?.ac !== F.ac) return false;
   if (F.flag && !X.seat.byWork[w.id]) return false;
@@ -373,7 +375,7 @@ function renderExplore() {
 
 function seatFlow(box, works, pays) {
   const d = X.seat, w = (p) => d.byId.get(p.work_id);
-  const starts = { type: [t("byType"), (p) => w(p).type], tehsil: [t("byTehsil"), (p) => w(p).place?.tehsil || "_none"], term: [t("byTerm"), (p) => w(p).tenure], district: [t("byDistrict"), (p) => w(p).district || "—"] };
+  const starts = { type: [t("byType"), (p) => w(p).type], tehsil: [t("byTehsil"), (p) => areaOf(w(p)) || "_none"], term: [t("byTerm"), (p) => w(p).tenure], district: [t("byDistrict"), (p) => w(p).district || "—"] };
   box.querySelector("#x-tools").innerHTML = `<label>${t("startFrom")} <select id="x-start">${Object.entries(starts).map(([k, [l]]) => `<option value="${k}" ${k === X.start ? "selected" : ""}>${l}</option>`).join("")}</select></label> ${motionBtn()}`;
   box.querySelector("#x-start").addEventListener("change", (e) => { X.start = e.target.value; renderExplore(); });
   const [title, get] = starts[X.start];
@@ -566,7 +568,7 @@ function wireVillage() {
     if (q.length < 2) { out.innerHTML = ""; return; }
     const hits = await villageSearch(q).catch(() => []);
     if (me !== seq) return;
-    out.innerHTML = hits.length ? hits.map((p, i) => `<button type="button" data-i="${i}"><strong>${esc(p.name)}</strong> <span class="muted">${esc(p.tehsil)}, ${esc(p.district)}</span><span class="r">${num(p.works)} ${t("worksN")} · ${amt(p.amount)}</span></button>`).join("") : `<p class="muted">${t("noVillage")}</p>`;
+    out.innerHTML = hits.length ? hits.map((p, i) => `<button type="button" data-i="${i}"><strong>${esc(p.name)}</strong> <span class="muted">${p.tehsil ? esc(p.tehsil) + ", " : ""}${esc(p.district)}</span><span class="r">${num(p.works)} ${t("worksN")} · ${amt(p.amount)}</span></button>`).join("") : `<p class="muted">${t("noVillage")}</p>`;
     out.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { const p = hits[+b.dataset.i]; out.innerHTML = ""; inp.value = p.name; X.view = "map"; openSeat(p.seat, { place: p.id }); }));
   };
   inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(run, 180); });

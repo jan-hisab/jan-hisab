@@ -140,7 +140,7 @@ class Gazetteer:
             d = clean(r["district"])
             v = {"village": r["village"], "tehsil": r["tehsil"], "district": r["district"], "id": r["village_id"],
                  "at": (float(r["lat"]), float(r["lon"])) if r.get("lat") else None,
-                 "ac": r.get("ac_id") or None, "pc": pc_of.get(r.get("ac_id"))}
+                 "ac": r.get("ac_id") or None, "pc": pc_of.get(r.get("ac_id")), "osm": r.get("source") == "osm" and r.get("kind") != "town"}
             if r.get("kind") == "town":
                 self.towns[d].append(v)
                 continue
@@ -218,7 +218,7 @@ class Gazetteer:
             hit = self.town(d, name) if how == "town" else self.village(d, name, area, seat)
             if hit and (how != "payee" or hit[0] >= 92):
                 sc, v = hit
-                return {"level": "panchayat" if how == "payee" else how, "block": area, "tehsil": v["tehsil"],
+                return {"level": "panchayat" if how == "payee" else how, "block": area, "tehsil": None if v["osm"] else v["tehsil"],
                         "village": v["village"], "village_id": v["id"], "at": v["at"], "ac": v["ac"], "score": round(sc)}
         return ({"level": "block", "block": area, "tehsil": None, "village": None, "village_id": None, "at": None,
                  "ac": None, "score": None} if area else None)
