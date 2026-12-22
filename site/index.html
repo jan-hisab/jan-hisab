@@ -21,6 +21,7 @@
     <a href="#" data-nav="home" data-i18n="navHome">Home</a>
     <a href="#compare" data-nav="compare" data-i18n="navCompare">All seats</a>
     <a href="#flags" data-nav="flags" data-i18n="navFlags">Questions</a>
+    <a href="#follow" data-nav="follow" data-i18n="navFollow">Follow payments</a>
     <a href="about.html" data-i18n="aboutLink">How it works</a>
   </nav>
 </header>
@@ -67,6 +68,21 @@
   <p class="note" data-i18n-html="flagsSub"></p>
   <div id="flags"></div>
 </div>
+<div data-page="follow" hidden>
+  <h2 class="title big" data-i18n="fTitle">See the payments behind a question</h2>
+  <p class="lead" data-i18n="fLead"></p>
+  <div class="f-kinds" id="f-kinds" role="group" data-i18n-label="navFlags"></div>
+  <div class="f-bar"><label for="f-case" data-i18n="fExample">Example</label><select id="f-case"></select><button type="button" class="btn" id="f-next" data-i18n="fNext">Next</button></div>
+  <details class="more" id="f-any"><summary data-i18n="fAny">Or start from any name</summary>
+    <div class="f-bar"><label for="f-seat" data-i18n="fSeat">Seat</label><select id="f-seat"></select><input type="search" id="f-name" autocomplete="off" data-i18n-placeholder="fNamePh" data-i18n-label="fNamePh"></div>
+    <div class="village-out" id="f-names" aria-live="polite"></div></details>
+  <div class="f-grid">
+    <div><div class="f-frame"><div id="f-net"></div><div class="f-tools"><button type="button" id="f-back" data-i18n="fBack">Back</button><button type="button" id="f-reset" data-i18n="fReset">Start again</button></div></div>
+      <p class="f-how" data-i18n="fHow"></p>
+      <ul class="sq-key flat"><li><i class="key f-ring"></i><span data-i18n="payee"></span></li><li><i class="key f-ag"></i><span data-i18n="agency"></span></li><li><i class="key done"></i><span data-i18n="fKeyDone"></span></li><li><i class="key open"></i><span data-i18n="fKeyOpen"></span></li><li><i class="key f-more"></i><span data-i18n="fKeyMore"></span></li><li><i class="key f-thick"></i><span data-i18n="fKeyThick"></span></li></ul></div>
+    <div><p id="f-why" aria-live="polite"></p><p class="note" id="f-note"><span data-i18n="fNote"></span> <span id="f-reply"></span></p><div id="f-side"></div></div>
+  </div>
+</div>
 <div data-page="seat" hidden><div id="seat"></div></div>
 
 </main>
@@ -85,6 +101,7 @@
 <script src="vendor/d3-force.min.js"></script>
 <script src="explore.js"></script>
 <script src="pictures.js"></script>
+<script src="follow.js"></script>
 <script src="story.js"></script>
 </body>
 </html>

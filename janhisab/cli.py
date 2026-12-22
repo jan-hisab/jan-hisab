@@ -20,7 +20,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from . import anomalies, boundaries, categorise, flows, places
+from . import anomalies, boundaries, categorise, flows, follow, places
 from .db import DEFAULT_DB, ROOT, connect
 from .ingest import datagovin, esakshi, mplads, procurement
 
@@ -129,7 +129,7 @@ def export(con, out: Path):
     seats_dir.mkdir()
     work_cols = ("id, tenure, title, sector, district, implementing_agency, estimated_cost, sanctioned_amount, "
                  "spent_amount, status, recommended_on, sanctioned_on, completed_on")
-    seats, found, located = {}, {}, {}
+    seats, found, located, trail = {}, {}, {}, follow.Follow()
     gaz = places.Gazetteer.load(pc_of=dict(con.execute("SELECT id, pc_id FROM constituency WHERE kind = 'AC'").fetchall()))
     for (cid,) in con.execute("SELECT DISTINCT constituency_id FROM work WHERE constituency_id IS NOT NULL").fetchall():
         works = q(f"SELECT {work_cols} FROM work WHERE constituency_id = ? ORDER BY sanctioned_amount DESC NULLS LAST", cid)
@@ -142,6 +142,7 @@ def export(con, out: Path):
             p["payee_kind"], p["corp"] = flows.classify(p["vendor_name"])
         _place(gaz, cid, works, pays, found, located)
         fl = by_seat.get(cid, [])
+        trail.add(cid, works, pays, fl)
         (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
                                                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         tot = con.execute("SELECT tenure, count(*), sum(sanctioned_amount), sum(spent_amount) FROM work "
@@ -162,6 +163,7 @@ def export(con, out: Path):
     d = flows.payments(w, p)
     dump("flow.json", flows.state_flow(d), separators=(",", ":"))
     dump("network.json", flows.network(d), separators=(",", ":"))
+    dump("follow.json", trail.result(), separators=(",", ":"))
     dump("months.json", _months(p), separators=(",", ":"))
     dump("places.json", {"cols": ["name", "tehsil", "district", "seat", "lat", "lon", "works", "amount", "id"],
                          "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))

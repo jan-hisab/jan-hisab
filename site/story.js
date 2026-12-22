@@ -109,13 +109,15 @@ function flagCard(f, withSeat) {
     <p>${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</p>
     <p class="links">${work ? `<button type="button" class="linkish" data-open="${esc(f.entity_id)}">${t("seeWork")}</button>` : ""}${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}<a href="${replyHref(f)}">${t("replyLink")}</a></p></div>`;
 }
-const question = (r, n, desc, body) => `<details class="q"><summary><span>${esc(t("askRule")[r] || t("ruleTitle")[r] || r)}</span><span class="count">${num(n)}</span></summary><p class="note">${esc(desc)}</p>${body}</details>`;
+// seat: only this seat's examples; the link is there when the payments behind the question can be drawn
+const question = (r, n, desc, body, seat) => { const a = Follow.has(r, seat);
+  return `<details class="q"><summary><span>${esc(t("askRule")[r] || t("ruleTitle")[r] || r)}</span><span class="count">${num(n)}</span></summary><p class="note">${esc(desc)}</p>${a ? `<p><a class="btn main" href="${Follow.askHash(a)}">${t("seePicture")}</a></p>` : ""}${body}</details>`; };
 const bySeverity = (a, b) => SEV[a.sev] - SEV[b.sev] || b.n - a.n;
-function seatQuestions(flags) {
+function seatQuestions(flags, seat) {
   const by = {};
   flags.forEach((f) => (by[f.rule] ||= []).push(f));
   return Object.entries(by).map(([r, fs]) => ({ r, fs, n: fs.length, sev: fs[0].severity })).sort(bySeverity)
-    .map(({ r, fs, n }) => question(r, n, t("rules")[r] || "", fs.map((f) => flagCard(f)).join(""))).join("");
+    .map(({ r, fs, n }) => question(r, n, t("rules")[r] || "", fs.map((f) => flagCard(f)).join(""), seat)).join("");
 }
 function wireFlags(root) {
   root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
@@ -142,18 +144,23 @@ function explore(F, view, work) {
   writeHash(null, true); showPage(); scrollTo(0, 0);
 }
 
+// A seat's works, payments and flags, fetched once
+async function loadSeat(id) {
+  if (state.seatCache[id]) return state.seatCache[id];
+  const d = await fetch(`data/seats/${id}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  d.flags.forEach((f) => (f.ev = ev(f)));
+  d.byWork = {};
+  d.flags.forEach((f) => [f.entity_id, ...(f.ev.works || [])].forEach((w) => (d.byWork[w] ||= []).push(f)));
+  prepSeat(d);
+  return (state.seatCache[id] = d);
+}
+
 async function renderSeat() {
   const c = state.byId[selected], pc = c.kind === "PC" ? c : state.byId[c.pc_id], box = $("#seat");
   if (!state.summary.seats[pc.id]) { box.innerHTML = `<div class="column"><h2 class="title">${esc(nm(c))}</h2><p class="empty">${t("noWorks")}</p></div>`; return; }
   if (!state.seatCache[pc.id]) {
     box.innerHTML = `<div class="column"><h2 class="title">${esc(nm(c))}</h2><p class="muted">${t("loading")}</p></div>`;
-    try {
-      const d = await fetch(`data/seats/${pc.id}.json`).then((r) => r.json());
-      d.flags.forEach((f) => (f.ev = ev(f)));
-      d.byWork = {};
-      d.flags.forEach((f) => [f.entity_id, ...(f.ev.works || [])].forEach((id) => (d.byWork[id] ||= []).push(f)));
-      prepSeat(d);
-      state.seatCache[pc.id] = d;
+    try { await loadSeat(pc.id);
     } catch (e) { box.innerHTML = `<p class="empty">${t("loadFailed")}</p>`; return; }
     if (state.page !== "seat" || state.byId[selected] !== c) return;   // the visitor moved on while this loaded
   }
@@ -215,7 +222,7 @@ function seatStory(box, c, pc, d) {
       <section class="wide"><h3 class="h-big">${t("followT")}</h3><ul class="sq-key flat"><li><i class="key done"></i>${t("stages").done}</li><li><i class="key open"></i>${t("notDone")}</li></ul><div id="s-flow"></div><button type="button" class="linkish more-btn" id="flow-more"></button></section>
     </div>
     <div class="tiles lower">
-      <section class="wide" id="s-flags"><h3 class="h-big">${t("askT")}</h3><p class="answer">${d.flags.length ? t("ask")(d.flags.length) : t("askNone")}</p>${d.flags.length ? `<p class="note">${t("flagsSub")}</p>${seatQuestions(d.flags)}` : ""}</section>
+      <section class="wide" id="s-flags"><h3 class="h-big">${t("askT")}</h3><p class="answer">${d.flags.length ? t("ask")(d.flags.length) : t("askNone")}</p>${d.flags.length ? `<p class="note">${t("flagsSub")}</p>${seatQuestions(d.flags, pc.id)}` : ""}</section>
       ${left ? `<div>${left}</div>` : ""}
       <section class="sec" id="s-compare"><h3>${t("compT")}</h3>${comp}${linkRow([["#compare", t("toCompare")]])}</section>
       <div class="wide">${sec(t("deepT"), "", linkRow([[`#${selected}?tab=money`, t("everyWork")(num(d.works.length))],
@@ -240,7 +247,7 @@ function seatParts(d) {
   drawSquares(chosen, label ? t("squaresOf")(label) : t("squares"));
 
   $("#pickbar").innerHTML = label ? `<span><strong>${esc(label)}</strong> · ${num(chosen.length)} ${t("worksN")} · ${amt(total(chosen, "sanctioned_amount"))} ${t("approvedWord")}</span>
-    <button type="button" class="btn main" id="pick-list">${t("seeThese")(chosen.length)}</button><button type="button" class="btn" id="pick-all">${t("showAll")}</button>` : `<span>${t("pickHint")}</span>`;
+    <button type="button" class="btn main" id="pick-list">${t("seeThese")(chosen.length)}</button>${K.payee != null ? `<a class="btn" href="${esc(Follow.nameHash(K.seat, "payee", K.payee))}">${t("followName")}</a>` : ""}<button type="button" class="btn" id="pick-all">${t("showAll")}</button>` : `<span>${t("pickHint")}</span>`;
   $("#pick-all")?.addEventListener("click", () => { K.type = K.payee = null; seatParts(d); });
   $("#pick-list")?.addEventListener("click", () => explore({ ...(K.type != null && { type: K.type }), ...(K.payee != null && { payee: K.payee }) }, "list"));
 
