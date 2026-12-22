@@ -71,19 +71,13 @@
   <div id="flags"></div>
 </div>
 <div data-page="follow" hidden>
-  <h2 class="title big" data-i18n="fTitle">See the payments behind a question</h2>
+  <h2 class="title big" data-i18n="fTitle">Follow the payments</h2>
   <p class="lead" data-i18n="fLead"></p>
-  <div class="f-kinds" id="f-kinds" role="group" data-i18n-label="navFlags"></div>
-  <div class="f-bar"><label for="f-case" data-i18n="fExample">Example</label><select id="f-case"></select><button type="button" class="btn" id="f-next" data-i18n="fNext">Next</button></div>
-  <details class="more" id="f-any"><summary data-i18n="fAny">Or start from any name</summary>
-    <div class="f-bar"><label for="f-seat" data-i18n="fSeat">Seat</label><select id="f-seat"></select><input type="search" id="f-name" autocomplete="off" data-i18n-placeholder="fNamePh" data-i18n-label="fNamePh"></div>
-    <div class="village-out" id="f-names" aria-live="polite"></div></details>
-  <div class="f-grid">
-    <div><div class="f-frame"><div id="f-net"></div><div class="f-tools"><button type="button" id="f-back" data-i18n="fBack">Back</button><button type="button" id="f-reset" data-i18n="fReset">Start again</button></div></div>
-      <p class="f-how" data-i18n="fHow"></p>
-      <ul class="sq-key flat"><li><i class="key f-ring"></i><span data-i18n="payee"></span></li><li><i class="key f-ag"></i><span data-i18n="agency"></span></li><li><i class="key done"></i><span data-i18n="fKeyDone"></span></li><li><i class="key open"></i><span data-i18n="fKeyOpen"></span></li><li><i class="key f-more"></i><span data-i18n="fKeyMore"></span></li><li><i class="key f-thick"></i><span data-i18n="fKeyThick"></span></li></ul></div>
-    <div><p id="f-why" aria-live="polite"></p><p class="note" id="f-note"><span data-i18n="fNote"></span> <span id="f-reply"></span></p><div id="f-side"></div></div>
-  </div>
+  <div class="f-bar"><label for="f-seat" data-i18n="fSeat">Seat</label><select id="f-seat"></select><label for="f-name" data-i18n="fName">Name</label><select id="f-name"></select><button type="button" class="btn" id="f-reset" data-i18n="fReset">Start again</button></div>
+  <p class="f-msg" id="f-msg" aria-live="polite" hidden></p>
+  <div class="f-scroll" id="f-scroll"><div class="f-inner"><svg id="f-lines" aria-hidden="true"></svg><div class="f-trail" id="f-trail"></div></div></div>
+  <ul class="sq-key flat"><li><i class="key f-ring"></i><span data-i18n="payee"></span></li><li><i class="key f-ag"></i><span data-i18n="agency"></span></li><li><i class="key done"></i><span data-i18n="fKeyDone"></span></li><li><i class="key open"></i><span data-i18n="fKeyOpen"></span></li></ul>
+  <p class="note" data-i18n="fNote"></p>
 </div>
 <div data-page="seat" hidden><div id="seat"></div></div>
 

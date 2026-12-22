@@ -132,17 +132,15 @@ function flagCard(f, withSeat) {
   const c = withSeat && state.byId[f.ev.constituency_id], work = !withSeat && X.seat?.byId.has(f.entity_id);
   return `<div class="flag">${c ? `<button type="button" class="seatlink" data-go="${c.id}">${esc(nm(c))}</button>` : ""}${flagMini(f)}
     <p>${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</p>
-    <p class="links">${work ? `<button type="button" class="linkish" data-open="${esc(f.entity_id)}">${t("seeWork")}</button>` : ""}${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}<a href="${replyHref(f)}">${t("replyLink")}</a></p></div>`;
+    <p class="links">${work ? `<button type="button" class="linkish" data-open="${esc(f.entity_id)}">${t("seeWork")}</button>` : ""}${Follow.flagHref(f) ? `<a href="${esc(Follow.flagHref(f))}">${t("followPays")}</a>` : ""}${f.ev.source_url ? `<a href="${esc(f.ev.source_url)}">${t("source")}</a>` : ""}<a href="${replyHref(f)}">${t("replyLink")}</a></p></div>`;
 }
-// seat: only this seat's examples; the link is there when the payments behind the question can be drawn
-const question = (r, n, desc, body, seat) => { const a = Follow.has(r, seat);
-  return `<details class="q"><summary><span>${esc(t("askRule")[r] || t("ruleTitle")[r] || r)}</span><span class="count">${num(n)}</span></summary><p class="note">${esc(desc)}</p>${a ? `<p><a class="btn main" href="${Follow.askHash(a)}">${t("seePicture")}</a></p>` : ""}${body}</details>`; };
+const question = (r, n, desc, body) => `<details class="q"><summary><span>${esc(t("askRule")[r] || t("ruleTitle")[r] || r)}</span><span class="count">${num(n)}</span></summary><p class="note">${esc(desc)}</p>${body}</details>`;
 const bySeverity = (a, b) => SEV[a.sev] - SEV[b.sev] || b.n - a.n;
-function seatQuestions(flags, seat) {
+function seatQuestions(flags) {
   const by = {};
   flags.forEach((f) => (by[f.rule] ||= []).push(f));
   return Object.entries(by).map(([r, fs]) => ({ r, fs, n: fs.length, sev: fs[0].severity })).sort(bySeverity)
-    .map(({ r, fs, n }) => question(r, n, t("rules")[r] || "", fs.map((f) => flagCard(f)).join(""), seat)).join("");
+    .map(({ r, fs, n }) => question(r, n, t("rules")[r] || "", fs.map((f) => flagCard(f)).join(""))).join("");
 }
 function wireFlags(root) {
   root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
@@ -155,9 +153,9 @@ function renderFlags() {
   const pick = $("#flags-seat"), S = state.summary.seats;
   pick.innerHTML = `<option value="">${t("listPick")}</option>${state.cons.filter((c) => c.kind === "PC").map((c) => [nm(c), c.id, S[c.id]?.flags || 0]).sort((a, b) => a[0].localeCompare(b[0], lang)).map(([n, id, k]) => `<option value="${id}">${esc(n)} (${num(k)})</option>`).join("")}`;
   pick.onchange = () => { if (pick.value) location.hash = `${pick.value}?tab=flags`; };
-  $("#flags").innerHTML = rules.map(({ r, x, n }) => { const a = Follow.has(r), [first, ...rest] = x.top;
+  $("#flags").innerHTML = rules.map(({ r, x, n }) => { const [first, ...rest] = x.top, a = Follow.flagHref(first);
     return `<section class="qcard"><div><p class="qn">${num(n)}</p><h3 class="h-big">${esc(t("askRule")[r] || t("ruleTitle")[r] || r)}</h3><p>${esc(t("rules")[r] || "")}</p>
-      ${t("qWhy")[r] ? `<p class="why-ok"><strong>${t("qExplain")}</strong> ${esc(t("qWhy")[r])}</p>` : ""}${a ? `<p><a class="btn main" href="#follow?rule=${r}">${t("seePicture")}</a></p>` : ""}</div>
+      ${t("qWhy")[r] ? `<p class="why-ok"><strong>${t("qExplain")}</strong> ${esc(t("qWhy")[r])}</p>` : ""}${a ? `<p><a class="btn main" href="${esc(a)}">${t("followPays")}</a></p>` : ""}</div>
       <div><p class="note">${t("qExample")}</p>${flagCard(first, true)}${rest.length ? `<details class="more"><summary>${t("qMore")}</summary>${rest.map((f) => flagCard(f, true)).join("")}${n > x.top.length ? `<p class="note">${t("topOnly")(x.top.length, num(n))}</p>` : ""}</details>` : ""}</div></section>`; }).join("");
   wireFlags($("#flags"));
 }
@@ -254,7 +252,7 @@ function seatStory(box, c, pc, d) {
       <section class="wide"><h3 class="h-big">${t("followT")}</h3><ul class="sq-key flat"><li><i class="key done"></i>${t("stages").done}</li><li><i class="key open"></i>${t("notDone")}</li></ul><div id="s-flow"></div><button type="button" class="linkish more-btn" id="flow-more"></button></section>
     </div>
     <div class="tiles lower">
-      <section class="wide" id="s-flags"><h3 class="h-big">${t("askT")}</h3><p class="answer">${d.flags.length ? t("ask")(d.flags.length) : t("askNone")}</p>${d.flags.length ? `<p class="note">${t("flagsSub")}</p>${seatQuestions(d.flags, pc.id)}` : ""}</section>
+      <section class="wide" id="s-flags"><h3 class="h-big">${t("askT")}</h3><p class="answer">${d.flags.length ? t("ask")(d.flags.length) : t("askNone")}</p>${d.flags.length ? `<p class="note">${t("flagsSub")}</p>${seatQuestions(d.flags)}` : ""}</section>
       ${left ? `<div>${left}</div>` : ""}
       <section class="sec" id="s-compare"><h3>${t("compT")}</h3>${comp}${linkRow([["#compare", t("toCompare")]])}</section>
       <div class="wide">${sec(t("deepT"), "", linkRow([[`#${selected}?tab=money`, t("everyWork")(num(d.works.length))],
@@ -279,7 +277,7 @@ function seatParts(d) {
   drawSquares(chosen, label ? t("squaresOf")(label) : t("squares"));
 
   $("#pickbar").innerHTML = label ? `<span><strong>${esc(label)}</strong> · ${num(chosen.length)} ${t("worksN")} · ${amt(total(chosen, "sanctioned_amount"))} ${t("approvedWord")}</span>
-    <button type="button" class="btn main" id="pick-list">${t("seeThese")(chosen.length)}</button>${K.payee != null ? `<a class="btn" href="${esc(Follow.nameHash(K.seat, "payee", K.payee))}">${t("followName")}</a>` : ""}<button type="button" class="btn" id="pick-all">${t("showAll")}</button>` : `<span>${t("pickHint")}</span>`;
+    <button type="button" class="btn main" id="pick-list">${t("seeThese")(chosen.length)}</button>${K.payee != null && K.payee !== "small" ? `<a class="btn" href="${esc(Follow.href(K.seat, "payee", K.payee))}">${t("followName")}</a>` : ""}<button type="button" class="btn" id="pick-all">${t("showAll")}</button>` : `<span>${t("pickHint")}</span>`;
   $("#pick-all")?.addEventListener("click", () => { K.type = K.payee = null; seatParts(d); });
   $("#pick-list")?.addEventListener("click", () => explore({ ...(K.type != null && { type: K.type }), ...(K.payee != null && { payee: K.payee }) }, "list"));
 
