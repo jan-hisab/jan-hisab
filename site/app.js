@@ -53,18 +53,27 @@ function scaleOf(k) {
 }
 const seqVar = (i) => (i < 0 ? "var(--nodata)" : `var(--seq-${i + 1})`);
 
+// The page opens as soon as the small files are here; the maps and the monthly payments fill in when they arrive.
 async function load() {
-  const get = (f) => fetch(`data/${f}`).then((r) => r.json());
-  [state.cons, state.summary, state.meta, state.pcGeo, state.acGeo, state.cAlloc, state.months] = await Promise.all([
-    get("constituencies.json"), get("summary.json").catch(() => ({ seats: {}, rules: {}, metrics: {} })),
-    get("meta.json"), get("mp_parliamentary.geojson"), get("mp_assembly.geojson"),
-    get("allocations.json").catch(() => []), get("months.json").catch(() => null),
-  ]);
+  const get = (f) => fetch(`data/${f}`).then((r) => { if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); }), msg = $("#load-msg");
+  msg.hidden = false; msg.innerHTML = `<span>${t("loadingSite")}</span>`;
+  try {
+    [state.cons, state.summary, state.meta, state.cAlloc] = await Promise.all([get("constituencies.json"), get("summary.json"), get("meta.json"), get("allocations.json").catch(() => [])]);
+  } catch (e) {
+    msg.innerHTML = `<span>${t("loadSiteFailed")}</span> <button type="button" class="btn">${t("tryAgain")}</button>`;
+    msg.querySelector("button").addEventListener("click", load);
+    return;
+  }
+  msg.hidden = true;
   Object.values(state.summary.rules).forEach((r) => r.top.forEach((f) => (f.ev = ev(f))));
   state.seatCache = {};
   state.byId = Object.fromEntries(state.cons.map((c) => [c.id, c]));
   readHash();
   render();
+  const more = await Promise.all([get("mp_parliamentary.geojson"), get("months.json").catch(() => null)]).catch(() => null);
+  if (!more) return;
+  [state.pcGeo, state.months] = more;
+  if (state.page === "home") drawLapse(); else if (state.page === "compare") renderCompare();
 }
 
 // #money, #compare, #flags, #follow: pages (follow.js reads the rest of its own address). #MP-PC-10: a seat's story (tab=compare or flags scrolls to that part).
@@ -241,5 +250,12 @@ addEventListener("resize", () => {
   rz = setTimeout(() => { if (!state.cons) return; showPage(); }, 150);
 });
 
-addEventListener("hashchange", () => { if (!state.byId) return; if ($("#work").open) $("#work").close(); readHash(); scrollTo(0, 0); showPage(); });
+// Back from an open work, or forward to one: only the work closes or opens, and the page stays where it was
+const withoutWork = (url) => { const [id, q] = (url.split("#")[1] || "").split("?"), p = new URLSearchParams(q || ""), work = p.get("work"); p.delete("work"); p.sort(); return { page: `${id}?${p}`, work }; };
+addEventListener("hashchange", (e) => {
+  if (!state.byId) return;
+  const a = withoutWork(e.oldURL), b = withoutWork(e.newURL);
+  if (state.page === "seat" && a.page === b.page && a.work !== b.work && X.seat) { if (b.work) openWork(b.work, true); else if ($("#work").open) $("#work").close(); return; }
+  if ($("#work").open) $("#work").close(); readHash(); scrollTo(0, 0); showPage();
+});
 addEventListener("DOMContentLoaded", load);

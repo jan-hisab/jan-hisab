@@ -28,9 +28,9 @@ const T = {
       march_rush: "Large contracts awarded in March, the last month of the financial year.",
       vendor_concentration: "One vendor receiving most of an office's business.",
       unspent_funds: "Money released but mostly not spent.",
-      stalled_work: "Many works approved over two years ago that have received little or none of their money, compared with the state average.",
+      stalled_work: "Many works approved over two years ago that have received little or none of their money. Shown only where the share is above the state average.",
       work_cost_outlier: "Works costing at least 5 times the usual for the same type of work in Madhya Pradesh, per item where the record gives a quantity.",
-      paid_not_completed: "Many works paid in full over a year ago that the official record still shows as not finished, compared with the state average.",
+      paid_not_completed: "Many works paid in full over a year ago that the official record still shows as not finished. Shown only where the share is above the state average.",
       overpaid_work: "Payments against a work that add up to more than its approved cost.",
       same_day_cluster: "Many works of the same kind paid to one vendor on the same day.",
       vendor_share: "One vendor receiving a large share of an MP's fund payments.",
@@ -300,6 +300,49 @@ const T = {
     elseAll: "Everyone else",
     notDone: "Not marked complete",
     noPays: "No payments recorded yet.",
+    loadingSite: "Loading…",
+    loadSiteFailed: "The records could not be loaded. Please check your connection.",
+    tryAgain: "Try again",
+    useList: "Choose your seat from the list instead",
+    mpBoth: "MP in both terms",
+    mpTerm: { 17: "MP in the 17th Lok Sabha, 2019 to 2024", 18: "MP in the 18th Lok Sabha, since 2024" },
+    mpLine: (a, d, n) => `${a} approved. ${d} of ${n} works marked complete.`,
+    mpTogether: "Both terms together:",
+    askHow: "To ask officially, open a work and choose “Ask about this work”, or use our <a href=\"https://github.com/jan-hisab/jan-hisab/tree/main/docs/rti\">ready RTI letters</a>.",
+    rtiT: "Ask about this work (RTI letter)",
+    rtiHow: "Any Indian citizen can ask for these papers under the Right to Information Act. Copy this letter, fill in the brackets, and send it to the district Collector's office.",
+    rtiCopy: "Copy the letter",
+    rtiCare: "The fee is usually ₹10, and a reply is due within 30 days. Check both with the office. Your name and address go on the letter, so decide for yourself whether to send it.",
+    rtiMore: "More letters, and how to file",
+    rtiSeat: "Lok Sabha seat",
+    rtiStatus: "Status in the record",
+    rtiLetter: (district, facts) => `To,
+The Public Information Officer,
+Office of the Collector (District Planning and Statistics / MPLADS Cell),
+District ${district}, Madhya Pradesh
+
+Subject: Application under Section 6(1) of the Right to Information Act, 2005, about one MPLADS work
+
+Sir/Madam,
+
+Please provide the following about this work, as listed on the MPLADS eSAKSHI portal:
+
+${facts}
+
+1. A copy of the sanction order and the estimate, with the quantity, specification and rate of each item.
+2. The exact place or places where the work was carried out or the items were delivered.
+3. Copies of the bills and vouchers for each payment, with the name of the payee.
+4. A copy of the completion certificate. If the work is not complete, its present position and the expected date.
+5. Copies of any inspection reports and photographs of the work.
+
+Please send the information by email to [email address], or as certified photocopies.
+
+I am a citizen of India. The application fee of ₹10 is paid by [payment details]. If any part is held by another public authority, please transfer it under Section 6(3).
+
+Name: [ ]
+Address: [ ]
+Date: [ ]
+Signature:`,
     navFollow: "Follow payments",
     fTitle: "Follow the payments",
     fLead: "Start with one name and the works it was paid for. Click any circle or square marked + to see what else it is connected to.",
@@ -377,9 +420,9 @@ const T = {
       march_rush: "वित्त वर्ष के आख़िरी महीने मार्च में दिए गए बड़े ठेके।",
       vendor_concentration: "किसी दफ़्तर का ज़्यादातर काम एक ही विक्रेता को।",
       unspent_funds: "राशि जारी हुई पर ज़्यादातर ख़र्च नहीं हुई।",
-      stalled_work: "दो साल से पहले मंज़ूर कई काम जिन्हें बहुत कम या कोई राशि नहीं मिली, राज्य औसत की तुलना में।",
+      stalled_work: "दो साल से पहले मंज़ूर कई काम जिन्हें बहुत कम या कोई राशि नहीं मिली। सिर्फ़ वे सीटें जहाँ हिस्सा राज्य औसत से ज़्यादा है।",
       work_cost_outlier: "ऐसे कार्य जिनकी लागत मध्य प्रदेश में उसी तरह के कार्यों की सामान्य लागत से कम से कम 5 गुना है (मात्रा दी हो तो प्रति नग)।",
-      paid_not_completed: "एक साल से पहले पूरा भुगतान पाए कई कार्य जो सरकारी रिकॉर्ड में अब भी अधूरे हैं, राज्य औसत की तुलना में।",
+      paid_not_completed: "एक साल से पहले पूरा भुगतान पाए कई कार्य जो सरकारी रिकॉर्ड में अब भी अधूरे हैं। सिर्फ़ वे सीटें जहाँ हिस्सा राज्य औसत से ज़्यादा है।",
       overpaid_work: "किसी काम पर मंज़ूर राशि से ज़्यादा भुगतान।",
       same_day_cluster: "एक ही विक्रेता को एक ही दिन एक ही तरह के कई कार्यों का भुगतान।",
       vendor_share: "सांसद निधि के भुगतानों का बड़ा हिस्सा एक ही विक्रेता को।",
@@ -649,6 +692,49 @@ const T = {
     elseAll: "बाकी सभी",
     notDone: "काम पूरा दर्ज नहीं",
     noPays: "अभी कोई भुगतान दर्ज नहीं।",
+    loadingSite: "लोड हो रहा है…",
+    loadSiteFailed: "रिकॉर्ड लोड नहीं हो सके। कृपया अपना इंटरनेट कनेक्शन देखें।",
+    tryAgain: "फिर कोशिश करें",
+    useList: "सूची से अपनी सीट चुनें",
+    mpBoth: "दोनों कार्यकालों में सांसद",
+    mpTerm: { 17: "17वीं लोकसभा के सांसद, 2019 से 2024", 18: "18वीं लोकसभा के सांसद, 2024 से" },
+    mpLine: (a, d, n) => `${a} मंज़ूर। ${n} में से ${d} काम पूरे दर्ज।`,
+    mpTogether: "दोनों कार्यकाल मिलाकर:",
+    askHow: "आधिकारिक रूप से पूछने के लिए कोई काम खोलें और “इस काम के बारे में पूछें” चुनें, या हमारे <a href=\"https://github.com/jan-hisab/jan-hisab/tree/main/docs/rti\">तैयार RTI पत्र</a> इस्तेमाल करें।",
+    rtiT: "इस काम के बारे में पूछें (RTI पत्र)",
+    rtiHow: "सूचना का अधिकार अधिनियम के तहत भारत का कोई भी नागरिक ये कागज़ात माँग सकता है। यह पत्र कॉपी करें, कोष्ठक भरें और ज़िला कलेक्टर कार्यालय को भेजें।",
+    rtiCopy: "पत्र कॉपी करें",
+    rtiCare: "शुल्क आम तौर पर ₹10 है और जवाब 30 दिन में आना चाहिए। दोनों बातें कार्यालय से जाँच लें। पत्र पर आपका नाम और पता जाता है, इसलिए भेजना है या नहीं, यह आप तय करें।",
+    rtiMore: "और पत्र, और आवेदन कैसे करें",
+    rtiSeat: "लोकसभा सीट",
+    rtiStatus: "रिकॉर्ड में स्थिति",
+    rtiLetter: (district, facts) => `सेवा में,
+लोक सूचना अधिकारी,
+कार्यालय कलेक्टर (जिला योजना एवं सांख्यिकी / MPLADS प्रकोष्ठ),
+जिला ${district}, मध्य प्रदेश
+
+विषय: सूचना का अधिकार अधिनियम, 2005 की धारा 6(1) के अंतर्गत आवेदन, MPLADS के एक कार्य की जानकारी
+
+महोदय/महोदया,
+
+कृपया MPLADS ई-साक्षी पोर्टल पर दर्ज इस कार्य की निम्नलिखित जानकारी दें:
+
+${facts}
+
+1. स्वीकृति आदेश एवं प्राक्कलन की प्रति, जिसमें हर वस्तु की मात्रा, विवरण और दर हो।
+2. वह स्थान या वे स्थान जहाँ कार्य हुआ या सामग्री दी गई।
+3. हर भुगतान के बिल एवं वाउचर की प्रतियाँ, भुगतान पाने वाले के नाम सहित।
+4. पूर्णता प्रमाणपत्र की प्रति। यदि कार्य पूरा नहीं हुआ है तो वर्तमान स्थिति और पूरा होने की संभावित तिथि।
+5. निरीक्षण रिपोर्ट और कार्य के फ़ोटो की प्रतियाँ, यदि हों।
+
+कृपया जानकारी ईमेल [ईमेल पता] पर भेजें; संभव न हो तो प्रमाणित छायाप्रतियाँ दें।
+
+मैं भारत का नागरिक हूँ। आवेदन शुल्क ₹10 [भुगतान का विवरण] द्वारा जमा है। यदि कोई जानकारी अन्य प्राधिकारी से संबंधित हो तो धारा 6(3) के अंतर्गत अंतरित करें।
+
+नाम: [ ]
+पता: [ ]
+दिनांक: [ ]
+हस्ताक्षर:`,
     navFollow: "भुगतान की कड़ियाँ",
     fTitle: "भुगतान की कड़ियाँ",
     fLead: "एक नाम और उन कामों से शुरू करें जिनके लिए उसे भुगतान हुआ। + वाले किसी भी गोले या चौकोर को दबाकर देखें कि वह और किससे जुड़ा है।",

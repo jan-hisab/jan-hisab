@@ -59,6 +59,7 @@ function drawRiver(m, play) {
 // ------------------------------------------------------------ map of the seats, with names where there is room to read them
 // On phones the names do not fit, so the first tap says which seat it is and offers to open it
 function seatMapPic(box, label) {
+  if (!state.pcGeo) { box.innerHTML = '<p class="tapped"></p>'; return []; }      // drawn when the map arrives
   const { W, H, d } = projection(state.pcGeo), narrow = box.clientWidth < 430, fs = (12.5 * W) / Math.max(1, box.clientWidth);
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(label)}">${state.pcGeo.features.map((f) =>
     `<path d="${d(f)}" data-id="${f.properties.id}" tabindex="0" role="link" aria-label="${esc(nm(state.byId[f.properties.id]))}"/>`).join("")}</svg><p class="tapped" aria-live="polite"></p>`;
@@ -85,7 +86,7 @@ function stopLapse() { clearInterval(LAPSE.timer); LAPSE.timer = 0; const b = $(
 function drawLapse() {
   const D = state.months, box = $("#home-lapse");
   stopLapse();
-  box.hidden = !D?.months.length;
+  box.hidden = !D?.months.length || !state.pcGeo;
   if (box.hidden) return;
   const M = D.months, last = M.length - 1, tot = M.map((_, i) => Object.values(D.seats).reduce((a, s) => a + s[i], 0)), peak = tot.indexOf(Math.max(...tot));
   const cum = Object.fromEntries(Object.entries(D.seats).map(([id, s]) => { let c = 0; return [id, s.map((v) => (c += v))]; }));

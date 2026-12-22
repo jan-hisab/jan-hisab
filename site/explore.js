@@ -343,7 +343,13 @@ function seatNetwork(box, works, pays) {
   box.querySelector("#x-after").innerHTML = legendHtml(KINDS.map((k) => [t("kinds")[k], kindColor(k)])) + `<p class="muted sub-note">${t("netSeat")}${n > top ? ` ${num(n)} ${t("payee").toLowerCase()}, ${top} ${t("biggest")}.` : ""}</p>`;
 }
 
-function seatMap(box, works) {
+async function seatMap(box, works) {
+  if (!state.acGeo) {                             // a large file that only this map needs
+    box.querySelector("#x-chart").innerHTML = `<p class="muted">${t("loading")}</p>`;
+    try { state.acGeo = await fetch("data/mp_assembly.geojson").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    catch (e) { box.querySelector("#x-chart").innerHTML = `<p class="empty">${t("loadFailed")}</p>`; return; }
+    if (!box.isConnected || !box.querySelector("#x-chart") || X.view !== "map") return;
+  }
   const fs = state.acGeo.features.filter((f) => state.byId[f.properties.id]?.pc_id === X.pcId);
   const all = fs.flatMap((f) => rings(f.geometry)).flat();
   const [x0, x1, y0, y1] = [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[1]))];
@@ -438,7 +444,8 @@ function renderList(el, works) {
 }
 
 // ------------------------------------------------------------ one work
-function openWork(id) {
+// back: opened by an address or by Back and Forward, so the address is already in the browser's history
+function openWork(id, back) {
   const w = X.seat?.byId.get(id), dlg = $("#work");
   if (!w) return;
   $("#tooltip").hidden = true;
@@ -466,19 +473,60 @@ function openWork(id) {
       <dt>${t("district2")}</dt><dd>${esc(w.district || "—")}</dd>${ag.length ? `<dt>${t("agency")}</dt><dd>${ag.map((a) => `<button type="button" class="linkish" data-ag="${esc(a)}">${esc(a)}</button>`).join("<br>")}</dd>` : ""}
       <dt>${t("term")}</dt><dd>${esc(w.tenure || "—")}</dd><dt>${t("workId")}</dt><dd><code>${esc(w.id.replace("MPLADS:", ""))}</code></dd></dl>
     ${flags.length ? `<h4>${t("inFlags")}</h4>${flags.slice(0, 3).map((f) => `<div class="flag ${esc(f.severity)}"><strong>${esc(t("ruleTitle")[f.rule] || f.rule)}</strong><div class="why open">${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</div><a href="${replyHref(f)}">${t("replyLink")}</a></div>`).join("")}` : ""}
+    ${rtiHtml(w)}
     <p class="source">${t("source")}: <a href="https://mplads.mospi.gov.in/">eSAKSHI</a>. ${t("checkIt")} <button type="button" class="linkish" id="w-copy">${t("copy")}</button></p>`;
-  const go = (k, v) => { dlg.close(); X.F = { [k]: v }; X.shown = 15; renderExplore(); $("#explore").scrollIntoView({ block: "start" }); };
+  const go = (k, v) => { dlg.close(); if (!$("#explore")) return explore({ [k]: v }, "list"); X.F = { [k]: v }; X.shown = 15; renderExplore(); $("#explore").scrollIntoView({ block: "start" }); };
   dlg.querySelector(".x").addEventListener("click", () => dlg.close());
   dlg.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => go("payee", b.dataset.pay)));
   dlg.querySelectorAll("[data-ag]").forEach((b) => b.addEventListener("click", () => go("agency", b.dataset.ag)));
   dlg.querySelectorAll("[data-place]").forEach((b) => b.addEventListener("click", () => go("place", b.dataset.place)));
   dlg.querySelector("#w-copy").addEventListener("click", (e) => navigator.clipboard?.writeText(location.href).then(() => (e.target.textContent = t("copied"))));
-  writeHash(id);
+  wireRti(dlg, w);
+  if (!back) { writeHash(id, !dlg.open); dlg.dataset.step = "1"; } else { delete dlg.dataset.step; if (!location.hash.includes("work=")) writeHash(id); }
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
 }
 
+// ------------------------------------------------------------ asking about a work under the Right to Information Act
+function rtiHtml(w) {
+  return `<details class="rti"><summary>${t("rtiT")}</summary><p>${t("rtiHow")}</p><textarea readonly rows="12" aria-label="${esc(t("rtiT"))}">${esc(rtiLetter(w))}</textarea>
+    <p><button type="button" class="btn main" id="rti-copy">${t("rtiCopy")}</button></p><p class="note">${t("rtiCare")} <a href="https://github.com/jan-hisab/jan-hisab/tree/main/docs/rti">${t("rtiMore")}</a></p></details>`;
+}
+function rtiLetter(w) {
+  const seat = nm(state.byId[X.pcId]), ag = [...new Set(w.pays.map((p) => p.agencyKey))].join("; ");
+  const lines = [[t("workId"), w.id.replace("MPLADS:", "")], [t("fWork"), w.title.replace(/\s+/g, " ").trim()], [t("rtiSeat"), seat], [t("term"), w.tenure], [t("sanctioned"), w.sanctioned_amount ? `${rs(w.sanctioned_amount)}${w.sanctioned_on ? `, ${day(w.sanctioned_on)}` : ""}` : null],
+    [t("paid"), w.pays.length ? `${rs(total(w.pays, "amount"))} (${t("fnPays")(num(w.pays.length))})` : null], [t("agency"), ag], [t("rtiStatus"), t("stages")[w.stage]]];
+  return t("rtiLetter")(w.district || "[          ]", lines.filter((l) => l[1]).map(([a, b]) => `${a}: ${b}`).join("\n"));
+}
+function wireRti(dlg) {
+  dlg.querySelector("#rti-copy").addEventListener("click", async (e) => {
+    const box = dlg.querySelector(".rti textarea");
+    try { await navigator.clipboard.writeText(box.value); } catch (x) { box.select(); document.execCommand("copy"); }
+    e.target.textContent = t("copied");
+  });
+}
+
 // ------------------------------------------------------------ village search
+// Hindi typed in the search box, written in English letters the way the record writes place names: "तामिया" -> "tamiya".
+// ड़ is written both r and d in the record, so there can be two spellings.
+const DEVA = { क: "k", ख: "kh", ग: "g", घ: "gh", ङ: "n", च: "ch", छ: "chh", ज: "j", झ: "jh", ञ: "n", ट: "t", ठ: "th", ड: "d", ढ: "dh", ण: "n", त: "t", थ: "th", द: "d", ध: "dh", न: "n", प: "p", फ: "ph", ब: "b", भ: "bh", म: "m", य: "y", र: "r", ल: "l", ळ: "l", व: "v", श: "sh", ष: "sh", स: "s", ह: "h",
+  अ: "a", आ: "aa", इ: "i", ई: "ee", उ: "u", ऊ: "oo", ऋ: "ri", ए: "e", ऐ: "ai", ओ: "o", औ: "au", ऑ: "o", "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ं": "n", "ँ": "n", "ः": "", "्": "" };
+function inLatin(q) {
+  if (!/[\u0900-\u097F]/.test(q)) return [q];
+  const one = (flap) => q.normalize("NFD").split(/\s+/).map((word) => {
+    const cs = [...word.replace(/ड\u093C/g, "\u0001").replace(/ढ\u093C/g, "\u0002").replace(/\u093C/g, "")], parts = [];      // [sound, vowel] for each letter
+    cs.forEach((c, i) => {
+      const s = c === "\u0001" ? flap : c === "\u0002" ? flap + "h" : DEVA[c] ?? (/[a-z0-9]/i.test(c) ? c : ""), cons = /[\u0915-\u0939\u0001\u0002]/.test(c);
+      if (cons) parts.push({ s, v: /[\u093E-\u094D]/.test(cs[i + 1] || "") ? "" : "a", silent: !/[\u093E-\u094D]/.test(cs[i + 1] || "") });
+      else if (parts.length && /[\u093E-\u094C]/.test(c)) parts[parts.length - 1].v = s;
+      else if (c !== "\u094D") parts.push({ s: "", v: s, silent: false });
+    });
+    // the unwritten "a" is not spoken at the end of a word, or between two spoken vowels
+    for (let i = parts.length - 1; i > 0; i--) if (parts[i].silent && (i === parts.length - 1 || (parts[i + 1].s && parts[i + 1].v && parts[i - 1].v && /[aeiou]$/.test(parts[i - 1].v)))) parts[i].v = "";
+    return parts.map((p) => p.s + p.v).join("");
+  }).join(" ");
+  return [...new Set([one("r"), one("d")])];
+}
 // The same sound rules as janhisab/places.py, so "Chindwada" finds "Chhindwara".
 const soundKey = (s) => [[/[^a-z]/g, ""], [/chh/g, "c"], [/ch/g, "c"], [/ck|q/g, "k"], [/ph/g, "f"], [/w/g, "v"], [/sh/g, "s"], [/z/g, "j"], [/([kgjtdb])h/g, "$1"], [/ee|ii|ie|y/g, "i"], [/oo|ou/g, "u"], [/aa/g, "a"], [/ai|ei|ae/g, "e"], [/au|ao/g, "o"], [/m(?=[bp])/g, "n"], [/(.)\1+/g, "$1"], [/a$/, ""]]
   .reduce((a, [r, b]) => a.replace(r, b), s.toLowerCase());
@@ -493,12 +541,12 @@ async function villageSearch(q) {
     const d = await fetch("data/places.json").then((r) => r.json());
     state.places = d.rows.map((r) => ({ ...Object.fromEntries(d.cols.map((c, i) => [c, r[i]])), key: soundKey(r[0]) }));
   }
-  const l = q.toLowerCase(), k = soundKey(q);
+  const ways = inLatin(q).map((x) => [x.toLowerCase(), soundKey(x)]), long = Math.max(...ways.map(([, k]) => k.length));
   return state.places.map((p) => {
     const n = p.name.toLowerCase();
-    const s = n === l ? 0 : n.startsWith(l) ? 1 : k && p.key === k ? 1.5 : k.length > 2 && p.key.startsWith(k) ? 2 : n.includes(l) ? 3 : k.length > 3 ? 3 + editDistance(k, p.key, 2) : 9;
+    const s = Math.min(...ways.map(([l, k]) => n === l ? 0 : n.startsWith(l) ? 1 : k && p.key === k ? 1.5 : k.length > 2 && p.key.startsWith(k) ? 2 : n.includes(l) ? 3 : k.length > 3 ? 3 + editDistance(k, p.key, 2) : 9));
     return { p, s };
-  }).filter((x) => x.s <= (k.length > 5 ? 5 : 4)).sort((a, b) => a.s - b.s || b.p.amount - a.p.amount).slice(0, 12).map((x) => x.p);
+  }).filter((x) => x.s <= (long > 5 ? 5 : 4)).sort((a, b) => a.s - b.s || b.p.amount - a.p.amount).slice(0, 12).map((x) => x.p);
 }
 function wireVillage() {
   const inp = $("#village"), out = $("#village-out");
@@ -506,17 +554,22 @@ function wireVillage() {
   const run = async () => {
     const q = inp.value.trim(), me = ++seq;
     if (q.length < 2) { out.innerHTML = ""; return; }
-    const l = q.toLowerCase(), key = soundKey(q);
-    const seats = state.cons.filter((c) => c.name.toLowerCase().startsWith(l) || (c.name_hi || "").startsWith(q) || (key.length > 2 && soundKey(c.name).startsWith(key)))
+    if (!state.cons) return;
+    const ways = inLatin(q).map((x) => [x.toLowerCase(), soundKey(x)]);
+    const mps = new Set(q.length > 2 ? state.cAlloc.filter((a) => ways.some(([l]) => l.length > 2 && ` ${cleanName(a.representative).toLowerCase()}`.includes(` ${l}`))).map((a) => a.constituency_id) : []);
+    const seats = state.cons.filter((c) => { const n = c.name.toLowerCase(), sk = soundKey(c.name);
+      return mps.has(c.id) || (c.name_hi || "").startsWith(q) || ways.some(([l, k]) => n.startsWith(l) || (k.length > 2 && sk.startsWith(k)) || (k.length > 3 && editDistance(k, sk, 1) <= 1)); })
       .sort((a, b) => (a.kind === "PC" ? 0 : 1) - (b.kind === "PC" ? 0 : 1)).slice(0, 4);
     const hits = (await villageSearch(q).catch(() => [])).slice(0, 8);
     if (me !== seq) return;
-    out.innerHTML = seats.map((c) => `<button type="button" data-seat="${c.id}"><strong>${esc(nm(c))}</strong> <span class="muted">${t(c.kind === "PC" ? "lokSabha" : "vidhanSabha")}</span><span class="r">${t("seatType")}</span></button>`).join("") + (hits.length ? hits.map((p, i) => `<button type="button" data-i="${i}"><strong>${esc(p.name)}</strong> <span class="muted">${p.tehsil ? esc(p.tehsil) + ", " : ""}${esc(p.district)}</span><span class="r">${num(p.works)} ${t("worksN")} · ${amt(p.amount)}</span></button>`).join("") : seats.length ? "" : `<p class="muted">${t("noVillage")}</p>`);
-    out.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { const p = hits[+b.dataset.i]; out.innerHTML = ""; inp.value = ""; b.dataset.seat ? select(b.dataset.seat) : select(p.seat, { place: p.id }, "map"); }));
+    out.innerHTML = seats.map((c) => `<button type="button" data-seat="${c.id}"><strong>${esc(nm(c))}</strong> <span class="muted">${t(c.kind === "PC" ? "lokSabha" : "vidhanSabha")}</span><span class="r">${t("seatType")}</span></button>`).join("") + (hits.length ? hits.map((p, i) => `<button type="button" data-i="${i}"><strong>${esc(p.name)}</strong> <span class="muted">${p.tehsil ? esc(p.tehsil) + ", " : ""}${esc(p.district)}</span><span class="r">${num(p.works)} ${t("worksN")} · ${amt(p.amount)}</span></button>`).join("") : seats.length ? "" : `<p class="muted">${t("noVillage")} <button type="button" class="linkish" id="to-list">${t("useList")}</button></p>`);
+    out.querySelector("#to-list")?.addEventListener("click", () => $("#seat-list").focus());
+    out.querySelectorAll("button:not(#to-list)").forEach((b) => b.addEventListener("click", () => { const p = hits[+b.dataset.i]; out.innerHTML = ""; inp.value = ""; b.dataset.seat ? select(b.dataset.seat) : select(p.seat, { place: p.id }, "map"); }));
   };
   inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(run, 180); });
-  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); out.querySelector("button")?.click(); } if (e.key === "Escape") out.innerHTML = ""; });
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); out.querySelector("button:not(#to-list)")?.click(); } if (e.key === "Escape") out.innerHTML = ""; });
 }
 wireVillage();
-$("#work").addEventListener("close", () => { if (location.hash.includes("work=")) writeHash(); });   // not when Back closed it
+// closed by the visitor: step back over the address its opening added. Closed by Back, the address has gone already.
+$("#work").addEventListener("close", (e) => { if (e.currentTarget.open) return; const step = e.currentTarget.dataset.step; delete e.currentTarget.dataset.step; if (!location.hash.includes("work=")) return; if (step) history.back(); else writeHash(); });
 $("#work").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });

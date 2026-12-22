@@ -198,7 +198,7 @@ async function renderSeat() {
   if (state.tab === "money") {
     box.innerHTML = `<p class="crumb"><a href="#${selected}">← ${t("back")} ${esc(nm(c))}</a></p><h2 class="title">${t("worksOf")(esc(nm(pc)))}</h2><div id="explore"></div>`;
     renderExplore();
-    if (state.openWork) { openWork(state.openWork); state.openWork = null; }
+    if (state.openWork) { openWork(state.openWork, true); state.openWork = null; }
     return;
   }
   seatStory(box, c, pc, X.seat);
@@ -220,9 +220,12 @@ function seatStory(box, c, pc, d) {
   // terms, latest first
   const terms = state.cAlloc.filter((a) => a.constituency_id === pc.id && String(a.financial_year).startsWith("cumulative")).map((a) => {
     const term = a.financial_year.replace("cumulative ", ""), ws = d.works.filter((w) => w.tenure === term);
-    return { term, mp: cleanName(a.representative), limit: a.entitled, ok: total(ws, "sanctioned_amount"), paid: total(ws, "spent_amount"), n: ws.filter((w) => w.sanctioned_amount).length };
+    return { term, mp: cleanName(a.representative), limit: a.entitled, ok: total(ws, "sanctioned_amount"), paid: total(ws, "spent_amount"), n: ws.filter((w) => w.sanctioned_amount).length, done: ws.filter((w) => w.stage === "done").length };
   }).sort((a, b) => b.term.localeCompare(a.term));
-  const now = terms[0];
+  const now = terms[0], who = (s) => s.toLowerCase().replace(/\b(shri|smt|dr|km|kumari)\b/g, "").replace(/[^a-z]/g, ""), one = new Set(terms.map((r) => who(r.mp))).size < 2;
+  // the totals cover both terms, so whoever was MP in each of them is named, with that term's own figures
+  const mps = !now ? "" : one ? `<p class="muted mp">${t(terms.length > 1 ? "mpBoth" : "mpOf")}: <strong>${esc(now.mp)}</strong></p>`
+    : `<ul class="mps">${terms.map((r) => `<li><a href="#${pc.id}?${esc(new URLSearchParams({ term: r.term, tab: "money" }))}"><strong>${esc(r.mp)}</strong><span>${t("mpTerm")[r.term.slice(0, 2)] || esc(r.term)}</span><span>${t("mpLine")(cr(r.ok), num(r.done), num(r.n))}</span></a></li>`).join("")}</ul><p class="mps-sum">${t("mpTogether")}</p>`;
 
   const left = now && now.limit > 0 && now.ok <= now.limit ? (() => {
     const v = roundParts([now.ok, now.limit - now.ok], 1e6), w = v[0] + v[1], p = roundParts([(100 * now.ok) / now.limit, 100 - (100 * now.ok) / now.limit], 1);
@@ -240,7 +243,7 @@ function seatStory(box, c, pc, d) {
       <p class="crumb"><a href="#compare">← ${t("compareTitle")}</a></p>
       <div class="seat-top"><div>
         <h2 class="title big">${esc(nm(c))}</h2>${c.kind === "AC" ? `<p class="note">${t("acNote")} <a href="#${pc.id}">${name}</a>.</p>` : ""}
-        ${now ? `<p class="muted mp">${t("mpOf")}: ${esc(now.mp)}</p>` : ""}
+        ${mps}
         <p class="lead-say">${lead}</p><p class="muted">${ctx}</p>
         <ul class="three"><li><strong>${cr(q.whole)}</strong>${t("sanctioned")}</li><li><strong>${cr(q.paid)}</strong>${t("paid")}</li><li><strong>${cr(q.v[2])}</strong>${t("notPaid")}</li></ul></div>
       <div><p class="sq-title" id="squares-t"></p><div id="squares"></div><ul class="sq-key" id="squares-key"></ul></div></div>
@@ -252,7 +255,7 @@ function seatStory(box, c, pc, d) {
       <section class="wide"><h3 class="h-big">${t("followT")}</h3><ul class="sq-key flat"><li><i class="key done"></i>${t("stages").done}</li><li><i class="key open"></i>${t("notDone")}</li></ul><div id="s-flow"></div><button type="button" class="linkish more-btn" id="flow-more"></button></section>
     </div>
     <div class="tiles lower">
-      <section class="wide" id="s-flags"><h3 class="h-big">${t("askT")}</h3><p class="answer">${d.flags.length ? t("ask")(d.flags.length) : t("askNone")}</p>${d.flags.length ? `<p class="note">${t("flagsSub")}</p>${seatQuestions(d.flags)}` : ""}</section>
+      <section class="wide" id="s-flags"><h3 class="h-big">${t("askT")}</h3><p class="answer">${d.flags.length ? t("ask")(d.flags.length) : t("askNone")}</p>${d.flags.length ? `<p class="note">${t("flagsSub")} ${t("askHow")}</p>${seatQuestions(d.flags)}` : ""}</section>
       ${left ? `<div>${left}</div>` : ""}
       <section class="sec" id="s-compare"><h3>${t("compT")}</h3>${comp}${linkRow([["#compare", t("toCompare")]])}</section>
       <div class="wide">${sec(t("deepT"), "", linkRow([[`#${selected}?tab=money`, t("everyWork")(num(d.works.length))],

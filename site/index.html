@@ -7,6 +7,10 @@
 <meta name="description" content="Where public money goes in every Madhya Pradesh constituency, and patterns in the official records worth a closer look. Free, open data, open source.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="preload" href="data/constituencies.json" as="fetch" crossorigin>
+<link rel="preload" href="data/summary.json" as="fetch" crossorigin>
+<link rel="preload" href="data/meta.json" as="fetch" crossorigin>
+<link rel="preload" href="data/allocations.json" as="fetch" crossorigin>
 </head>
 <body>
 <header class="top">
@@ -27,6 +31,8 @@
 </header>
 
 <main class="wrap">
+
+<div class="load-msg" id="load-msg" role="status"><span>Loading… · लोड हो रहा है…</span></div>
 
 <div data-page="home">
   <section class="field hero">
@@ -66,7 +72,7 @@
 <div data-page="flags" hidden>
   <h2 class="title big" data-i18n="flagsTitle">Questions worth asking</h2>
   <p class="lead" id="flags-answer"></p>
-  <p class="note" data-i18n-html="flagsSub"></p>
+  <p class="note"><span data-i18n-html="flagsSub"></span> <span data-i18n-html="askHow"></span></p>
   <p class="pickline narrow"><label for="flags-seat" data-i18n="qYourSeat"></label> <select id="flags-seat"></select></p>
   <div id="flags"></div>
 </div>
