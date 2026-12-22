@@ -136,7 +136,10 @@ def test_payment_rules(con):
                        + [dict(scheme="MPLADS", work_id="W9", constituency_id="MP-PC-10", vendor_name="Other",
                                paid_on=date(2024, 1, 5), amount=150000.0, source_url="x")])
     pcfg = {"min_paid_share": 0.95, "months": 12, "min_works": 5}
-    pnc = anomalies.paid_not_completed(w, pay, pcfg, date(2026, 1, 1))
+    # another constituency whose works are all complete, so that this one is above the state average
+    w2 = pd.concat([w, pd.DataFrame([dict(work(20 + i, 300000, 300000, "work completed"), constituency_id="MP-PC-01") for i in range(6)])])
+    pay2 = pd.concat([pay, pd.DataFrame([dict(work_id=f"W{20 + i}", constituency_id="MP-PC-01", paid_on=date(2024, 1, 5), amount=300000.0) for i in range(6)])])
+    pnc = anomalies.paid_not_completed(w2, pay2, pcfg, date(2026, 1, 1))
     assert len(pnc) == 1 and len(json.loads(pnc[0]["evidence"])["works"]) == 7   # one summary per constituency
     assert pnc[0]["explanation_hi"]
     assert anomalies.paid_not_completed(w, pay, pcfg, date(2024, 6, 1)) == []
@@ -188,6 +191,43 @@ def test_works_rules():
     assert [f["entity_id"] for f in cost] == ["W102"]
     st = anomalies.stalled_works(w, {"months": 24, "max_paid_share": 0.5, "min_works": 5}, date(2026, 1, 1))
     assert len(st) == 1 and st[0]["entity_id"] == "MP-PC-10|MPLADS|stalled_work" and st[0]["severity"] == "medium"
+
+
+def test_orders_of_different_sizes_at_one_price_are_not_flagged():
+    import pandas as pd
+
+    def work(i, amount, cid="MP-PC-04"):
+        return dict(id=f"W{i}", constituency_id=cid, title="Water tanker", sector="9.12 Tankers", sanctioned_amount=amount,
+                    source_url="x")
+    cfg = {"min_peers": 8, "min_ratio": 5, "min_amount": 1000000, "robust_z": 3.5, "multiple_tolerance": 0.0002}
+    usual = [work(i, 163424, "MP-PC-01") for i in range(40)]
+    ids = lambda rows: {f["entity_id"] for f in anomalies.work_cost_outliers(pd.DataFrame(usual + rows), cfg)}
+    orders = [work(100 + n, 304055 * n) for n in (88, 35, 14)]
+    odd = work(200, 9999877)
+    assert ids(orders + [odd]) == {"W200"}
+    assert ids(orders[:2]) == {"W188", "W135"}                              # two amounts could be chance
+    assert ids(orders[:2] + [work(114, 304055 * 14, "MP-PC-05")]) == {"W188", "W135", "W114"}   # not one constituency
+    round_ones = [work(300 + n, 500000 * n) for n in (4, 7, 9)]
+    assert ids(round_ones) == {"W304", "W307", "W309"}                      # round amounts prove nothing
+    dear = [work(400 + n, 2000003 * n) for n in (2, 3, 5)]
+    assert ids(dear) == {"W402", "W403", "W405"}                            # the price itself is far above the usual
+
+
+def test_no_question_for_a_seat_below_the_state_average():
+    import pandas as pd
+    rows = []
+    for cid, bad, n in (("MP-PC-01", 6, 60), ("MP-PC-02", 30, 60)):         # 10% and 50%; the state is at 30%
+        rows += [dict(id=f"{cid}-{i}", scheme="MPLADS", constituency_id=cid, title="Road", sector="1.1 Roads", sanctioned_amount=100000,
+                      spent_amount=0 if i < bad else 100000, status="sanction" if i < bad else "work completed",
+                      sanctioned_on=date(2023, 1, 1), source_url="x") for i in range(n)]
+    st = anomalies.stalled_works(pd.DataFrame(rows), {"months": 24, "max_paid_share": .5, "min_works": 5}, date(2026, 1, 1))
+    assert [f["constituency_id"] if "constituency_id" in f else f["entity_id"][:8] for f in st] == ["MP-PC-02"]
+    for r in rows:
+        r["status"] = "sanction" if r["spent_amount"] == 0 else "work completed"
+        r["spent_amount"] = 100000
+    pay = pd.DataFrame([dict(work_id=r["id"], paid_on=date(2023, 6, 1), amount=100000) for r in rows])
+    pn = anomalies.paid_not_completed(pd.DataFrame(rows), pay, {"min_paid_share": .95, "months": 12, "min_works": 5}, date(2026, 1, 1))
+    assert [f["entity_id"][:8] for f in pn] == ["MP-PC-02"]
 
 
 def test_export_writes_one_file_per_seat(con, tmp_path):

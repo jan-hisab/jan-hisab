@@ -175,14 +175,14 @@ def _stuck_sets(w, cfg, today):
 
 def stalled_works(w, cfg, today: date):
     """Works sanctioned long ago on which little money has moved. Reported once per constituency,
-    compared with the state, because delay is usually a district-wide pattern, not one work's."""
+    and only where the share is above the state's, because delay is usually a district-wide pattern, not one work's."""
     old, stuck = _stuck_sets(w, cfg, today)
     state_share = len(stuck) / len(old) if len(old) else 0
     out = []
     for cid, g in stuck.groupby("constituency_id"):
         base = (old.constituency_id == cid).sum()
         share = len(g) / base
-        if len(g) < cfg["min_works"]:
+        if len(g) < cfg["min_works"] or share <= state_share:
             continue
         unpaid = int((g.spent_amount.fillna(0) == 0).sum())
         m = cfg["months"]
@@ -233,10 +233,26 @@ def quantity(text) -> int | None:
     return None
 
 
+def shared_unit(amounts, usual, max_ratio, max_items=200):
+    """Amounts (of one type of work in one constituency) that look like orders of different sizes at one price:
+    {amount: price per item}. Three different amounts must be whole multiples of one price, to the rupee. Round
+    prices and amounts prove nothing, since any two round amounts share one, and are left out."""
+    amounts = sorted({int(round(a)) for a in amounts if a > 0 and round(a) % 1000 and abs(a - round(a)) < .01})
+    found = {}
+    for a in amounts:
+        for n in range(2, max_items + 1):
+            u, rest = divmod(a, n)
+            if rest or u % 1000 == 0 or not usual / 5 <= u < usual * max_ratio:
+                continue
+            if sum(1 for b in amounts if b % u == 0 and b // u <= max_items) >= 3:
+                found[a] = u                     # n goes up, so the last one found is the lowest price
+    return found
+
+
 def work_cost_outliers(w, cfg):
     """A work whose cost per item is far above the usual for its type. Quantities are read from the
-    description where given; a cost that is an exact multiple of the usual price is taken to be
-    several items and not flagged."""
+    description where given; a cost that is an exact multiple of the usual price, or of a price that
+    other works of its type in the constituency share, is taken to be several items and not flagged."""
     import numpy as np
     d = w[w.sector.notna() & (w.sanctioned_amount > 0)].copy()
     d["sanctioned_amount"] = d.sanctioned_amount.astype(float)
@@ -264,6 +280,12 @@ def work_cost_outliers(w, cfg):
         return False
     cand = d[d.qty.isna() & (k >= cfg["min_ratio"]) & (d.sanctioned_amount >= cfg["min_amount"]) & ~multiple]
     multiple = multiple | d.index.isin([i for i, r in cand.iterrows() if batch(r)])
+    # ... or one of several orders of different sizes at one price in the same constituency (88, 80 and 35
+    # tankers at Rs 3,04,055), as long as that price itself is not far above the usual
+    for _, x in d[d.qty.isna()].groupby(["constituency_id", "sector"]):
+        if x.index.isin(cand.index).any():
+            shared = shared_unit(x.sanctioned_amount, x["median"].iloc[0], cfg["min_ratio"])
+            multiple = multiple | (d.index.isin(x.index) & d.sanctioned_amount.round().isin(shared))
     lg = np.log(d.unit)
     mid = lg.groupby(d.sector).transform("median")
     mad = (lg - mid).abs().groupby(d.sector).transform("median")
@@ -300,7 +322,7 @@ def _pnc_sets(w, pay, cfg, today):
 
 def paid_not_completed(w, pay, cfg, today: date):
     """Works paid (almost) in full long ago whose official status still says they are not finished.
-    Reported once per constituency and compared with the state."""
+    Reported once per constituency, and only where the share is above the state's."""
     if pay.empty:
         return []
     paid, d = _pnc_sets(w, pay, cfg, today)
@@ -309,7 +331,7 @@ def paid_not_completed(w, pay, cfg, today: date):
     for (cid, scheme), g in d.groupby(["constituency_id", "scheme"]):
         base = (paid.constituency_id == cid).sum()
         share = len(g) / base
-        if len(g) < cfg["min_works"]:
+        if len(g) < cfg["min_works"] or share <= state_share:
             continue
         oldest = g.last_paid.min().date()
         m = cfg["months"]
