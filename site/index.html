@@ -30,8 +30,18 @@
     <h2 id="h-glance" data-i18n="glanceTitle">MP funds in Madhya Pradesh</h2>
     <p class="muted sub-note" data-i18n="glanceSub">29 Lok Sabha seats · 17th &amp; 18th Lok Sabha (2019 onward)</p>
     <div class="stats" id="stats"></div>
+    <div class="village"><label for="village" class="h3" data-i18n="villageTitle">Find your village or town</label>
+      <input type="search" id="village" autocomplete="off" data-i18n-placeholder="villagePh" placeholder="Type a village name">
+      <div id="village-out" class="village-out" aria-live="polite"></div>
+      <p class="muted sub-note" data-i18n="villageNote">Villages are read from the works' own descriptions, so spelling mistakes are fine.</p></div>
     <h3 class="h3" data-i18n="pipeTitle">Where the money is</h3>
     <ul class="pipe" id="pipe"></ul>
+  </section>
+
+  <section aria-labelledby="h-flow" class="card">
+    <h2 id="h-flow" data-i18n="flowTitle">Follow the money</h2>
+    <p class="muted sub-note" data-i18n="flowSub">Every rupee paid from MP funds, from the kind of work to who was paid.</p>
+    <div id="state-flow"></div>
   </section>
 
   <section aria-labelledby="h-map" class="card">
@@ -90,6 +100,9 @@
 </footer>
 
 <div class="tooltip" id="tooltip" role="status" hidden></div>
+<dialog id="work" class="work"></dialog>
 <script src="app.js"></script>
+<script src="vendor/d3-force.min.js"></script>
+<script src="explore.js"></script>
 </body>
 </html>

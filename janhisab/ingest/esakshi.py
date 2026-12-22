@@ -250,7 +250,8 @@ def load_frames(con, frames, state: str = "Madhya Pradesh") -> dict:
                 payments.append({
                     "scheme": "MPLADS", "work_id": wid, "constituency_id": w["constituency_id"],
                     "agency": r.agency, "paid_on": r.paid_date,
-                    "vendor_name": r.vendor, "amount": r.pay_amt, "status": r.pay_status, "source_url": SOURCE})
+                    "vendor_name": r.vendor, "vendor_id": None if pd.isna(r.vendor_id) else str(int(float(r.vendor_id))),
+                    "ia": r.ia if isinstance(r.ia, str) else None, "amount": r.pay_amt, "status": r.pay_status, "source_url": SOURCE})
 
     for w in works.values():
         w["title"] = w["title"] or w["sector"] or w["id"]
@@ -270,7 +271,7 @@ def load_frames(con, frames, state: str = "Madhya Pradesh") -> dict:
         upsert(con, "work", pd.DataFrame(works.values()), ["id"])
     if payments:
         pdf = pd.DataFrame(payments)[["id", "scheme", "work_id", "constituency_id", "agency", "paid_on",
-                                      "vendor_name", "amount", "status", "source_url"]]
+                                      "vendor_name", "amount", "status", "source_url", "vendor_id", "ia"]]
         upsert(con, "payment", pdf, ["id"])
     counts.update(works=len(works), payments_loaded=len(payments), unmatched=sorted(u for u in unmatched if u))
     return counts

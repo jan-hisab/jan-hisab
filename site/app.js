@@ -1,4 +1,4 @@
-// Jan Hisab front end. No external libraries: plain SVG so the site is fast,
+// Jan Hisab front end. Plain SVG, no framework (d3-force lays out the network view in explore.js), so the site is fast,
 // works offline once loaded, and is easy for volunteers to read.
 "use strict";
 
@@ -196,7 +196,6 @@ let lang = localStorage.getItem("jh-lang") || "en";
 let kind = "PC";
 let metric = "pnc";
 let selected = null;
-let flaggedOnly = false;
 const state = {};
 const $ = (s) => document.querySelector(s);
 const t = (k) => T[lang][k] ?? T.en[k] ?? k;
@@ -250,9 +249,20 @@ async function load() {
   Object.values(state.summary.rules).forEach((r) => r.top.forEach((f) => (f.ev = ev(f))));
   state.seatCache = {};
   state.byId = Object.fromEntries(state.cons.map((c) => [c.id, c]));
-  const h = decodeURIComponent(location.hash.slice(1));
-  if (state.byId[h]) selected = h;
+  readHash();
   render();
+}
+
+// #MP-PC-10?payee=9318&work=... : a seat, its filters and an open work
+function readHash() {
+  const [id, q] = location.hash.slice(1).split("?");
+  if (!state.byId[id]) return;
+  selected = id;
+  const p = Object.fromEntries(new URLSearchParams(q || ""));
+  state.openWork = p.work;
+  delete p.work;
+  X.F = p;
+  if (state.byId[id].kind === "AC" && !q) X.F = { ac: id };
 }
 
 function render() {
@@ -262,6 +272,7 @@ function render() {
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => (el.placeholder = t(el.dataset.i18nPlaceholder)));
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
   renderOverview();
+  renderState();
   renderCompare();
   renderPanel();
   renderFlags();
@@ -397,10 +408,11 @@ function label(c) {
   return c.kind === "AC" ? `${c.number}. ${nm(c)} (${c.district})` : `${c.number}. ${nm(c)}`;
 }
 
-function select(id, scroll = false) {
+function select(id, scroll = false, keep = false) {
   selected = id;
   const c = state.byId[id];
-  history.replaceState(null, "", "#" + id);
+  if (!keep) X.F = c && c.kind === "AC" ? { ac: id } : {};
+  writeHash();
   if (c && c.kind !== kind) { kind = c.kind; renderCompare(); }
   markActive();
   renderPanel();
@@ -442,6 +454,7 @@ async function loadSeat(c, pcId) {
       d.flags.forEach((f) => (f.ev = ev(f)));
       d.byWork = {};
       d.flags.forEach((f) => [f.entity_id, ...(f.ev.works || [])].forEach((id) => (d.byWork[id] ||= []).push(f)));
+      prepSeat(d);
       state.seatCache[pcId] = d;
     } catch (e) { box.innerHTML = `<p class="empty">${t("loadFailed")}</p>`; return; }
   }
@@ -484,11 +497,10 @@ function renderDetail(c, seat) {
   const vendors = top.map(([v, x]) => `<li><span>${esc(v)}</span><span class="num">${amt(x.amount)} · ${pct(x.amount / total)}</span>
       <span class="hb"><span style="width:${((100 * x.amount) / vmax).toFixed(1)}%;background:var(--series-2)"></span></span></li>`).join("");
 
-  const list = works.filter((w) => !flaggedOnly || byWork[w.id])
-    .sort((a, b) => (b.sanctioned_amount || b.estimated_cost || 0) - (a.sanctioned_amount || a.estimated_cost || 0));
   box.innerHTML = `${c.kind === "AC" ? `<p class="muted sub-note">${t("acNote")} ${esc(label(pc))}.</p>` : ""}
     <h4>${t("pipeTitle")}</h4><ul class="pipe" id="seat-pipe"></ul>
     <details class="table-view"><summary>${t("showTableShort")}</summary><table class="tbl"><thead><tr><th>${t("tenure")}</th><th class="num">${t("worksCount")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th></tr></thead><tbody>${trows}</tbody></table></details>
+    <div id="explore"></div>
     <div class="viz-grid">
       <div><h4>${t("compareTitle")}</h4><p class="muted sub-note">${t("compareNote")}</p><div id="strips"></div></div>
       <div><h4>${t("sectorsTitle")}</h4><ul class="hbars">${secHtml}</ul></div>
@@ -498,18 +510,15 @@ function renderDetail(c, seat) {
       <div><h4>${t("topVendors")}</h4><ul class="hbars">${vendors}</ul></div>
     </div>
     ${flags.length ? `<h4>${t("flagsTitle")}</h4>${groupFlags(flags)}` : ""}
-    <details class="works"><summary>${t("allWorks")} (${works.length})</summary>
-      <label class="chk"><input type="checkbox" id="flagged-only" ${flaggedOnly ? "checked" : ""}> ${t("flaggedOnly")}</label>
-      <div class="scroll"><table class="tbl"><thead><tr><th>${t("work")}</th><th>${t("sector")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th><th>${t("status")}</th></tr></thead>
-      <tbody>${list.map((w) => `<tr${byWork[w.id] ? ' class="flagged"' : ""}><td>${esc(w.title)}<br><span class="muted id">${esc(w.id.replace("MPLADS:", ""))}${w.district ? " · " + esc(w.district) : ""}</span></td>
-        <td>${esc(w.sector || "")}</td><td class="num">${rs(w.sanctioned_amount ?? w.estimated_cost)}</td><td class="num">${rs(w.spent_amount)}</td><td>${esc(w.status || "")}</td></tr>`).join("")}</tbody></table></div>
-    </details>
     <p class="source">${t("dataSourceNote")} <a href="https://mplads.mospi.gov.in/">eSAKSHI</a></p>`;
   if (m) pipe(box.querySelector("#seat-pipe"), m);
   drawStrips(box.querySelector("#strips"), pc.id);
   drawMonths(box.querySelector("#months"), pays);
+  X.seat = seat; X.pcId = pc.id;
+  renderExplore();
+  if (box.dataset.jump) { delete box.dataset.jump; $("#explore").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  if (state.openWork) { openWork(state.openWork); state.openWork = null; }
   wireFlags(box);
-  box.querySelector("#flagged-only").addEventListener("change", (e) => { flaggedOnly = e.target.checked; renderDetail(c, seat); box.querySelector("details.works").open = true; });
 }
 
 // One row per measure: every seat as a dot, this seat highlighted, state average as a line.
@@ -757,7 +766,8 @@ addEventListener("resize", () => {
   if (innerWidth === lastW) return;            // ignore mobile address-bar resizes
   lastW = innerWidth;
   clearTimeout(rz);
-  rz = setTimeout(() => { if (!state.alloc) return; renderFunds(); if (selected) renderPanel(); }, 150);
+  rz = setTimeout(() => { if (!state.alloc) return; renderFunds(); renderState(); if (selected) renderPanel(); }, 150);
 });
 
-load();
+addEventListener("hashchange", () => { if (!state.byId) return; readHash(); if (selected) { if (state.byId[selected].kind !== kind) { kind = state.byId[selected].kind; renderCompare(); } markActive(); renderPanel(); } });
+addEventListener("DOMContentLoaded", load);

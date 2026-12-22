@@ -158,5 +158,9 @@ CREATE TABLE IF NOT EXISTS payment (
     vendor_name     TEXT,
     amount          DOUBLE,
     status          TEXT,
-    source_url      TEXT
+    source_url      TEXT,
+    vendor_id       TEXT,                  -- eSAKSHI's own vendor id (names repeat, ids do not)
+    ia              TEXT                   -- agency that carried out the work, e.g. a Janpad Panchayat
 );
+ALTER TABLE payment ADD COLUMN IF NOT EXISTS vendor_id TEXT;   -- databases made before these existed
+ALTER TABLE payment ADD COLUMN IF NOT EXISTS ia TEXT;
