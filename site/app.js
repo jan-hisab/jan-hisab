@@ -192,6 +192,27 @@ const T = {
 T.en.lakh = "lakh"; T.hi.lakh = "लाख";
 T.en.months = "en-IN"; T.hi.months = "hi-IN";
 
+Object.assign(T.en, {
+  navHome: "Home", navMoney: "Follow the money", navCompare: "Compare seats", navFlags: "Closer look", allSeats: "← All seats",
+  homeTitle: "What happened to your MP's development fund?", findTitle: "Find your place", findPh: "Village, town or constituency",
+  homeMap: "Or pick your Lok Sabha seat", moreNav: "More to explore",
+  lead: (m) => `Since 2019, <strong>${cr(m.sanctioned)}</strong> has been sanctioned for local works in Madhya Pradesh. <strong>${cr(m.paid)}</strong> has been paid out, and <strong>${num(m.completed_n)}</strong> of ${num(m.sanctioned_n)} works are marked complete.`,
+  doorMoney: "See who carried out the works and who was paid.", doorCompare: "All 29 seats, side by side.",
+  doorFlags: (n) => `${num(n)} patterns in the records that deserve an answer.`,
+  tabs: { summary: "Summary", money: "Money and works", compare: "Compared with others", flags: "Closer look" }, seatType: "constituency",
+  topOnly: (k, n) => `Showing ${k} of ${num(n)}. Open a seat to see all of its own.`,
+});
+Object.assign(T.hi, {
+  navHome: "मुख्य पृष्ठ", navMoney: "पैसे का रास्ता", navCompare: "सीटों की तुलना", navFlags: "ध्यान देने योग्य", allSeats: "← सभी सीटें",
+  homeTitle: "आपके सांसद की विकास निधि का क्या हुआ?", findTitle: "अपनी जगह खोजें", findPh: "गाँव, शहर या निर्वाचन क्षेत्र",
+  homeMap: "या अपनी लोकसभा सीट चुनें", moreNav: "और देखें",
+  lead: (m) => `2019 से मध्य प्रदेश में स्थानीय कार्यों के लिए <strong>${cr(m.sanctioned)}</strong> स्वीकृत हुए। <strong>${cr(m.paid)}</strong> का भुगतान हुआ, और ${num(m.sanctioned_n)} में से <strong>${num(m.completed_n)}</strong> कार्य पूर्ण दर्ज हैं।`,
+  doorMoney: "देखें कि काम किसने किया और भुगतान किसे हुआ।", doorCompare: "सभी 29 सीटें, एक साथ।",
+  doorFlags: (n) => `रिकॉर्ड में ${num(n)} बातें जिनका जवाब मिलना चाहिए।`,
+  tabs: { summary: "सारांश", money: "पैसा और कार्य", compare: "बाकी सीटों से तुलना", flags: "ध्यान देने योग्य" }, seatType: "निर्वाचन क्षेत्र",
+  topOnly: (k, n) => `${num(n)} में से ${k} दिख रहे हैं। किसी सीट के सभी देखने के लिए वह सीट खोलें।`,
+});
+const PAGES = ["money", "compare", "flags"], TABS = ["summary", "money", "compare", "flags"];
 let lang = localStorage.getItem("jh-lang") || "en";
 let kind = "PC";
 let metric = "pnc";
@@ -253,15 +274,20 @@ async function load() {
   render();
 }
 
-// #MP-PC-10?payee=9318&work=... : a seat, its filters and an open work
+// #money, #compare, #flags: pages. #MP-PC-10?tab=money&view=map&payee=9318&work=... : a seat, its tab, filters and an open work
 function readHash() {
   const [id, q] = location.hash.slice(1).split("?");
-  if (!state.byId[id]) return;
-  selected = id;
+  state.page = PAGES.includes(id) ? id : state.byId[id] ? "seat" : "home";
+  selected = state.page === "seat" ? id : null;
+  if (!selected) return;
+  kind = state.byId[id].kind;
   const p = Object.fromEntries(new URLSearchParams(q || ""));
   state.openWork = p.work;
-  delete p.work;
+  const { tab, view } = p;
+  ["work", "tab", "view"].forEach((k) => delete p[k]);
   X.F = p;
+  X.view = ["flow", "net", "map", "all"].includes(view) ? view : "flow";
+  state.tab = TABS.includes(tab) ? tab : q ? "money" : "summary";   // links from before the tabs carried filters only
   if (state.byId[id].kind === "AC" && !q) X.F = { ac: id };
 }
 
@@ -271,29 +297,48 @@ function render() {
   document.querySelectorAll("[data-i18n-html]").forEach((el) => (el.innerHTML = t(el.dataset.i18nHtml)));
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => (el.placeholder = t(el.dataset.i18nPlaceholder)));
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
-  renderOverview();
-  renderState();
-  renderCompare();
-  renderPanel();
-  renderFlags();
-  renderFunds();
+  document.querySelectorAll("[data-i18n-label]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.i18nLabel)));
+  showPage();
   $("#generated").textContent = `${t("generated")}: ${(state.meta.updated_at || state.meta.generated_at).replace("T", " ")}`;
 }
 
-// ------------------------------------------------------------ overview: tiles + pipeline
-function renderOverview() {
+// ------------------------------------------------------------ pages: only the open one is drawn
+function showPage() {
+  const page = state.page;
+  document.querySelectorAll("[data-page]").forEach((el) => (el.hidden = el.dataset.page !== page));
+  document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  $("#tooltip").hidden = true;
+  const name = page === "seat" ? nm(state.byId[selected]) : page === "home" ? "" : t({ money: "navMoney", compare: "navCompare", flags: "navFlags" }[page]);
+  document.title = (name ? name + " · " : "") + "Jan Hisab · जन हिसाब";
+  ({ home: renderHome, money: () => { renderPipe(); renderState(); renderFunds(); }, compare: renderCompare, flags: renderFlags, seat: renderPanel })[page]();
+}
+
+function renderHome() {
+  const m = (state.summary.metrics || {})._state;
+  $("#lead").innerHTML = m ? t("lead")(m) : "";
+  const n = Object.values(state.summary.rules).reduce((a, r) => a + r.count, 0);
+  $("#doors").innerHTML = [["money", t("navMoney"), t("doorMoney")], ["compare", t("navCompare"), t("doorCompare")], ["flags", t("flagsTitle"), t("doorFlags")(n)]]
+    .map(([p, h, d]) => `<a class="card door" href="#${p}"><strong>${esc(h)}</strong><span class="muted">${esc(d)}</span></a>`).join("");
+  const el = $("#home-map"), { W, H, d } = projection(state.pcGeo), size = (11.5 * W) / Math.min(W, el.clientWidth || W);
+  const fs = state.pcGeo.features;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(t("homeMap"))}">${fs.map((f) =>
+    `<path d="${d(f)}" data-id="${f.properties.id}" tabindex="0" role="link" aria-label="${esc(label(state.byId[f.properties.id]))}"/>`).join("")}</svg>`;
+  const svg = el.querySelector("svg");
+  el.querySelectorAll("path").forEach((p) => {
+    p.addEventListener("click", () => select(p.dataset.id));
+    p.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(p.dataset.id); } });
+    hover(p, () => `<strong>${esc(label(state.byId[p.dataset.id]))}</strong>`);
+  });
+  if (el.clientWidth < 480) return;            // too small for names; the search box and a tap still work
+  svg.insertAdjacentHTML("beforeend", [...el.querySelectorAll("path")].map((p) => {
+    const b = p.getBBox();
+    return `<text x="${(b.x + b.width / 2).toFixed(1)}" y="${(b.y + b.height / 2 + 4).toFixed(1)}" text-anchor="middle" font-size="${size.toFixed(1)}">${esc(nm(state.byId[p.dataset.id]))}</text>`;
+  }).join(""));
+}
+
+function renderPipe() {
   const m = (state.summary.metrics || {})._state;
   if (!m) return;
-  const meter = (x) => `<div class="meter" aria-hidden="true"><span style="width:${(100 * Math.min(1, x || 0)).toFixed(1)}%"></span></div>`;
-  $("#stats").innerHTML = `
-    <div class="stat"><div class="label">${t("tileSanc")}</div><div class="value big">${cr(m.sanctioned)}</div>
-      <div class="sub">${num(m.sanctioned_n)} ${t("worksN")}</div></div>
-    <div class="stat"><div class="label">${t("tilePaid")}</div><div class="value big">${cr(m.paid)}</div>
-      ${meter(m.paid / m.sanctioned)}<div class="sub">${pct(m.paid / m.sanctioned)} ${t("ofSanc")}</div></div>
-    <div class="stat"><div class="label">${t("tileDone")}</div><div class="value big">${num(m.completed_n)}</div>
-      ${meter(m.completed_n / m.sanctioned_n)}<div class="sub">${t("ofWorks")} ${num(m.sanctioned_n)} · ${pct(m.completed_n / m.sanctioned_n)}</div></div>
-    <div class="stat"><div class="label">${t("tilePnc")}</div><div class="value big">${pct(m.pnc_share)}</div>
-      ${meter(m.pnc_share)}<div class="sub">${num(m.pnc_n)} / ${num(m.pnc_base)} ${t("pncSub")}</div></div>`;
   pipe($("#pipe"), m);
 }
 
@@ -324,19 +369,24 @@ function renderCompare() {
   renderRank();
 }
 
-function renderMap() {
-  const geo = kind === "PC" ? state.pcGeo : state.acGeo;
-  const M = state.summary.metrics || {};
-  const sc = scaleOf(metric);
+function projection(geo) {
   const all = geo.features.flatMap((f) => rings(f.geometry)).flat();
   const lons = all.map((p) => p[0]), lats = all.map((p) => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
   const k = Math.cos((((y0 + y1) / 2) * Math.PI) / 180);
   const W = 700, H = Math.round((W * (y1 - y0)) / ((x1 - x0) * k));
   const px = (p) => `${(((p[0] - x0) * k) / ((x1 - x0) * k) * W).toFixed(1)},${(((y1 - p[1]) / (y1 - y0)) * H).toFixed(1)}`;
+  return { W, H, d: (f) => rings(f.geometry).map((r) => "M" + r.map(px).join("L") + "Z").join("") };
+}
+
+function renderMap() {
+  const geo = kind === "PC" ? state.pcGeo : state.acGeo;
+  const M = state.summary.metrics || {};
+  const sc = scaleOf(metric);
   const pcOf = (id) => (kind === "PC" ? id : state.byId[id]?.pc_id);
+  const { W, H, d: shape } = projection(geo);
   const paths = geo.features.map((f) => {
-    const d = rings(f.geometry).map((r) => "M" + r.map(px).join("L") + "Z").join("");
+    const d = shape(f);
     const id = f.properties.id, m = M[pcOf(id)];
     const v = m ? METRICS[metric].get(m) : null, c = sc.cls(v);
     return `<path d="${d}" data-id="${id}" tabindex="0" aria-label="${esc(label(state.byId[id]))}: ${fmtM(metric, v)}" class="${c < 0 ? "nodata" : ""}" style="fill:${seqVar(c)}"/>`;
@@ -344,7 +394,7 @@ function renderMap() {
   $("#map").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of Madhya Pradesh constituencies">${paths.join("")}</svg>`;
   const svg = $("#map svg");
   $("#map").querySelectorAll("path").forEach((p) => {
-    p.addEventListener("click", () => select(p.dataset.id, innerWidth < 820));
+    p.addEventListener("click", () => select(p.dataset.id));
     p.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(p.dataset.id); } });
     p.addEventListener("pointerenter", () => { svg.appendChild(p); const a = svg.querySelector(".active"); if (a && a !== p) svg.appendChild(a); });
     hover(p, () => {
@@ -379,7 +429,7 @@ function renderRank() {
       <span class="tr"><span class="b" style="width:${((78 * (v || 0)) / sc.top).toFixed(2)}%;background:${seqVar(sc.cls(v))}"></span><span class="v">${fmtM(metric, v)}</span></span>
     </button></li>`).join("");
   el.querySelectorAll("button").forEach((b) => {
-    b.addEventListener("click", () => select(b.dataset.id, innerWidth < 820));
+    b.addEventListener("click", () => select(b.dataset.id));
     hover(b, () => { const m = M[b.dataset.id]; return `<strong>${esc(label(state.byId[b.dataset.id]))}</strong><br>${t("metric")[metric]}: <strong>${fmtM(metric, m && METRICS[metric].get(m))}</strong>${m ? `<br><span class="muted">${METRICS[metric].n(m)}</span>` : ""}`; });
   });
   $("#rank-table").innerHTML = `<table><thead><tr><th>${t("lsSeat")}</th><th>${esc(t("metric")[metric])}</th><th></th></tr></thead><tbody>${rows
@@ -408,21 +458,22 @@ function label(c) {
   return c.kind === "AC" ? `${c.number}. ${nm(c)} (${c.district})` : `${c.number}. ${nm(c)}`;
 }
 
-function select(id, scroll = false, keep = false) {
-  selected = id;
+// Open a seat's own page. F: filters to start with (they show on the "money" tab).
+function select(id, F, view = "flow") {
   const c = state.byId[id];
-  if (!keep) X.F = c && c.kind === "AC" ? { ac: id } : {};
-  writeHash();
-  if (c && c.kind !== kind) { kind = c.kind; renderCompare(); }
-  markActive();
-  renderPanel();
-  if (scroll) $("#panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  selected = id; kind = c.kind;
+  X.F = F || (c.kind === "AC" ? { ac: id } : {});
+  X.view = view; X.shown = 15;
+  state.page = "seat"; state.tab = F ? "money" : "summary";
+  writeHash(null, true);
+  showPage();
+  scrollTo(0, 0);
 }
 
 // ------------------------------------------------------------ selected seat
 function renderPanel() {
   const c = state.byId[selected];
-  if (!c) { $("#panel").innerHTML = `<p class="muted">${t("selectPrompt")}</p>`; $("#detail").hidden = true; return; }
+  if (!c) return;
   const res = c.reserved === "GEN" ? t("gen") : t(c.reserved);
   const pcId = c.kind === "PC" ? c.id : c.pc_id;
   let extra = "";
@@ -437,7 +488,7 @@ function renderPanel() {
     .sort((a, b) => String(b.financial_year).localeCompare(String(a.financial_year)))[0];
   const alloc = al ? `<dt>${t("mpName")}</dt><dd>${esc(al.representative || "")}</dd>
     <dt>${t("allocLimit")}</dt><dd>${cr(al.entitled)} <span class="muted">· <a href="${esc(al.source_url)}">eSAKSHI</a></span></dd>` : "";
-  $("#panel").innerHTML = `<h3>${esc(label(c))} <span class="tag">${esc(res)}</span></h3>
+  $("#panel").innerHTML = `<h2>${esc(label(c))} <span class="tag">${esc(res)}</span></h2>
     <dl class="kv">${alloc}${extra}</dl>
     ${state.summary.seats[pcId] ? "" : `<p class="empty">${t("noWorks")}</p>`}`;
   $("#panel").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
@@ -497,26 +548,29 @@ function renderDetail(c, seat) {
   const vendors = top.map(([v, x]) => `<li><span>${esc(v)}</span><span class="num">${amt(x.amount)} · ${pct(x.amount / total)}</span>
       <span class="hb"><span style="width:${((100 * x.amount) / vmax).toFixed(1)}%;background:var(--series-2)"></span></span></li>`).join("");
 
-  box.innerHTML = `${c.kind === "AC" ? `<p class="muted sub-note">${t("acNote")} ${esc(label(pc))}.</p>` : ""}
-    <h4>${t("pipeTitle")}</h4><ul class="pipe" id="seat-pipe"></ul>
+  const tab = state.tab === "flags" && !flags.length ? "summary" : state.tab;
+  const body = {
+    summary: () => `<h4>${t("pipeTitle")}</h4><ul class="pipe" id="seat-pipe"></ul>
     <details class="table-view"><summary>${t("showTableShort")}</summary><table class="tbl"><thead><tr><th>${t("tenure")}</th><th class="num">${t("worksCount")}</th><th class="num">${t("sanctioned")}</th><th class="num">${t("paid")}</th></tr></thead><tbody>${trows}</tbody></table></details>
-    <div id="explore"></div>
     <div class="viz-grid">
-      <div><h4>${t("compareTitle")}</h4><p class="muted sub-note">${t("compareNote")}</p><div id="strips"></div></div>
       <div><h4>${t("sectorsTitle")}</h4><ul class="hbars">${secHtml}</ul></div>
-    </div>
-    <div class="viz-grid">
-      <div><h4>${t("monthlyTitle")}</h4><div class="chart months" id="months"></div></div>
       <div><h4>${t("topVendors")}</h4><ul class="hbars">${vendors}</ul></div>
     </div>
-    ${flags.length ? `<h4>${t("flagsTitle")}</h4>${groupFlags(flags)}` : ""}
+    <h4>${t("monthlyTitle")}</h4><div class="chart months" id="months"></div>`,
+    money: () => `<div id="explore"></div>`,
+    compare: () => `<h4>${t("compareTitle")}</h4><p class="muted sub-note">${t("compareNote")}</p><div id="strips"></div>`,
+    flags: () => `<p class="muted sub-note">${t("flagsSub")}</p>${groupFlags(flags)}`,
+  };
+  box.innerHTML = `${c.kind === "AC" ? `<p class="muted sub-note">${t("acNote")} ${esc(label(pc))}.</p>` : ""}
+    <div class="tabs" role="group">${TABS.filter((k) => k !== "flags" || flags.length).map((k) =>
+      `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${t("tabs")[k]}${k === "flags" ? ` <span class="count">${flags.length}</span>` : ""}</button>`).join("")}</div>
+    ${body[tab]()}
     <p class="source">${t("dataSourceNote")} <a href="https://mplads.mospi.gov.in/">eSAKSHI</a></p>`;
-  if (m) pipe(box.querySelector("#seat-pipe"), m);
-  drawStrips(box.querySelector("#strips"), pc.id);
-  drawMonths(box.querySelector("#months"), pays);
+  box.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { state.tab = b.dataset.tab; writeHash(null, true); renderDetail(c, seat); $(`[data-tab="${b.dataset.tab}"]`).focus({ preventScroll: true }); }));
+  if (tab === "summary") { if (m) pipe(box.querySelector("#seat-pipe"), m); drawMonths(box.querySelector("#months"), pays); }
+  if (tab === "compare") drawStrips(box.querySelector("#strips"), pc.id);
   X.seat = seat; X.pcId = pc.id;
   renderExplore();
-  if (box.dataset.jump) { delete box.dataset.jump; $("#explore").scrollIntoView({ behavior: "smooth", block: "start" }); }
   if (state.openWork) { openWork(state.openWork); state.openWork = null; }
   wireFlags(box);
 }
@@ -668,20 +722,15 @@ function groupFlags(flags, seat = false) {
 function wireFlags(root) {
   root.querySelectorAll(".info").forEach((i) => hover(i, () => esc(t("rules")[i.dataset.rule] || "")));
   root.querySelectorAll(".why").forEach((w) => w.addEventListener("click", () => w.classList.toggle("open")));
-  root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go, true)));
+  root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => select(b.dataset.go)));
 }
 
 function renderFlags() {
   const rules = Object.entries(state.summary.rules)
     .sort((a, b) => SEV[a[1].severity] - SEV[b[1].severity] || b[1].count - a[1].count);
   if (!rules.length) { $("#flags").innerHTML = `<p class="muted">${t("noFlags")}</p>`; return; }
-  // overview bar: how many flags of each kind
-  const max = Math.max(...rules.map((r) => r[1].count));
-  $("#flags").innerHTML = `<ul class="hbars flag-counts">${rules.map(([r, x]) => `<li><span>${esc(t("ruleTitle")[r] || r)}</span><span class="num">${x.count}</span>
-      <span class="hb"><span style="width:${((100 * x.count) / max).toFixed(1)}%"></span></span></li>`).join("")}</ul>`
-    + rules.map(([r, x]) =>
-    `<section class="fgroup"><h4>${esc(t("ruleTitle")[r] || r)} <span class="count">${x.count}</span> <span class="info" data-rule="${r}" tabindex="0" aria-label="${esc(t("rules")[r] || "")}">ⓘ</span></h4>
-      <div class="fcards">${x.top.slice(0, 3).map((f) => flagCard(f, true)).join("")}</div></section>`).join("");
+  $("#flags").innerHTML = rules.map(([r, x], i) => `<details class="fold" ${i ? "" : "open"}><summary><strong>${esc(t("ruleTitle")[r] || r)}</strong> <span class="count">${x.count}</span>
+      <span class="muted">${esc(t("rules")[r] || "")}</span></summary><div class="fcards">${x.top.slice(0, 6).map((f) => flagCard(f, true)).join("")}</div>${x.count > Math.min(6, x.top.length) ? `<p class="muted sub-note">${t("topOnly")(Math.min(6, x.top.length), x.count)}</p>` : ""}</details>`).join("");
   wireFlags($("#flags"));
 }
 
@@ -758,7 +807,7 @@ $("#search").addEventListener("change", (e) => {
     || pool.find((c) => c.name.toLowerCase().startsWith(v))
     || pool.find((c) => c.name.toLowerCase().includes(v) || (c.name_hi || "").includes(v))
     || pool.find((c) => (c.district || "").toLowerCase().includes(v));
-  if (c) select(c.id, true);
+  if (c) { e.target.value = ""; select(c.id); }
 });
 
 let rz, lastW = innerWidth;
@@ -766,8 +815,8 @@ addEventListener("resize", () => {
   if (innerWidth === lastW) return;            // ignore mobile address-bar resizes
   lastW = innerWidth;
   clearTimeout(rz);
-  rz = setTimeout(() => { if (!state.alloc) return; renderFunds(); renderState(); if (selected) renderPanel(); }, 150);
+  rz = setTimeout(() => { if (!state.alloc) return; showPage(); }, 150);
 });
 
-addEventListener("hashchange", () => { if (!state.byId) return; readHash(); if (selected) { if (state.byId[selected].kind !== kind) { kind = state.byId[selected].kind; renderCompare(); } markActive(); renderPanel(); } });
+addEventListener("hashchange", () => { if (!state.byId) return; if ($("#work").open) $("#work").close(); readHash(); showPage(); scrollTo(0, 0); });
 addEventListener("DOMContentLoaded", load);

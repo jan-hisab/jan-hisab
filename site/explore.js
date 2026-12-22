@@ -19,7 +19,7 @@ Object.assign(T.en, {
   netSeat: "Squares are the agencies that carried out works, circles are who they paid. A line means a payment is on record and nothing more.",
   oneCorp: "Show each state corporation as one", minPaid: "Payees paid at least", seatsN: "seats", seatN: "seat", names: "names in the record",
   pickNode: "Hover to see connections. Click a payee for its seats, or a seat to open it.", covers: "The payees shown cover", ofMoney: "of the money paid.",
-  payee: "Payee", kind: "Kind", total: "Total", openSeat: "Open", seatsCol: "Seats", biggest: "largest shown",
+  payee: "Payee", kind: "Kind", total: "Total", seatsCol: "Seats", biggest: "largest shown",
   mapNote: "Each circle is a village or town, sized by money sanctioned. Positions: © OpenStreetMap contributors.",
   placed: "placed at a village or town", blockOnly: "name only a block", unplaced: "name no place we could recognise", unplacedBtn: "See works with no place named",
   allNote: "Each box is one work, sized by money sanctioned. Click one for its full history.", noSanc: "Works not yet sanctioned are in the list below.",
@@ -45,7 +45,7 @@ Object.assign(T.hi, {
   netSeat: "चौकोर वे एजेंसियाँ हैं जिन्होंने कार्य कराए, गोले वे जिन्हें भुगतान हुआ। रेखा का मतलब सिर्फ़ इतना है कि भुगतान दर्ज है।",
   oneCorp: "हर राज्य निगम को एक साथ दिखाएँ", minPaid: "कम से कम भुगतान", seatsN: "सीटें", seatN: "सीट", names: "नाम रिकॉर्ड में",
   pickNode: "जुड़ाव देखने के लिए माउस ले जाएँ। प्राप्तकर्ता की सीटें देखने या सीट खोलने के लिए क्लिक करें।", covers: "दिखाए गए प्राप्तकर्ताओं को मिला", ofMoney: "कुल भुगतान का।",
-  payee: "प्राप्तकर्ता", kind: "प्रकार", total: "कुल", openSeat: "खोलें", seatsCol: "सीटें", biggest: "सबसे बड़े",
+  payee: "प्राप्तकर्ता", kind: "प्रकार", total: "कुल", seatsCol: "सीटें", biggest: "सबसे बड़े",
   mapNote: "हर गोला एक गाँव या शहर है, आकार स्वीकृत राशि के अनुसार। स्थान: © OpenStreetMap contributors.",
   placed: "गाँव या शहर तक पहचाने गए", blockOnly: "में सिर्फ़ ब्लॉक का नाम", unplaced: "में पहचानने लायक जगह का नाम नहीं", unplacedBtn: "बिना जगह वाले कार्य देखें",
   allNote: "हर डिब्बा एक कार्य है, आकार स्वीकृत राशि के अनुसार। पूरा इतिहास देखने के लिए क्लिक करें।", noSanc: "जो कार्य स्वीकृत नहीं हुए वे नीचे सूची में हैं।",
@@ -274,22 +274,16 @@ function stateNetwork(box) {
     const rows = [...p.seats].sort((a, b) => b[1] - a[1]);
     box.querySelector("#net-info").innerHTML = `<h4>${esc(p.name)}</h4><p class="muted sub-note">${t("kinds")[p.kind]} · ${amt(p.v)} · ${rows.length} ${rows.length === 1 ? t("seatN") : t("seatsN")}${p.ids.size > 1 ? ` · ${p.ids.size} ${t("names")}` : ""}</p>
       <div class="chips">${rows.map(([s, v]) => `<button type="button" data-s="${s}">${esc(nm(state.byId[s]))} <span class="muted">${amt(v)}</span></button>`).join("")}</div>`;
-    box.querySelectorAll("#net-info [data-s]").forEach((b) => b.addEventListener("click", () => openSeat(b.dataset.s, { payee: p.id })));
+    box.querySelectorAll("#net-info [data-s]").forEach((b) => b.addEventListener("click", () => select(b.dataset.s, { payee: p.id })));
   };
   box.querySelector("#s-after").innerHTML = `<div id="net-info" class="net-info" aria-live="polite"><p class="muted">${t("pickNode")}</p></div>
     <p class="muted sub-note">${t("netState")} ${t("covers")} ${pct(shown / N.total)} ${t("ofMoney")}</p>
     <details class="table-view"><summary>${t("showTable")}</summary><div class="scroll"><table class="tbl"><thead><tr><th>${t("payee")}</th><th>${t("kind")}</th><th class="num">${t("seatsCol")}</th><th class="num">${t("total")}</th></tr></thead>
     <tbody>${list.map((p) => `<tr><td>${esc(p.name)}</td><td>${t("kinds")[p.kind]}</td><td class="num">${p.seats.size}</td><td class="num">${rs(p.v)}</td></tr>`).join("")}</tbody></table></div></details>`;
   drawNetwork(box.querySelector("#s-chart"), [
-    ...[...seats].map(([s, v]) => ({ id: s, name: nm(state.byId[s]), v: v * .35, color: "var(--text-primary)", label: true, strong: true, tip: `<strong>${esc(label(state.byId[s]))}</strong><br>${amt(v)}`, pick: () => openSeat(s, {}) })),
+    ...[...seats].map(([s, v]) => ({ id: s, name: nm(state.byId[s]), v: v * .35, color: "var(--text-primary)", label: true, strong: true, tip: `<strong>${esc(label(state.byId[s]))}</strong><br>${amt(v)}`, pick: () => select(s) })),
     ...list.map((p, i) => ({ id: p.id, name: p.name, v: p.v, color: kindColor(p.kind), label: i < 14, tip: `<strong>${esc(p.name)}</strong><br>${amt(p.v)} · ${p.seats.size} ${p.seats.size === 1 ? t("seatN") : t("seatsN")}<br><span class="muted">${t("kinds")[p.kind]}</span>`, pick: () => info(p) })),
   ], [...L.values()], innerWidth < 600 ? 520 : 680);
-}
-
-function openSeat(id, F) {
-  X.F = { ...F }; X.shown = 15;
-  select(id, false, true);
-  $("#detail").dataset.jump = "1";
 }
 
 // ------------------------------------------------------------ filter chips
@@ -350,11 +344,15 @@ function filterItems() {
 }
 const setF = (k) => (v) => { X.F[k] === v ? delete X.F[k] : (X.F[k] = v); X.shown = 15; renderExplore(); };
 
-function writeHash(work) {
+// push: a new step for the Back button; otherwise the address is only updated
+function writeHash(work, push) {
+  if (state.page !== "seat") return;
   const q = new URLSearchParams(Object.entries(X.F).filter(([, v]) => v));
+  if (state.tab !== "summary" || q.toString()) q.set("tab", state.tab);
+  if (state.tab === "money" && X.view !== "flow") q.set("view", X.view);
   if (work) q.set("work", work);
   const s = q.toString();
-  history.replaceState(null, "", "#" + selected + (s ? "?" + s : ""));
+  history[push ? "pushState" : "replaceState"](null, "", "#" + selected + (s ? "?" + s : ""));
 }
 
 function renderExplore() {
@@ -566,10 +564,13 @@ function wireVillage() {
   const run = async () => {
     const q = inp.value.trim(), me = ++seq;
     if (q.length < 2) { out.innerHTML = ""; return; }
-    const hits = await villageSearch(q).catch(() => []);
+    const l = q.toLowerCase(), key = soundKey(q);
+    const seats = state.cons.filter((c) => c.name.toLowerCase().startsWith(l) || (c.name_hi || "").startsWith(q) || (key.length > 2 && soundKey(c.name).startsWith(key)))
+      .sort((a, b) => (a.kind === "PC" ? 0 : 1) - (b.kind === "PC" ? 0 : 1)).slice(0, 4);
+    const hits = (await villageSearch(q).catch(() => [])).slice(0, 8);
     if (me !== seq) return;
-    out.innerHTML = hits.length ? hits.map((p, i) => `<button type="button" data-i="${i}"><strong>${esc(p.name)}</strong> <span class="muted">${p.tehsil ? esc(p.tehsil) + ", " : ""}${esc(p.district)}</span><span class="r">${num(p.works)} ${t("worksN")} · ${amt(p.amount)}</span></button>`).join("") : `<p class="muted">${t("noVillage")}</p>`;
-    out.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { const p = hits[+b.dataset.i]; out.innerHTML = ""; inp.value = p.name; X.view = "map"; openSeat(p.seat, { place: p.id }); }));
+    out.innerHTML = seats.map((c) => `<button type="button" data-seat="${c.id}"><strong>${esc(nm(c))}</strong> <span class="muted">${t(c.kind === "PC" ? "lokSabha" : "vidhanSabha")}</span><span class="r">${t("seatType")}</span></button>`).join("") + (hits.length ? hits.map((p, i) => `<button type="button" data-i="${i}"><strong>${esc(p.name)}</strong> <span class="muted">${p.tehsil ? esc(p.tehsil) + ", " : ""}${esc(p.district)}</span><span class="r">${num(p.works)} ${t("worksN")} · ${amt(p.amount)}</span></button>`).join("") : seats.length ? "" : `<p class="muted">${t("noVillage")}</p>`);
+    out.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { const p = hits[+b.dataset.i]; out.innerHTML = ""; inp.value = ""; b.dataset.seat ? select(b.dataset.seat) : select(p.seat, { place: p.id }, "map"); }));
   };
   inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(run, 180); });
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); out.querySelector("button")?.click(); } if (e.key === "Escape") out.innerHTML = ""; });
