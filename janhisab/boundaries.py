@@ -12,8 +12,8 @@ BOUNDARY_DIR = ROOT / "data" / "boundaries"
 
 
 def load(con, state: str = "Madhya Pradesh") -> tuple[int, int]:
-    pcs = json.loads((BOUNDARY_DIR / "mp_parliamentary.geojson").read_text())["features"]
-    acs = json.loads((BOUNDARY_DIR / "mp_assembly.geojson").read_text())["features"]
+    pcs = json.loads((BOUNDARY_DIR / "mp_parliamentary.geojson").read_text(encoding="utf-8"))["features"]
+    acs = json.loads((BOUNDARY_DIR / "mp_assembly.geojson").read_text(encoding="utf-8"))["features"]
     con.execute("DELETE FROM constituency WHERE state = ?", [state])
     for f in pcs:
         p = f["properties"]

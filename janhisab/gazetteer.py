@@ -46,7 +46,7 @@ def fetch_lists(out, state="Madhya Pradesh", pause=20.0):
             return r.json()
         raise SystemExit(f"{url} keeps refusing; run again later to continue.")
 
-    rows = json.load(open(out)) if os.path.exists(out) else []
+    rows = json.load(open(out, encoding="utf-8")) if os.path.exists(out) else []
     have = {r["block"]["BLOCK_ID"] for r in rows}
     sid = next(x["STATE_ID"] for x in post(BASE + "getStateData", {}) if x["STATE_NAME"].strip() == state)
     for d in post(API + "getDistrictByState", {"stateId": sid}):
@@ -55,7 +55,7 @@ def fetch_lists(out, state="Madhya Pradesh", pause=20.0):
                 continue
             rows.append({"district": d["DISTRICT_NAME"], "block": b,
                          "villages": post(API + "getVillageByBlock", {"blockId": b["BLOCK_ID"]})})
-            with open(out + ".tmp", "w") as f:
+            with open(out + ".tmp", "w", encoding="utf-8") as f:
                 json.dump(rows, f, ensure_ascii=False)
             os.replace(out + ".tmp", out)
     print(f"{len(rows)} blocks, {sum(len(r['villages']) for r in rows)} villages")
@@ -106,7 +106,7 @@ def geocode(lists, places):
 def assembly_seats():
     """[(id, bounding box, rings)] from the site's own boundary file."""
     out = []
-    for f in json.loads((ROOT / "data" / "boundaries" / "mp_assembly.geojson").read_text())["features"]:
+    for f in json.loads((ROOT / "data" / "boundaries" / "mp_assembly.geojson").read_text(encoding="utf-8"))["features"]:
         g = f["geometry"]
         rings = g["coordinates"] if g["type"] == "Polygon" else [r for p in g["coordinates"] for r in p]
         xs, ys = [p[0] for r in rings for p in r], [p[1] for r in rings for p in r]
@@ -139,7 +139,7 @@ RENAMED = {"hoshangabad": "Narmadapuram", "east nimar": "Khandwa", "west nimar":
 def fill_from_osm(lists, places, seats):
     """Rows for districts whose official list is missing (or may be cut short: the last one fetched),
     straight from OpenStreetMap. The assembly seat stands in for the tehsil."""
-    cons = {c["id"]: c for c in json.loads((ROOT / "data" / "boundaries" / "mp_assembly.geojson").read_text())["features"]
+    cons = {c["id"]: c for c in json.loads((ROOT / "data" / "boundaries" / "mp_assembly.geojson").read_text(encoding="utf-8"))["features"]
             for c in [c["properties"]]}
     have = {clean(x["district"]) for x in lists} - ({clean(lists[-1]["district"])} if lists else set())
     out = []
@@ -156,7 +156,7 @@ def fill_from_osm(lists, places, seats):
 
 
 def build(lists_file, parquet, out=GAZETTEER):
-    lists = json.load(open(lists_file))
+    lists = json.load(open(lists_file, encoding="utf-8"))
     seats = assembly_seats()
     places = osm_places(parquet)
     rows = geocode(lists, places)

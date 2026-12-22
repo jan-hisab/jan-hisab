@@ -437,7 +437,7 @@ def seat_metrics(w, pay, cfg, today: date) -> dict:
 # ---------------------------------------------------------------- runner
 
 def run(con, today: date | None = None) -> pd.DataFrame:
-    cfg = json.loads(CONFIG.read_text())
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     today = today or date.today()
     p = con.execute("SELECT * FROM purchase").df()
     a = con.execute("SELECT * FROM allocation").df()

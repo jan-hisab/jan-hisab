@@ -197,12 +197,12 @@ def test_export_writes_one_file_per_seat(con, tmp_path):
     esakshi.import_works_exports(con, sorted(ESAKSHI.glob("*_rewa_1?ls_*.csv")))
     anomalies.run(con, date(2026, 12, 17))
     export(con, tmp_path)
-    seat = json.loads((tmp_path / "seats" / "MP-PC-10.json").read_text())
-    summary = json.loads((tmp_path / "summary.json").read_text())
+    seat = json.loads((tmp_path / "seats" / "MP-PC-10.json").read_text(encoding="utf-8"))
+    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
     assert len(seat["works"]) == summary["seats"]["MP-PC-10"]["works"] > 200
     assert seat["payments"] and all(f["evidence"]["constituency_id"] == "MP-PC-10" for f in seat["flags"])
     assert not (tmp_path / "works.json").exists()
-    m = json.loads((tmp_path / "months.json").read_text())
+    m = json.loads((tmp_path / "months.json").read_text(encoding="utf-8"))
     assert len(m["seats"]["MP-PC-10"]) == len(m["months"]) and m["months"] == sorted(set(m["months"]))
     assert abs(sum(m["seats"]["MP-PC-10"]) - sum(p["amount"] for p in seat["payments"])) < len(m["months"])
 
@@ -267,7 +267,7 @@ def test_flow_and_network_add_up(con, tmp_path):
 def test_short_work_type_names_are_unique():
     """Two official types must never share a short name, or the charts would merge them."""
     import re
-    src = (ROOT / "site" / "worktypes.js").read_text()
+    src = (ROOT / "site" / "worktypes.js").read_text(encoding="utf-8")
     rows = re.findall(r'^  "(.+?)": \["(.+?)", "(.+?)"\],$', src, re.M)
     assert len(rows) == src.count("\n  \"") > 80
     for col in zip(*rows):

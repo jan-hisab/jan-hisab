@@ -14,7 +14,7 @@ CONFIG = ROOT / "config" / "categories.json"
 
 
 def load_rules() -> list[dict]:
-    return json.loads(CONFIG.read_text())["categories"]
+    return json.loads(CONFIG.read_text(encoding="utf-8"))["categories"]
 
 
 def categorise(description: str, rules: list[dict] | None = None) -> str | None:

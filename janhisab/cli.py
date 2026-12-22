@@ -103,7 +103,7 @@ def export(con, out: Path):
     works, payments and flags go in their own file (seats/<id>.json) that loads when it is opened."""
     out.mkdir(parents=True, exist_ok=True)
     q = lambda sql, *p: json.loads(con.execute(sql, list(p)).df().to_json(orient="records", date_format="iso"))
-    dump = lambda name, obj, **kw: (out / name).write_text(json.dumps(obj, ensure_ascii=False, **kw))  # noqa: E731
+    dump = lambda name, obj, **kw: (out / name).write_text(json.dumps(obj, ensure_ascii=False, **kw), encoding="utf-8")  # noqa: E731
     dump("constituencies.json", q("SELECT * FROM constituency ORDER BY kind, number"), indent=1)
     dump("state_allocation.json", q("SELECT * EXCLUDE (fetched_at) FROM state_allocation ORDER BY financial_year"), indent=1)
     for f in ["mp_assembly.geojson", "mp_parliamentary.geojson"]:
@@ -143,7 +143,7 @@ def export(con, out: Path):
         _place(gaz, cid, works, pays, found, located)
         fl = by_seat.get(cid, [])
         (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
-                                                          ensure_ascii=False, separators=(",", ":")))
+                                                          ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         tot = con.execute("SELECT tenure, count(*), sum(sanctioned_amount), sum(spent_amount) FROM work "
                           "WHERE constituency_id = ? GROUP BY 1", [cid]).fetchall()
         seats[cid] = {"works": sum(t[1] for t in tot), "flags": len(fl),
@@ -158,7 +158,7 @@ def export(con, out: Path):
             r["top"].append(fl)
     w = con.execute("SELECT * FROM work").df()
     p = con.execute("SELECT * FROM payment").df()
-    metrics = anomalies.seat_metrics(w, p, json.loads((ROOT / "config" / "rules.json").read_text()), date.today())
+    metrics = anomalies.seat_metrics(w, p, json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8")), date.today())
     d = flows.payments(w, p)
     dump("flow.json", flows.state_flow(d), separators=(",", ":"))
     dump("network.json", flows.network(d), separators=(",", ":"))
@@ -166,7 +166,7 @@ def export(con, out: Path):
     dump("places.json", {"cols": ["name", "tehsil", "district", "seat", "lat", "lon", "works", "amount", "id"],
                          "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))
     dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics}, separators=(",", ":"), default=str)
-    cfg = json.loads((ROOT / "config" / "rules.json").read_text())
+    cfg = json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8"))
     dump("meta.json", {"generated_at": date.today().isoformat(),
                        "updated_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes"),
                        "rules": cfg}, indent=1)
@@ -214,7 +214,7 @@ def _silenced(today) -> set:
     if not f.exists():
         return set()
     out = set()
-    for p in json.loads(f.read_text()).get("periods", []):
+    for p in json.loads(f.read_text(encoding="utf-8")).get("periods", []):
         if date.fromisoformat(p["from"]) <= today <= date.fromisoformat(p["to"]):
             out.update(p["constituencies"])
     return out
