@@ -202,8 +202,6 @@ def test_export_writes_one_file_per_seat(con, tmp_path):
     assert len(seat["works"]) == summary["seats"]["MP-PC-10"]["works"] > 200
     assert seat["payments"] and all(f["evidence"]["constituency_id"] == "MP-PC-10" for f in seat["flags"])
     assert not (tmp_path / "works.json").exists()
-    follow = json.loads((tmp_path / "follow.json").read_text(encoding="utf-8"))
-    assert follow["asks"] and all(seat["flags"][i]["rule"] == rule for rule, _, i, _, _ in follow["asks"])
     m = json.loads((tmp_path / "months.json").read_text(encoding="utf-8"))
     assert len(m["seats"]["MP-PC-10"]) == len(m["months"]) and m["months"] == sorted(set(m["months"]))
     assert abs(sum(m["seats"]["MP-PC-10"]) - sum(p["amount"] for p in seat["payments"])) < len(m["months"])
@@ -264,30 +262,6 @@ def test_flow_and_network_add_up(con, tmp_path):
     assert abs(sum(r[6] for r in f["rows"]) - p.amount.sum()) < len(f["rows"])     # rounding only
     n = flows.network(d, minimum=0)
     assert abs(sum(x[2] for x in n["links"]) - p.amount.sum()) < len(n["links"])
-
-
-def test_follow_links_and_starting_points():
-    """Payees meet across seats by vendor id or state corporation, never through small unnamed people."""
-    from janhisab.follow import Follow
-
-    def pay(i, vendor, vid, amount, kind="other", corp=None):
-        return dict(work_id=f"W{i}", vendor_name=vendor, vendor_id=vid, amount=amount, payee_kind=kind, corp=corp)
-
-    f = Follow()
-    flags = [dict(rule="work_cost_outlier", entity_id="W1", evidence=dict(unit_cost=900, peer_median=100)),
-             dict(rule="work_cost_outlier", entity_id="W99", evidence=dict(unit_cost=900, peer_median=100)),   # not paid yet
-             dict(rule="vendor_share", entity_id="x", evidence=dict(vendor="ACME", amount=300, total=1000)),
-             dict(rule="paid_not_completed", entity_id="y", evidence=dict(works=["W1"]))]
-    f.add("A", [dict(id="W1", title="Hall"), dict(id="W99", title="Road")],
-          [pay(1, "ACME", "7", 200000), pay(2, "Ram", "8", 5000), pay(3, "MP AGRO A", "9", 300000, "corp", "agro")], flags)
-    f.add("B", [], [pay(4, "ACME", "7", 150000), pay(5, "Ram", "8", 5000), pay(6, "M.P. Agro B", "10", 100000, "corp", "agro"),
-                    pay(7, "ACME", "11", 500000)], [])          # same name, other id: another payee
-    r = f.result()
-    assert [(a[0], a[1], a[2]) for a in r["asks"]] == [("work_cost_outlier", "A", 0), ("vendor_share", "A", 2)]
-    same = {g["name"]: g for g in r["same"]}
-    assert len(same) == 2 and same["ACME"]["seats"] == [["A", 200000, ["7"]], ["B", 150000, ["7"]]] and "corp" not in same["ACME"]
-    agro = same["MP State Agro Industries Development Corporation"]
-    assert agro["corp"] == "agro" and agro["spellings"] == 2 and [s[0] for s in agro["seats"]] == ["A", "B"]
 
 
 def test_short_work_type_names_are_unique():

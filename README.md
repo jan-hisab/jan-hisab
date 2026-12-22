@@ -81,8 +81,9 @@ One question per section, one answer in words, one picture; details open on requ
 * **Home**: find your place, where all approved money in the state is now, and payments month by month.
 * **A seat** (`#MP-PC-10`): one square per approved work, what for, who was paid, the flow of payments, questions, how much is left, comparison.
   Picking a kind of work or a name narrows the whole page to it.
-* **Follow payments** (`#follow`): starts from one question with a few payments and grows as you pick things. Links between seats
-  come from eSAKSHI's vendor id, or from our grouping of state corporations, and the page says which.
+* **Follow payments** (`#follow`): a trail that starts with one name and its payments. Each pick adds the next step: who carried out the
+  work, who else was paid on its works, their payments, or the same name in another seat (by eSAKSHI's vendor id, or our grouping of
+  state corporations, and the page says which). What is already on screen never moves.
 * **All seats** (`#compare`, one measure on a map and as a list), **Questions** (`#flags`, the published flags, with what could explain each) and the state's spending (`#money`).
 * **The money bar** always adds up to 100% of approved money. Its three colours mean the same thing everywhere:
   paid and marked complete, paid and not marked complete, approved and not paid yet.
