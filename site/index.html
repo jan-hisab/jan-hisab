@@ -75,8 +75,18 @@
   <p class="lead" data-i18n="fLead"></p>
   <div class="f-bar"><label for="f-seat" data-i18n="fSeat">Seat</label><select id="f-seat"></select><label for="f-name" data-i18n="fName">Name</label><select id="f-name"></select><button type="button" class="btn" id="f-reset" data-i18n="fReset">Start again</button></div>
   <p class="f-msg" id="f-msg" aria-live="polite" hidden></p>
-  <div class="f-scroll" id="f-scroll"><div class="f-inner"><svg id="f-lines" aria-hidden="true"></svg><div class="f-trail" id="f-trail"></div></div></div>
-  <ul class="sq-key flat"><li><i class="key f-ring"></i><span data-i18n="payee"></span></li><li><i class="key f-ag"></i><span data-i18n="agency"></span></li><li><i class="key done"></i><span data-i18n="fKeyDone"></span></li><li><i class="key open"></i><span data-i18n="fKeyOpen"></span></li></ul>
+  <div class="f-stage">
+    <div class="f-pic"><svg id="f-net" role="group" data-i18n-label="fTitle"><g id="f-cam"><g id="f-lines"></g><g id="f-nodes"></g></g></svg>
+      <div class="f-zoom"><button type="button" id="f-in" data-i18n-label="fIn1">+</button><button type="button" id="f-out" data-i18n-label="fOut1">−</button><button type="button" id="f-fit" data-i18n="fFit"></button></div></div>
+    <aside class="f-panel" id="f-panel" aria-live="polite"></aside>
+  </div>
+  <p class="f-count" id="f-count"></p>
+  <div class="f-key">
+    <p data-i18n="fKeyShape"></p><ul class="sq-key flat"><li><i class="key f-ring"></i><span data-i18n="fKeyName"></span></li><li><i class="key f-ag"></i><span data-i18n="agency"></span></li><li><i class="key f-far"></i><span data-i18n="fKeyFar"></span></li></ul>
+    <p data-i18n="fKeyKind"></p><ul class="sq-key flat"><li><i class="key" style="--c:var(--k-corp)"></i><span id="f-k-corp"></span></li><li><i class="key" style="--c:var(--k-local)"></i><span id="f-k-local"></span></li><li><i class="key" style="--c:var(--k-dept)"></i><span id="f-k-dept"></span></li><li><i class="key" style="--c:var(--k-other)"></i><span id="f-k-other"></span></li></ul>
+    <p data-i18n="fKeyWork"></p><ul class="sq-key flat"><li><i class="key done"></i><span data-i18n="fKeyDone"></span></li><li><i class="key open"></i><span data-i18n="fKeyOpen"></span></li></ul>
+    <p data-i18n="fKeySize"></p><svg id="f-sizes" height="76" role="img" data-i18n-label="fKeySize"></svg>
+  </div>
   <p class="note" data-i18n="fNote"></p>
 </div>
 <div data-page="seat" hidden><div id="seat"></div></div>
