@@ -13,11 +13,6 @@ const Follow = (() => {
 
   const seatName = (id) => nm(state.byId[id]);
   const href = (seat, kind, k) => `#follow?${new URLSearchParams({ seat, [kind]: k })}`;
-  // where a published question leads: to the name, or the work, it is about
-  function flagHref(f) {
-    const seat = f.ev.constituency_id;
-    return f.rule === "vendor_share" || f.rule === "same_day_cluster" ? href(seat, "name", f.ev.vendor) : f.rule === "work_cost_outlier" ? href(seat, "work", f.entity_id) : "";
-  }
 
   // ---------------------------------------------------------- the records as one network
   // one name = one vendor id in every seat, or one state corporation by our reading of its names
@@ -405,7 +400,7 @@ const Follow = (() => {
     opened = address;
     begin(seat, "p:" + k, work);
   }
-  return { open, href, flagHref, get now() { return G && { G, cam, left }; } };       // now: read by the browser checks
+  return { open, href, get now() { return G && { G, cam, left }; } };       // now: read by the browser checks
 })();
 // a browser that kept the page of an earlier release beside these newer files fetches the page again, once
 const renderFollow = () => {

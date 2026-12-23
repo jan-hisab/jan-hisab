@@ -249,10 +249,42 @@ def shared_unit(amounts, usual, max_ratio, max_items=200):
     return found
 
 
+# The description itself says why the cost cannot be compared with one ordinary work of its type:
+# it covers several items or places without saying how many, ...
+_SEVERAL = __import__("re").compile(
+    r"\b(?:all|various|different|several|multiple|many|every|each|sabhi|vibhinn?|alag[ -]alag)\b.{0,25}"
+    r"\b(?:blocks?|(?:gram\s*)?panchayats?|villages?|gaon|grams?|places?|wards?|locations?|schools?|areas?)\b"
+    r"|\b(?:tankers|tenkers|tenkars|tankars|benches|lights|poles|pumps|tricycles|tri-cycles|sheds|shelters|machines|computers|"
+    r"chairs|places|villages|panchayats|schools|blocks|wards|locations)\b"
+    r"|विभिन्न|अलग-अलग|सभी (?:ग्राम|गाँव|गांव|पंचायत|ब्लॉक|वार्ड)", __import__("re").I)
+# ... it only points to a list or letter that is not in the public record, ...
+_ELSEWHERE = __import__("re").compile(r"\b(?:as|refer|according)\b.{0,12}\b(?:at+a?ch|atech|enclos|list)|संलग्न", __import__("re").I)
+# ... or it gives the size of the building, which most works of the type do not.
+_SIZE = __import__("re").compile(r"\d+(?:\.\d+)?\s*(?:feet|foot|ft|m|mtr|met(?:er|re)s?)?\s*[x×*]\s*\d+(?:\.\d+)?\s*"
+                                 r"(?:feet|foot|ft|m|mtr|met(?:er|re)s?|sq)\b"
+                                 r"|\d{3,}\s*(?:sq\.?|square)\s*(?:feet|foot|ft|m|mtr|met(?:er|re)s?)\b", __import__("re").I)
+
+
+def explained_by_text(text) -> bool:
+    """True when the description says the work is large, or several works in one, or described elsewhere."""
+    return isinstance(text, str) and bool(_SEVERAL.search(text) or _ELSEWHERE.search(text) or _SIZE.search(text))
+
+
+def times_another(amount, others, max_items=50):
+    """(n, price) when an amount is exactly n times another work's, to the rupee; None otherwise. Prices that
+    are whole tens of thousands prove nothing, since many amounts are multiples of those."""
+    for u in sorted({round(o) for o in others if o and round(o) % 10000}, reverse=True):
+        n = round(amount / u)
+        if 2 <= n <= max_items and abs(amount - n * u) < .5:
+            return n, float(u)
+    return None
+
+
 def work_cost_outliers(w, cfg):
     """A work whose cost per item is far above the usual for its type. Quantities are read from the
     description where given; a cost that is an exact multiple of the usual price, or of a price that
-    other works of its type in the constituency share, is taken to be several items and not flagged."""
+    other works of its type in the constituency share, is taken to be several items and not flagged.
+    Nor is a work whose description explains its cost: several places, a stated size, or a list kept elsewhere."""
     import numpy as np
     d = w[w.sector.notna() & (w.sanctioned_amount > 0)].copy()
     d["sanctioned_amount"] = d.sanctioned_amount.astype(float)
@@ -286,6 +318,13 @@ def work_cost_outliers(w, cfg):
         if x.index.isin(cand.index).any():
             shared = shared_unit(x.sanctioned_amount, x["median"].iloc[0], cfg["min_ratio"])
             multiple = multiple | (d.index.isin(x.index) & d.sanctioned_amount.round().isin(shared))
+    multiple = multiple | (d.index.isin(cand.index) & d.title.map(explained_by_text))
+    # exactly n times another work of the type here: judge the price of one, not of all n together
+    d["times"] = np.nan
+    for i, r in d[d.index.isin(cand.index) & ~multiple].iterrows():
+        same = d[(d.constituency_id == r.constituency_id) & (d.sector == r.sector)].sanctioned_amount
+        if t := times_another(r.sanctioned_amount, same):
+            d.loc[i, ["times", "unit", "ratio"]] = t[0], t[1], t[1] / r["median"]
     lg = np.log(d.unit)
     mid = lg.groupby(d.sector).transform("median")
     mad = (lg - mid).abs().groupby(d.sector).transform("median")
@@ -297,16 +336,19 @@ def work_cost_outliers(w, cfg):
     for r in hit.itertuples():
         per = f" for {int(r.qty)} items ({inr(r.unit)} each)" if pd.notna(r.qty) else ""
         per_hi = f" ({int(r.qty)} नग, {inr(r.unit)} प्रति नग)" if pd.notna(r.qty) else ""
+        if pd.notna(r.times):
+            per = f", exactly {int(r.times)} times another work of this type here, which at {inr(r.unit)} is"
+            per_hi = f" (यहीं के इसी तरह के एक और कार्य का ठीक {int(r.times)} गुना, जो {inr(r.unit)} का है)"
         out.append(_flag(
             "work", r.id, "work_cost_outlier", "medium", r.ratio,
-            f"“{r.title}” was sanctioned {inr(r.sanctioned_amount)}{per}, {r.ratio:.0f}× the usual "
+            f"“{r.title}” was sanctioned {inr(r.sanctioned_amount)}{per}{' ' if pd.notna(r.times) else ', '}{r.ratio:.0f}× the usual "
             f"{inr(r.median)} for '{r.sector}' across {int(r.peers)} works in Madhya Pradesh. The record does not "
             "say what makes it so much larger, and may not give the quantity or specification, which can "
             "explain the difference. The estimate and what was delivered are worth a look.",
             f"“{r.title}” के लिए {inr(r.sanctioned_amount)}{per_hi} स्वीकृत हुए — मध्य प्रदेश के {int(r.peers)} "
             f"'{r.sector}' कार्यों की सामान्य लागत {inr(r.median)} का {r.ratio:.0f} गुना। रिकॉर्ड में इसका कारण "
             "नहीं लिखा है, और मात्रा या विवरण न होना भी अंतर का कारण हो सकता है। अनुमान और आपूर्ति देखना उपयोगी होगा।",
-            constituency_id=r.constituency_id, quantity=None if pd.isna(r.qty) else int(r.qty), unit_cost=r.unit,
+            constituency_id=r.constituency_id, quantity=int(r.qty) if pd.notna(r.qty) else int(r.times) if pd.notna(r.times) else None, unit_cost=r.unit,
             peer_median=r.median, peer_p10=r.p10, peer_p90=r.p90, peers=int(r.peers), source_url=r.source_url))
     return out
 

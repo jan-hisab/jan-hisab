@@ -1,12 +1,10 @@
-// Jan Hisab explorer: follow payments down to a single work.
+// Jan Hisab: one seat's full list of works, a single work, and finding a place by name.
 // Four views (flow, network, village map, every work) and the list below them share one filter, so
 // clicking anything narrows everything. Uses the helpers in app.js; d3-force only lays out the network.
 "use strict";
 
 const X = {
-  F: {}, view: "list", start: "type", sort: "big", shown: 15, seat: null, pcId: null,            // seat explorer
-  S: {}, sview: "flow", sstart: "type", oneCorp: true, min: 2500000,                              // state section
-  motion: false,
+  F: {}, view: "list", start: "type", sort: "big", shown: 15, seat: null, pcId: null, motion: false,
 };
 const KINDS = ["corp", "local", "dept", "other"], STAGES = ["done", "full", "part", "none", "rec"];
 // the two states in the money bar that cover more than one stage
@@ -17,7 +15,6 @@ const day = (d) => (d ? new Date(d).toLocaleDateString(t("months"), { day: "nume
 const tidy = (s) => String(s || "").replace(/_\d+$/, "").replace(/\s+/g, " ").trim();
 const group = (rows, key, val) => { const m = new Map(); rows.forEach((r) => { const k = key(r); m.set(k, (m.get(k) || 0) + val(r)); }); return m; };
 const act = (el, fn) => { el.addEventListener("click", fn); el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(e); } }); };
-const segHtml = (name, items, cur) => `<div class="seg" role="group">${items.map(([k, l]) => `<button type="button" data-${name}="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
 const legendHtml = (items) => `<div class="legend">${items.map(([l, c]) => `<span style="--c:${c}">${l}</span>`).join("")}</div>`;
 
 // ------------------------------------------------------------ flow diagram
@@ -163,72 +160,6 @@ function drawNetwork(el, nodes, links, H = 620) {
   });
 }
 
-// ------------------------------------------------------------ state-wide section
-async function loadFlow() {
-  const [f, n] = await Promise.all(["flow.json", "network.json"].map((x) => fetch(`data/${x}`).then((r) => r.json())));
-  state.flow = f.rows.map((r) => { const o = Object.fromEntries(f.cols.map((k, i) => [k, r[i]])); o.sector = typeName(f.sectors[o.sector]); return o; });
-  state.net = n;
-}
-const FLOW_FIELD = { type: "sector", seat: "seat", term: "tenure" };
-function renderState() {
-  const box = $("#state-flow");
-  if (!box) return;
-  const S = X.S;
-  box.innerHTML = `<div class="toolbar">${segHtml("sview", [["flow", t("vFlow")], ["net", t("vNet")]], X.sview)}<span id="s-tools" class="tools"></span></div>
-    <div id="s-chips"></div><div id="s-chart"></div><div id="s-after"></div>`;
-  box.querySelectorAll("[data-sview]").forEach((b) => b.addEventListener("click", () => { X.sview = b.dataset.sview; renderState(); }));
-  if (X.sview === "net") return stateNetwork(box);
-  const names = { sector: typeLabel, seat: (v) => nm(state.byId[v]), tenure: (v) => v, agency_kind: (v) => t("kinds")[v], payee_kind: (v) => t("kinds")[v], stage: (v) => t("stages")[v] };
-  const head = { agency_kind: t("colAgency"), payee_kind: t("colPayee"), stage: t("colStage"), sector: t("byType"), seat: t("bySeat"), tenure: t("byTerm") };
-  const rows = state.flow.filter((r) => Object.entries(S).every(([k, v]) => r[k] === v));
-  const sum = rows.reduce((a, r) => a + r.amount, 0), all = state.flow.reduce((a, r) => a + r.amount, 0);
-  const pick = (f) => (v) => { S[f] === v ? delete S[f] : (S[f] = v); renderState(); };
-  const f0 = FLOW_FIELD[X.sstart];
-  box.querySelector("#s-tools").innerHTML = `<label>${t("startFrom")} <select id="s-start">${[["type", t("byType")], ["seat", t("bySeat")], ["term", t("byTerm")]].map(([k, l]) => `<option value="${k}" ${k === X.sstart ? "selected" : ""}>${l}</option>`).join("")}</select></label> ${motionBtn()}`;
-  box.querySelector("#s-start").addEventListener("change", (e) => { X.sstart = e.target.value; renderState(); });
-  chips(box.querySelector("#s-chips"), Object.entries(S).map(([k, v]) => [k, head[k], names[k](v)]), `${amt(sum)} · ${pct(sum / all)} ${t("ofTotal")}`, (k) => { k ? delete S[k] : (X.S = {}); renderState(); });
-  drawFlow(box.querySelector("#s-chart"), rows.map((r) => ({ k: [r[f0], r.agency_kind, r.payee_kind, r.stage], v: r.amount, n: r.payments })), [
-    { title: head[f0], label: names[f0], color: () => "var(--dot)", top: X.sstart === "seat" ? 29 : 11, pick: pick(f0) },
-    { title: head.agency_kind, label: names.agency_kind, color: kindColor, tint: true, top: 4, order: KINDS, pick: pick("agency_kind") },
-    { title: head.payee_kind, label: names.payee_kind, color: kindColor, tint: true, top: 4, order: KINDS, pick: pick("payee_kind") },
-    { title: head.stage, label: names.stage, color: () => "var(--text-secondary)", top: 5, order: STAGES, pick: pick("stage") }]);
-  box.querySelector("#s-after").innerHTML = `<p class="muted sub-note">${t("kindNote")} ${t("dots")}</p>`;
-  wireMotion(box);
-}
-
-function stateNetwork(box) {
-  const N = state.net, corpName = (id) => (lang === "hi" ? N.corporations[id].name_hi : N.corporations[id].name);
-  const P = new Map(), L = new Map();
-  N.links.forEach(([p, seat, v, w]) => {
-    const i = N.payees[p], id = X.oneCorp && i.corp ? "corp:" + i.corp : p;
-    const o = P.get(id) || { id, name: id === p ? tidy(i.name) : corpName(i.corp), kind: i.kind, v: 0, w: 0, ids: new Set(), seats: new Map() };
-    o.v += v; o.w += w; o.ids.add(p); o.seats.set(seat, (o.seats.get(seat) || 0) + v); P.set(id, o);
-  });
-  const list = [...P.values()].filter((p) => p.v >= X.min).sort((a, b) => b.v - a.v);
-  const seats = new Map();
-  list.forEach((p) => p.seats.forEach((v, s) => { L.set(p.id + "|" + s, { source: p.id, target: s, v }); seats.set(s, (seats.get(s) || 0) + v); }));
-  box.querySelector("#s-tools").innerHTML = `<label class="chk"><input type="checkbox" id="onecorp" ${X.oneCorp ? "checked" : ""}> ${t("oneCorp")}</label>
-    <label>${t("minPaid")} <select id="netmin">${[1000000, 2500000, 10000000].map((v) => `<option value="${v}" ${v === X.min ? "selected" : ""}>${amt(v)}</option>`).join("")}</select></label>`;
-  box.querySelector("#onecorp").addEventListener("change", (e) => { X.oneCorp = e.target.checked; renderState(); });
-  box.querySelector("#netmin").addEventListener("change", (e) => { X.min = +e.target.value; renderState(); });
-  const shown = list.reduce((a, p) => a + p.v, 0);
-  box.querySelector("#s-chips").innerHTML = legendHtml([[t("bySeat"), "var(--text-primary)"], ...KINDS.map((k) => [t("kinds")[k], kindColor(k)])]);
-  const info = (p) => {
-    const rows = [...p.seats].sort((a, b) => b[1] - a[1]);
-    box.querySelector("#net-info").innerHTML = `<h4>${esc(p.name)}</h4><p class="muted sub-note">${t("kinds")[p.kind]} · ${amt(p.v)} · ${rows.length} ${rows.length === 1 ? t("seatN") : t("seatsN")}${p.ids.size > 1 ? ` · ${p.ids.size} ${t("names")}` : ""}</p>
-      <div class="chips">${rows.map(([s, v]) => `<button type="button" data-s="${s}">${esc(nm(state.byId[s]))} <span class="muted">${amt(v)}</span></button>`).join("")}</div>`;
-    box.querySelectorAll("#net-info [data-s]").forEach((b) => b.addEventListener("click", () => select(b.dataset.s, { payee: p.id })));
-  };
-  box.querySelector("#s-after").innerHTML = `<div id="net-info" class="net-info" aria-live="polite"><p class="muted">${t("pickNode")}</p></div>
-    <p class="muted sub-note">${t("netState")} ${t("covers")} ${pct(shown / N.total)} ${t("ofMoney")}</p>
-    <details class="table-view"><summary>${t("showTable")}</summary><div class="scroll"><table class="tbl"><thead><tr><th>${t("payee")}</th><th>${t("kind")}</th><th class="num">${t("seatsCol")}</th><th class="num">${t("total")}</th></tr></thead>
-    <tbody>${list.map((p) => `<tr><td>${esc(p.name)}</td><td>${t("kinds")[p.kind]}</td><td class="num">${p.seats.size}</td><td class="num">${rs(p.v)}</td></tr>`).join("")}</tbody></table></div></details>`;
-  drawNetwork(box.querySelector("#s-chart"), [
-    ...[...seats].map(([s, v]) => ({ id: s, name: nm(state.byId[s]), v: v * .35, color: "var(--text-primary)", label: true, strong: true, tip: `<strong>${esc(label(state.byId[s]))}</strong><br>${amt(v)}`, pick: () => select(s) })),
-    ...list.map((p, i) => ({ id: p.id, name: p.name, v: p.v, color: kindColor(p.kind), label: i < 14, tip: `<strong>${esc(p.name)}</strong><br>${amt(p.v)} · ${p.seats.size} ${p.seats.size === 1 ? t("seatN") : t("seatsN")}<br><span class="muted">${t("kinds")[p.kind]}</span>`, pick: () => info(p) })),
-  ], [...L.values()], innerWidth < 600 ? 520 : 680);
-}
-
 // ------------------------------------------------------------ filter chips
 function chips(el, items, right, drop) {
   el.innerHTML = `<div class="filters">${items.length ? `<span class="muted">${t("showing")}</span>${items.map(([k, l, v]) => `<button type="button" data-k="${esc(k)}" title="${t("clear")}"><span class="muted">${esc(l)}:</span> ${esc(short(String(v), 44))} ✕</button>`).join("")}
@@ -252,7 +183,7 @@ function prepSeat(d) {
     d.byId.get(p.work_id)?.pays.push(p);
   });
 }
-const payeeName = (k) => (k === "small" ? t("small") : k.startsWith("corp:") ? (state.net?.corporations[k.slice(5)]?.[lang === "hi" ? "name_hi" : "name"] || t("kinds").corp) : X.seat.payees.get(k)?.name || k);
+const payeeName = (k) => (k === "small" ? t("small") : k.startsWith("corp:") ? ((Look.data?.corps[k.slice(5)] || Object.values(state.net?.corporations[k.slice(5)] || {}))[lang === "hi" ? 1 : 0] || t("kinds").corp) : X.seat.payees.get(k)?.name || k);
 const placeKey = (w) => (!w.place ? "none" : w.place.village_id || "b:" + w.place.block);
 function placeName(w) {
   const p = w.place;
@@ -289,13 +220,15 @@ const setF = (k) => (v) => { X.F[k] === v ? delete X.F[k] : (X.F[k] = v); X.show
 
 // push: a new step for the Back button; otherwise the address is only updated
 function writeHash(work, push) {
+  if (state.page === "look") {                    // a work closed without a step to go back to: only its part of the address goes
+    const [id, q] = location.hash.split("?"), p = new URLSearchParams(q || ""); p.delete("work");
+    return history.replaceState(null, "", id + (p.toString() ? `?${p}` : ""));
+  }
   if (state.page !== "seat") return;
-  const q = new URLSearchParams(Object.entries(X.F).filter(([, v]) => v));
-  if (state.tab !== "summary" || q.toString()) q.set("tab", state.tab);
-  if (state.tab === "money" && X.view !== "list") q.set("view", X.view);
+  const q = new URLSearchParams([...Object.entries(X.F).filter(([, v]) => v), ["tab", "money"]]);
+  if (X.view !== "list") q.set("view", X.view);
   if (work) q.set("work", work);
-  const s = q.toString();
-  history[push ? "pushState" : "replaceState"](null, "", "#" + selected + (s ? "?" + s : ""));
+  history[push ? "pushState" : "replaceState"](null, "", `#${selected}?${q}`);
 }
 
 function renderExplore() {
@@ -451,7 +384,9 @@ function openWork(id, back) {
   $("#tooltip").hidden = true;
   const ev_ = [];
   if (w.recommended_on || w.estimated_cost) ev_.push({ d: w.recommended_on, l: t("hRec"), v: w.estimated_cost });
-  if (w.sanctioned_on || w.sanctioned_amount) ev_.push({ d: w.sanctioned_on, l: t("hSanc"), v: w.sanctioned_amount });
+  const cost = (X.seat.byWork[w.id] || []).find((f) => f.rule === "work_cost_outlier");
+  if (w.sanctioned_on || w.sanctioned_amount) ev_.push({ d: w.sanctioned_on, l: t("hSanc"), v: w.sanctioned_amount,
+    more: cost ? `<br><mark>${esc(t("L").times(Math.round(cost.score)))}</mark><br><small>${esc(t("L").usual(amt(cost.ev.peer_median), num(cost.ev.peers)))}${cost.ev.quantity > 1 ? ` ${esc(t("L").each(num(cost.ev.quantity), amt(cost.ev.unit_cost)))}` : ""} ${t("qExplain")} ${esc(t("qWhy").work_cost_outlier)}</small>` : "" });
   w.pays.forEach((p) => ev_.push({ d: p.paid_on, l: t("hPaid"), v: p.amount, p }));
   if (w.completed_on || w.stage === "done") ev_.push({ d: w.completed_on, l: t("hDone") });
   ev_.sort((a, b) => String(a.d || "9").localeCompare(String(b.d || "9")));
@@ -459,12 +394,12 @@ function openWork(id, back) {
   const items = ev_.map((e) => {
     const gap = prev && e.d ? Math.round((new Date(e.d) - new Date(prev)) / 864e5) : 0;
     if (e.d) prev = e.d;
-    return `<li class="${e.p ? "pay" : ""}"><span class="when">${day(e.d)}${gap > 0 ? `<small>${num(gap)} ${t("daysAfter")}</small>` : ""}</span><span><strong>${e.l}</strong>${e.v ? ` · ${rs(e.v)}` : ""}${e.p ? `<br><button type="button" class="linkish" data-pay="${esc(e.p.key)}" title="${t("allPayee")}">${esc(payeeName(e.p.key))}</button>` : ""}</span></li>`;
+    return `<li class="${e.p ? "pay" : ""}"><span class="when">${day(e.d)}${gap > 0 ? `<small>${num(gap)} ${t("daysAfter")}</small>` : ""}</span><span><strong>${e.l}</strong>${e.v ? ` · ${rs(e.v)}` : ""}${e.more || ""}${e.p ? `<br><button type="button" class="linkish" data-pay="${esc(e.p.key)}" title="${t("allPayee")}">${esc(payeeName(e.p.key))}</button>` : ""}</span></li>`;
   });
   const open_ = w.stage === "rec" ? t("hNotSanc") : !w.pays.length && w.stage !== "done" ? t("hNoPay") : w.stage !== "done" ? t("hNotDone") : "";
   if (open_) items.push(`<li class="open"><span class="when">${t("asOn")} ${day(state.meta.generated_at)}</span><span>${open_}</span></li>`);
   const share = w.sanctioned_amount ? (w.spent_amount || 0) / w.sanctioned_amount : null;
-  const flags = X.seat.byWork[w.id] || [], ag = [...new Set(w.pays.map((p) => p.agencyKey))], pl = w.place;
+  const flags = (X.seat.byWork[w.id] || []).filter((f) => f !== cost), ag = [...new Set(w.pays.map((p) => p.agencyKey))], pl = w.place;
   dlg.innerHTML = `<button type="button" class="x" aria-label="${t("close")}">✕</button>
     <p class="stage-tag"><i style="background:${stageColor(w.stage)}"></i>${t("stages")[w.stage]}</p><h3>${esc(w.title)}</h3><p class="muted">${esc(typeLabel(w.type))}${w.sector && typeLabel(w.type) !== w.type ? `<br><small>${t("officialType")}: ${esc(w.type)}</small>` : ""}</p>
     ${share != null ? `<div class="meter"><span style="width:${Math.min(100, 100 * share).toFixed(1)}%"></span></div><p class="sub-note"><strong>${rs(w.spent_amount || 0)}</strong> / ${rs(w.sanctioned_amount)} · ${pct(share)} ${t("ofSanc2")}</p>` : ""}
@@ -475,14 +410,18 @@ function openWork(id, back) {
     ${flags.length ? `<h4>${t("inFlags")}</h4>${flags.slice(0, 3).map((f) => `<div class="flag ${esc(f.severity)}"><strong>${esc(t("ruleTitle")[f.rule] || f.rule)}</strong><div class="why open">${esc((lang === "hi" && f.explanation_hi) || f.explanation)}</div><a href="${replyHref(f)}">${t("replyLink")}</a></div>`).join("")}` : ""}
     ${rtiHtml(w)}
     <p class="source">${t("source")}: <a href="https://mplads.mospi.gov.in/">eSAKSHI</a>. ${t("checkIt")} <button type="button" class="linkish" id="w-copy">${t("copy")}</button></p>`;
-  const go = (k, v) => { dlg.close(); if (!$("#explore")) return explore({ [k]: v }, "list"); X.F = { [k]: v }; X.shown = 15; renderExplore(); $("#explore").scrollIntoView({ block: "start" }); };
-  dlg.querySelector(".x").addEventListener("click", () => dlg.close());
+  const go = (k, v) => {
+    if (state.page === "look") { location.hash = k === "agency" ? `${X.pcId}?${new URLSearchParams({ agency: v, tab: "money" })}` : Look.href([{ d: "seat", v: X.pcId }, { d: k, v: k === "payee" ? Look.payeeKey(w.pays.find((p) => p.key === v)) : v }]); return; }
+    closeWork(); X.F = { [k]: v }; X.shown = 15; renderExplore(); $("#explore").scrollIntoView({ block: "start" });
+  };
+  dlg.querySelector(".x").addEventListener("click", leaveWork);
   dlg.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => go("payee", b.dataset.pay)));
   dlg.querySelectorAll("[data-ag]").forEach((b) => b.addEventListener("click", () => go("agency", b.dataset.ag)));
   dlg.querySelectorAll("[data-place]").forEach((b) => b.addEventListener("click", () => go("place", b.dataset.place)));
   dlg.querySelector("#w-copy").addEventListener("click", (e) => navigator.clipboard?.writeText(location.href).then(() => (e.target.textContent = t("copied"))));
   wireRti(dlg, w);
   if (!back) { writeHash(id, !dlg.open); dlg.dataset.step = "1"; } else { delete dlg.dataset.step; if (!location.hash.includes("work=")) writeHash(id); }
+  dlg.dataset.work = id;
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
 }
@@ -548,28 +487,13 @@ async function villageSearch(q) {
     return { p, s };
   }).filter((x) => x.s <= (long > 5 ? 5 : 4)).sort((a, b) => a.s - b.s || b.p.amount - a.p.amount).slice(0, 12).map((x) => x.p);
 }
-function wireVillage() {
-  const inp = $("#village"), out = $("#village-out");
-  let tm, seq = 0;
-  const run = async () => {
-    const q = inp.value.trim(), me = ++seq;
-    if (q.length < 2) { out.innerHTML = ""; return; }
-    if (!state.cons) return;
-    const ways = inLatin(q).map((x) => [x.toLowerCase(), soundKey(x)]);
-    const mps = new Set(q.length > 2 ? state.cAlloc.filter((a) => ways.some(([l]) => l.length > 2 && ` ${cleanName(a.representative).toLowerCase()}`.includes(` ${l}`))).map((a) => a.constituency_id) : []);
-    const seats = state.cons.filter((c) => { const n = c.name.toLowerCase(), sk = soundKey(c.name);
-      return mps.has(c.id) || (c.name_hi || "").startsWith(q) || ways.some(([l, k]) => n.startsWith(l) || (k.length > 2 && sk.startsWith(k)) || (k.length > 3 && editDistance(k, sk, 1) <= 1)); })
-      .sort((a, b) => (a.kind === "PC" ? 0 : 1) - (b.kind === "PC" ? 0 : 1)).slice(0, 4);
-    const hits = (await villageSearch(q).catch(() => [])).slice(0, 8);
-    if (me !== seq) return;
-    out.innerHTML = seats.map((c) => `<button type="button" data-seat="${c.id}"><strong>${esc(nm(c))}</strong> <span class="muted">${t(c.kind === "PC" ? "lokSabha" : "vidhanSabha")}</span><span class="r">${t("seatType")}</span></button>`).join("") + (hits.length ? hits.map((p, i) => `<button type="button" data-i="${i}"><strong>${esc(p.name)}</strong> <span class="muted">${p.tehsil ? esc(p.tehsil) + ", " : ""}${esc(p.district)}</span><span class="r">${num(p.works)} ${t("worksN")} · ${amt(p.amount)}</span></button>`).join("") : seats.length ? "" : `<p class="muted">${t("noVillage")} <button type="button" class="linkish" id="to-list">${t("useList")}</button></p>`);
-    out.querySelector("#to-list")?.addEventListener("click", () => $("#seat-list").focus());
-    out.querySelectorAll("button:not(#to-list)").forEach((b) => b.addEventListener("click", () => { const p = hits[+b.dataset.i]; out.innerHTML = ""; inp.value = ""; b.dataset.seat ? select(b.dataset.seat) : select(p.seat, { place: p.id }, "map"); }));
-  };
-  inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(run, 180); });
-  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); out.querySelector("button:not(#to-list)")?.click(); } if (e.key === "Escape") out.innerHTML = ""; });
+// Closing a work. dataset.work: the work that is open; dataset.step: opening it added a step to the browser's history.
+// The address decides: with a step to go back to, going back takes the work out of the address, and app.js then closes it.
+function closeWork() { const d = $("#work"); delete d.dataset.work; delete d.dataset.step; if (d.open) d.close(); }
+function leaveWork() {
+  const d = $("#work"), step = d.dataset.step;
+  delete d.dataset.step;
+  if (step) history.back(); else { closeWork(); writeHash(); }
 }
-wireVillage();
-// closed by the visitor: step back over the address its opening added. Closed by Back, the address has gone already.
-$("#work").addEventListener("close", (e) => { if (e.currentTarget.open) return; const step = e.currentTarget.dataset.step; delete e.currentTarget.dataset.step; if (!location.hash.includes("work=")) return; if (step) history.back(); else writeHash(); });
-$("#work").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$("#work").addEventListener("cancel", (e) => { e.preventDefault(); leaveWork(); });            // Escape, or a phone's back gesture
+$("#work").addEventListener("close", (e) => { if (!e.currentTarget.open && e.currentTarget.dataset.work) leaveWork(); });   // closed by the browser itself

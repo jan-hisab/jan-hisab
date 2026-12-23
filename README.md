@@ -76,19 +76,19 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 
 ## How the site is organised
 
-One question per section, one answer in words, one picture; details open on request.
+The visitor steers. The site opens with a search box and a few things to pick, and shows nothing else until something is picked.
 
-* **Home**: find your place, where all approved money in the state is now, and payments month by month.
-* **A seat** (`#MP-PC-10`): one square per approved work, what for, who was paid, the flow of payments, questions, how much is left, comparison.
-  Picking a kind of work or a name narrows the whole page to it.
-* **Follow payments** (`#follow`): a trail that starts with one name and its payments. Each pick adds the next step: who carried out the
-  work, who else was paid on its works, their payments, or the same name in another seat (by eSAKSHI's vendor id, or our grouping of
-  state corporations, and the page says which). What is already on screen never moves.
-* **All seats** (`#compare`, one measure on a map and as a list), **Questions** (`#flags`, the published flags, with what could explain each) and the state's spending (`#money`).
-* **The money bar** always adds up to 100% of approved money. Its three colours mean the same thing everywhere:
-  paid and marked complete, paid and not marked complete, approved and not paid yet.
-* **Files**: `strings.js` (all wording, English and Hindi), `story.js` (these pages), `pictures.js` (the home and seat pictures), `follow.js` (Follow payments), `explore.js` (list of works and charts),
-  `app.js` (loading, links between pages, shared helpers).
+* **Look up** (`#`, `#MP-PC-10`, `#look?kind=...&seat=MP-PC-10&by=stage`): one page for everything. Each pick (a seat, a place, a kind of work,
+  a name that was paid, a stage, a year, an MP's term) narrows the money and is added to the path at the top; `by` is how the rest is shown.
+  Picks can be made in any order, and Back undoes one. "Use my location" finds the seat on the visitor's own device; the position is not sent anywhere.
+* **Worth asking about** (`#flags`): names, seats and works with a question, in order of money or name, never of concern. A name opens with its
+  payments over time and its share beside everyone else's, and with what could explain it.
+* **One work** (`...&work=ID`): suggested, approved, paid and where it stands, with an RTI letter filled in.
+* **Compare seats** (`#compare`), a seat's **full list of works** with a village map, filters and CSV (`#MP-PC-10?tab=money`), and the **network of a name** (`#follow`).
+* **Colour**: Passbook blue everywhere. Orange means one thing only, that something is worth asking about, so do not use it for anything else.
+* **Files**: `strings.js` (all wording, English and Hindi), `look.js` (Look up and Worth asking about), `story.js` (Compare seats and a seat's page of works),
+  `explore.js` (the list of works, one work, place search), `follow.js` (the network), `app.js` (loading, addresses, shared helpers).
+* **Data** (`site/data/`): `look.json` (every approved work and payment, compact), `titles.json`, `asks.json` (the questions), `summary.json`, and one file per seat.
 
 ## Following the money
 

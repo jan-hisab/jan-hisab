@@ -213,6 +213,26 @@ def test_orders_of_different_sizes_at_one_price_are_not_flagged():
     assert ids(dear) == {"W402", "W403", "W405"}                            # the price itself is far above the usual
 
 
+def test_a_cost_the_description_explains_is_not_flagged():
+    import pandas as pd
+    for text in ("General workshed with toilets (125×80feet)", "concrete bench for all block in rewa",
+                 "supply of water Tankers to various Panchayats.", "Second Installments of solar street lights", "as par ateched",
+                 "GI Coated water tanker. Refer attached documents", "Fitting of Sitting RCC Benches in Public Places", "विभिन्न ग्रामों में शेड"):
+        assert anomalies.explained_by_text(text), text
+    for text in ("Open Gym", "High Mast 180 Watt with 16 Meter GI poll", "shed nirman khalghat narmada ghat", "Purchase of hospital equipment",
+                 "Establishment of Advance Physiotherapy Department, JA Hospital Letter Enclosed", "Construction of library room for public education", None):
+        assert not anomalies.explained_by_text(text), text
+
+    def work(i, amount, title="High mast"):
+        return dict(id=f"W{i}", constituency_id="MP-PC-10", title=title, sector="10.2 Lighting", sanctioned_amount=amount, source_url="x")
+    cfg = {"min_peers": 8, "min_ratio": 5, "min_amount": 1000000, "robust_z": 3.5, "multiple_tolerance": 0.0002}
+    usual = [work(i, 327000) for i in range(40)]
+    got = {f["entity_id"]: f for f in anomalies.work_cost_outliers(pd.DataFrame(usual + [work(50, 3613400), work(51, 18067000)]), cfg)}
+    assert set(got) == {"W50", "W51"} and round(got["W51"]["score"]) == round(got["W50"]["score"]) == 11   # five at one price, not 55 times
+    assert anomalies.times_another(18067000, [3613400, 327000]) == (5, 3613400.0)
+    assert anomalies.times_another(1500000, [500000]) is None                # round amounts prove nothing
+
+
 def test_no_question_for_a_seat_below_the_state_average():
     import pandas as pd
     rows = []
@@ -242,9 +262,24 @@ def test_export_writes_one_file_per_seat(con, tmp_path):
     assert len(seat["works"]) == summary["seats"]["MP-PC-10"]["works"] > 200
     assert seat["payments"] and all(f["evidence"]["constituency_id"] == "MP-PC-10" for f in seat["flags"])
     assert not (tmp_path / "works.json").exists()
-    m = json.loads((tmp_path / "months.json").read_text(encoding="utf-8"))
-    assert len(m["seats"]["MP-PC-10"]) == len(m["months"]) and m["months"] == sorted(set(m["months"]))
-    assert abs(sum(m["seats"]["MP-PC-10"]) - sum(p["amount"] for p in seat["payments"])) < len(m["months"])
+    # the page a visitor steers: every approved work and every payment, once
+    look, asks = (json.loads((tmp_path / f).read_text(encoding="utf-8")) for f in ("look.json", "asks.json"))
+    titles, w, p = json.loads((tmp_path / "titles.json").read_text(encoding="utf-8")), look["w"], look["p"]
+    ok = [x for x in seat["works"] if x["sanctioned_amount"]]
+    assert titles["id"] == [x["id"] for x in ok] and len({len(v) for v in w.values()}) == 1 == len({len(v) for v in p.values()})
+    assert sum(w["a"]) == sum(round(x["sanctioned_amount"]) for x in ok) and sum(w["n"]) == len(p["a"])
+    ids = {x["id"] for x in ok}
+    assert sum(p["a"]) == sum(round(x["amount"]) for x in seat["payments"] if x["work_id"] in ids)
+    assert sum(k[1] for k in summary["kinds"]) == sum(w["a"]) and len(asks) == len(seat["flags"])
+    keys = [r[0] for r in look["payees"]]
+    assert all(k in keys for f in asks for k in f["e"].get("payees", []))
+    # people paid small sums are counted together and not named
+    tot = {}
+    for x in seat["payments"]:
+        k = f"corp:{x['corp']}" if x["corp"] else str(x["vendor_id"] or f"n:{x['vendor_name']}")
+        tot[k] = tot.get(k, 0) + x["amount"]
+    small = {("corp:" + x["corp"]) if x["corp"] else str(x["vendor_id"] or f"n:{x['vendor_name']}") for x in seat["payments"] if x["payee_kind"] == "other"}
+    assert small and not [k for k in small if tot[k] < 100_000 and k in keys]
 
 
 def test_redaction():
@@ -292,14 +327,12 @@ def test_village_matching():
     assert g.locate("DHAR", "Water Tenkar", "MP AGRO", "MP AGRO") is None
 
 
-def test_flow_and_network_add_up(con, tmp_path):
+def test_network_adds_up(con, tmp_path):
     from janhisab import flows
     from janhisab.ingest import esakshi
     esakshi.import_works_exports(con, sorted((ROOT / "data" / "sources" / "esakshi").glob("*_rewa_1?ls_*.csv")))
     p = con.execute("SELECT * FROM payment").df()
     d = flows.payments(con.execute("SELECT * FROM work").df(), p)
-    f = flows.state_flow(d)
-    assert abs(sum(r[6] for r in f["rows"]) - p.amount.sum()) < len(f["rows"])     # rounding only
     n = flows.network(d, minimum=0)
     assert abs(sum(x[2] for x in n["links"]) - p.amount.sum()) < len(n["links"])
 

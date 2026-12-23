@@ -5,7 +5,7 @@
 // typeName: the official type without its number, the same in both languages (used in links). typeLabel: what visitors read.
 const typeName = (s) => (s || "Other").replace(/^\d+(\.\d+)*\s+/, "");
 const typeLabel = (n) => (n === "Other" ? t("noType") : WORK_TYPES[n]?.[lang === "hi" ? 1 : 0] || n);
-const PAGES = ["money", "compare", "flags", "follow"], TABS = ["summary", "money", "compare", "flags"];
+const PAGES = ["compare", "follow"];            // the pages beside "Look up" (look.js) and a seat's full list of works
 let lang = localStorage.getItem("jh-lang") || "en";
 let metric = "done";
 let selected = null;
@@ -20,7 +20,6 @@ const amt = (r) => (r == null || isNaN(r) ? "—" : Math.abs(r) >= 1e7 ? cr(r) :
 const rs = (r) => (r == null ? "—" : "₹" + Math.round(r).toLocaleString("en-IN"));
 const pct = (x) => (x == null ? "—" : `${Math.round(100 * x)}%`);
 const num = (n) => (n ?? 0).toLocaleString("en-IN");
-const SEV = { high: 0, medium: 1, info: 2 };
 const ev = (f) => (typeof f.evidence === "string" ? JSON.parse(f.evidence) : f.evidence || {});
 const nm = (c) => (c ? (lang === "hi" && c.name_hi ? c.name_hi : c.name) : "");
 
@@ -65,31 +64,27 @@ async function load() {
     return;
   }
   msg.hidden = true;
-  Object.values(state.summary.rules).forEach((r) => r.top.forEach((f) => (f.ev = ev(f))));
   state.seatCache = {};
   state.byId = Object.fromEntries(state.cons.map((c) => [c.id, c]));
   readHash();
   render();
-  const more = await Promise.all([get("mp_parliamentary.geojson"), get("months.json").catch(() => null)]).catch(() => null);
-  if (!more) return;
-  [state.pcGeo, state.months] = more;
-  if (state.page === "home") drawLapse(); else if (state.page === "compare") renderCompare();
+  Look.warm();                                 // so that the first pick answers at once
+  if (state.page === "look" && state.openWork) { Look.open(state.openWork); state.openWork = null; }
 }
 
-// #money, #compare, #flags, #follow: pages (follow.js reads the rest of its own address). #MP-PC-10: a seat's story (tab=compare or flags scrolls to that part).
-// #MP-PC-10?tab=money&view=map&payee=9318&work=... : the seat's list of works, a chart, filters and an open work
+// #look?..., #, #flags, #money and #MP-PC-10: the page a visitor steers, read by look.js. #compare, #follow: pages (follow.js reads its own address).
+// #MP-PC-10?tab=money&view=map&payee=9318&work=... : a seat's full list of works, a chart, filters and an open work
 function readHash() {
-  const [id, q] = location.hash.slice(1).split("?");
-  state.page = PAGES.includes(id) ? id : state.byId[id] ? "seat" : "home";
-  selected = state.page === "seat" ? id : null;
-  if (!selected) return;
-  const p = Object.fromEntries(new URLSearchParams(q || ""));
-  state.openWork = p.work;
-  const { tab, view } = p;
+  const [id, q] = location.hash.slice(1).split("?"), p = Object.fromEntries(new URLSearchParams(q || ""));
+  if (state.byId[id] && p.tab === "compare") return history.replaceState(null, "", "#compare"), readHash();
+  selected = null; state.openWork = p.work;
+  state.page = PAGES.includes(id) ? id : Look.read(id, q) ? "look" : "seat";
+  if (state.page !== "seat") return;
+  selected = id;
+  const { view } = p;
   ["work", "tab", "view"].forEach((k) => delete p[k]);
   X.F = p;
   X.view = ["flow", "net", "map", "all"].includes(view) ? view : "list";
-  state.tab = TABS.includes(tab) ? tab : q ? "money" : "summary";   // links from before the tabs carried filters only
 }
 
 function render() {
@@ -105,15 +100,14 @@ function render() {
 }
 
 // ------------------------------------------------------------ pages: only the open one is drawn
-function showPage() {
-  stopLapse();
-  const page = state.page;
+function showPage(user) {
+  const page = state.page, nav = page === "look" ? (Look.view === "ask" && Look.path() === "[]" ? "flags" : "look") : page;
   document.querySelectorAll("[data-page]").forEach((el) => (el.hidden = el.dataset.page !== page));
-  document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === nav ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   $("#tooltip").hidden = true;
-  const name = page === "seat" ? nm(state.byId[selected]) : page === "home" ? "" : t({ money: "moneyTitle", compare: "navCompare", flags: "navFlags", follow: "navFollow" }[page]);
+  const name = page === "seat" ? nm(state.byId[selected]) : page === "look" ? Look.title() : t({ compare: "navCompare", follow: "navFollow" }[page]);
   document.title = (name ? name + " · " : "") + "Jan Hisab · जन हिसाब";
-  ({ home: renderHome, money: renderMoney, compare: renderCompare, flags: renderFlags, seat: renderSeat, follow: renderFollow })[page]();
+  ({ look: () => Look.render(user), compare: renderCompare, seat: renderSeat, follow: renderFollow })[page]();
 }
 
 // ------------------------------------------------------------ map + ranking
@@ -178,7 +172,7 @@ function drawMonths(el, pays) {
   }));
 }
 
-// ------------------------------------------------------------ flags with mini charts
+// ------------------------------------------------------------ questions
 function replyHref(f) {
   const seat = state.byId[f.ev.constituency_id];
   const subject = `Reply / correction: ${f.rule} — ${seat ? label(seat) : ""} — ${f.entity_id}`;
@@ -190,40 +184,6 @@ function miniPair(rows) {
   const top = Math.max(...rows.map((r) => r[1] || 0), 1e-9) > 1 ? Math.max(...rows.map((r) => r[1])) : 1;
   return `<div class="mini">${rows.map(([lab, v, col]) => `<div class="pair"><span>${lab}</span>
     <span class="t"><span style="width:${((100 * (v || 0)) / top).toFixed(1)}%;background:${col}"></span></span><span class="num">${pct(v)}</span></div>`).join("")}</div>`;
-}
-
-function flagMini(f) {
-  const e = f.ev;
-  if (f.rule === "work_cost_outlier" && e.unit_cost && e.peer_p10 != null) {
-    const lo = Math.min(e.peer_p10, e.unit_cost) / 1.6, hi = Math.max(e.peer_p90, e.unit_cost) * 1.6;
-    const W = 300, x = (v) => 10 + ((W - 20) * Math.log(v / lo)) / Math.log(hi / lo);
-    const bx0 = x(e.peer_p10), bx1 = x(e.peer_p90), me = x(e.unit_cost), mid = (bx0 + bx1) / 2;
-    return `<div class="mini"><svg viewBox="0 0 ${W} 58" role="img" aria-label="${esc(t("thisWork"))} ${amt(e.unit_cost)}; ${esc(t("usual"))} ${amt(e.peer_p10)}–${amt(e.peer_p90)}">
-      <rect class="band" x="${bx0}" y="22" width="${Math.max(3, bx1 - bx0)}" height="12" rx="4"/>
-      <line class="med" x1="${x(e.peer_median)}" x2="${x(e.peer_median)}" y1="18" y2="38"/>
-      <text x="${Math.min(W - 4, Math.max(4, mid))}" y="52" text-anchor="${mid < 90 ? "start" : mid > W - 90 ? "end" : "middle"}">${t("usual")} ${amt(e.peer_p10)}–${amt(e.peer_p90)}</text>
-      <line class="med" x1="${me}" x2="${me}" y1="16" y2="28" style="stroke-dasharray:2 2"/>
-      <circle class="me" cx="${me}" cy="28" r="7"/>
-      <text class="strong" x="${Math.min(me, W - 4)}" y="11" text-anchor="${me > W - 90 ? "end" : me < 90 ? "start" : "middle"}">${t("thisWork")} ${amt(e.unit_cost)}${(e.quantity || 1) > 1 ? ` ${t("perItem")}` : ""} · ${Math.round(e.unit_cost / e.peer_median)}×</text>
-    </svg></div>`;
-  }
-  if ((f.rule === "paid_not_completed" || f.rule === "stalled_work") && e.share != null)
-    return miniPair([[t("thisSeat"), e.share, "var(--serious)"], [t("stateAvg"), e.state_share, "var(--dot)"]]);
-  if (f.rule === "vendor_share" && e.total)
-    return miniPair([[`<span title="${esc(e.vendor)}">${esc(e.vendor)}</span>`, e.amount / e.total, "var(--series-2)"]]);
-  if (f.rule === "same_day_cluster") {
-    const days = (e.days || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    const mx = Math.max(...days.map((d) => d.works), 1), W = 300, bw = Math.min(34, (W - 8) / Math.max(days.length, 1) - 4);
-    const cols = days.map((d, i) => {
-      const h = Math.max(2, (44 * d.works) / mx), x0 = 4 + i * (bw + 4), r = Math.min(4, h / 2, bw / 2);
-      return `<path d="M${x0},62 v${-(h - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${h - r} z" fill="var(--series-2)"><title>${esc(d.date)}: ${d.works} ${t("worksN")}, ${amt(d.total)}</title></path>
-        <text class="strong" x="${x0 + bw / 2}" y="${58 - h}" text-anchor="middle">${d.works}</text>`
-        + (days.length <= 6 ? `<text x="${x0 + bw / 2}" y="76" text-anchor="middle">${new Date(d.date).toLocaleDateString(t("months"), { day: "numeric", month: "short" })}</text>` : "");
-    }).join("");
-    return `<div class="mini"><div class="chips facts"><span>${num((e.works || []).length)} ${t("worksN")}</span><span>${amt(e.total)}</span><span>${esc(typeLabel(typeName(e.sector)))}</span></div>
-      <svg viewBox="0 0 ${W} 80" role="img" aria-label="${days.map((d) => `${d.date}: ${d.works}`).join(", ")}">${cols}</svg></div>`;
-  }
-  return "";
 }
 
 // ------------------------------------------------------------ tooltip
@@ -254,8 +214,21 @@ addEventListener("resize", () => {
 const withoutWork = (url) => { const [id, q] = (url.split("#")[1] || "").split("?"), p = new URLSearchParams(q || ""), work = p.get("work"); p.delete("work"); p.sort(); return { page: `${id}?${p}`, work }; };
 addEventListener("hashchange", (e) => {
   if (!state.byId) return;
-  const a = withoutWork(e.oldURL), b = withoutWork(e.newURL);
-  if (state.page === "seat" && a.page === b.page && a.work !== b.work && X.seat) { if (b.work) openWork(b.work, true); else if ($("#work").open) $("#work").close(); return; }
-  if ($("#work").open) $("#work").close(); readHash(); scrollTo(0, 0); showPage();
+  const a = withoutWork(e.oldURL), b = withoutWork(e.newURL), was = state.page, path = Look.path();
+  if (a.page === b.page && a.work !== b.work && (was === "look" || (was === "seat" && X.seat))) {
+    if (!b.work) closeWork(); else if (was === "look") Look.open(b.work, true); else openWork(b.work, true);
+    return;
+  }
+  closeWork();
+  readHash();
+  // another way of showing the same things leaves the page where it is; a new step starts at the top
+  const same = was === "look" && state.page === "look" && Look.path() === path;
+  if (!same) scrollTo(0, 0);
+  showPage(same ? "view" : "step");
+  if (state.page === "look" && state.openWork) { Look.open(state.openWork); state.openWork = null; }
 });
-addEventListener("DOMContentLoaded", load);
+// a browser that kept the page of an earlier release beside these newer files fetches the page again, once
+addEventListener("DOMContentLoaded", () => {
+  if (typeof Look !== "undefined") { sessionStorage.removeItem("jh-page"); return load(); }
+  if (!sessionStorage.getItem("jh-page")) { sessionStorage.setItem("jh-page", "1"); location.reload(); }
+});
