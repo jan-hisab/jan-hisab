@@ -407,18 +407,27 @@ def overpaid_works(w, cfg):
             for r in d.itertuples()]
 
 
+def with_payee(pay):
+    """Add 'payee': who was paid, told apart by eSAKSHI's vendor number, because different people can share a name.
+    A state corporation has many numbers and stays one payee under each spelling of its name."""
+    from .flows import classify
+    ids = pay.vendor_id if "vendor_id" in pay else [None] * len(pay)
+    names = {n: classify(n)[1] for n in pay.vendor_name.dropna().unique()}
+    return pay.assign(payee=["" if names.get(n) or not isinstance(i, str) else i for n, i in zip(pay.vendor_name, ids)])
+
+
 def payment_clusters(w, pay, cfg):
     """Large batches of works of one kind paid to one vendor on the same day. One flag per
     constituency, vendor and type of work, listing every such day."""
     if pay.empty:
         return []
-    d = pay.merge(w[["id", "sector"]], left_on="work_id", right_on="id", suffixes=("", "_w"))
-    days = (d.groupby(["constituency_id", "vendor_name", "sector", "paid_on"])
+    d = with_payee(pay).merge(w[["id", "sector"]], left_on="work_id", right_on="id", suffixes=("", "_w"))
+    days = (d.groupby(["constituency_id", "vendor_name", "payee", "sector", "paid_on"])
              .agg(works=("work_id", "nunique"), total=("amount", "sum"), ids=("work_id", lambda x: sorted(set(x))),
                   src=("source_url", "first")).reset_index())
     days = days[(days.works >= cfg["min_works"]) & (days.total >= cfg["min_total"])]
     out = []
-    for (cid, vendor, sector), g in days.groupby(["constituency_id", "vendor_name", "sector"]):
+    for (cid, vendor, payee, sector), g in days.groupby(["constituency_id", "vendor_name", "payee", "sector"]):
         ids = sorted({i for day in g.ids for i in day})     # a work paid on two of the days is still one work
         n, total = len(ids), g.total.sum()
         g = g.sort_values("total", ascending=False)
@@ -428,14 +437,14 @@ def payment_clusters(w, pay, cfg):
         when_hi = (f"{top.paid_on} को" if len(g) == 1 else f"{len(g)} दिनों में (सबसे बड़ा: {top.paid_on}, "
                    f"{int(top.works)} कार्य, {inr(top.total)})")
         out.append(_flag(
-            "payment_cluster", f"{cid}|{vendor}|{sector}", "same_day_cluster", "info", n,
+            "payment_cluster", f"{cid}|{vendor}|{sector}" + (f"|{payee}" if payee else ""), "same_day_cluster", "info", n,
             f"{vendor} (as named in eSAKSHI) was paid {inr(total)} for {n} separate ‘{sector}’ works in same-day "
             f"batches {when}. Bulk supply to many villages can be normal; delivery to each place can be confirmed "
             "from the asset register or on the ground.",
             f"{vendor} (ई-साक्षी में दर्ज नाम) को ‘{sector}’ के {n} अलग-अलग कार्यों के लिए एक ही दिन के बैचों में "
             f"{inr(total)} मिले, {when_hi}। कई गाँवों में थोक आपूर्ति सामान्य हो सकती है; हर जगह आपूर्ति की पुष्टि "
             "परिसंपत्ति रजिस्टर से या ज़मीन पर की जा सकती है।",
-            constituency_id=cid, vendor=vendor, sector=sector, total=total,
+            constituency_id=cid, vendor=vendor, vendor_id=payee or None, sector=sector, total=total,
             days=[{"date": str(r.paid_on), "works": int(r.works), "total": r.total} for r in g.itertuples()],
             works=ids, source_url=top.src))
     return out
@@ -445,21 +454,21 @@ def vendor_share(pay, cfg):
     if pay.empty:
         return []
     out = []
-    for (cid, scheme), g in pay.groupby(["constituency_id", "scheme"]):
+    for (cid, scheme), g in with_payee(pay).groupby(["constituency_id", "scheme"]):
         total = g.amount.sum()
-        by = g.groupby("vendor_name").agg(amount=("amount", "sum"), n=("amount", "size"))
-        for vendor, r in by.iterrows():
+        by = g.groupby(["vendor_name", "payee"]).agg(amount=("amount", "sum"), n=("amount", "size"))
+        for (vendor, payee), r in by.iterrows():
             share = r.amount / total
             if share >= cfg["min_share"] and r.n >= cfg["min_payments"]:
                 out.append(_flag(
-                    "vendor", f"{cid}|{scheme}|{vendor}", "vendor_share", "info", share,
+                    "vendor", f"{cid}|{scheme}|{vendor}" + (f"|{payee}" if payee else ""), "vendor_share", "info", share,
                     f"{vendor} (as named in eSAKSHI) received {share:.0%} of all {scheme} payments in this "
                     f"constituency ({inr(r.amount)} in {int(r.n)} payments out of {inr(total)}). A large share is not "
                     "wrong in itself. Vendors are chosen by the implementing agency, and the record does not show how.",
                     f"इस क्षेत्र में {scheme} के कुल भुगतान का {share:.0%} {vendor} (ई-साक्षी में दर्ज नाम) को मिला "
                     f"({inr(total)} में से {inr(r.amount)}, {int(r.n)} भुगतान)। बड़ा हिस्सा अपने आप में ग़लत नहीं। "
                     "विक्रेता का चयन क्रियान्वयन एजेंसी करती है; रिकॉर्ड में चयन का तरीका नहीं है।",
-                    constituency_id=cid, vendor=vendor, amount=r.amount, payments=int(r.n), total=total,
+                    constituency_id=cid, vendor=vendor, vendor_id=payee or None, amount=r.amount, payments=int(r.n), total=total,
                     source_url=g.source_url.iloc[0]))
     return out
 
@@ -478,7 +487,7 @@ def seat_metrics(w, pay, cfg, today: date) -> dict:
 
     def one(key, ww, pp, a, b, c, d):
         sanc = ww[ww.sanctioned_amount > 0]
-        vend = pp.groupby("vendor_name").amount.sum().sort_values(ascending=False)
+        vend = with_payee(pp).groupby(["vendor_name", "payee"]).amount.sum().sort_values(ascending=False)
         paid = float(pp.amount.sum())
         out[key] = {
             "recommended": float(ww.estimated_cost.fillna(0).sum()), "recommended_n": int(ww.estimated_cost.notna().sum()),
@@ -488,7 +497,7 @@ def seat_metrics(w, pay, cfg, today: date) -> dict:
             "completed_n": int(ww.status.fillna("").str.lower().isin(DONE).sum()),
             "pnc_n": int(len(b)), "pnc_base": int(len(a)), "pnc_share": len(b) / len(a) if len(a) else None,
             "stuck_n": int(len(d)), "stuck_base": int(len(c)), "stuck_share": len(d) / len(c) if len(c) else None,
-            "top_vendor": vend.index[0] if len(vend) else None,
+            "top_vendor": vend.index[0][0] if len(vend) else None,
             "top_vendor_share": float(vend.iloc[0] / paid) if paid else None,
         }
     one("_state", w, pay, pold, pnc, sold, stuck)

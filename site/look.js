@@ -48,6 +48,9 @@ const Look = (() => {
   const SHORT = /^(CEO|CMO|DEO|EE|MP|M\.P\.|SE|RES|PHE|GP|JP|ITI|IDA|UADD)$/;
   const nice = (s) => (s !== s.toUpperCase() ? s : s.split(" ").map((w) => (SHORT.test(w) || (!/[AEIOUY]/.test(w) && !/^(LTD|PVT|SMT|DR|SHRI|MR|MRS|KM)\.?$/.test(w)) ? w : w[0] + w.slice(1).toLowerCase())).join(" "));
   const payee = (k) => { if (k === "small") return t("small"); const p = D.payees[D.byKey.get(k)]; return !p ? k : p[3] ? D.corps[p[3]][lang === "hi" ? 1 : 0] : nice(p[1]); };
+  // others in the record with exactly this name: perhaps the same payee, perhaps not
+  const plain = (s) => s.toUpperCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const namesakes = (k) => { const p = D.payees[D.byKey.get(k)]; return !p || p[3] || k === "small" ? [] : D.payees.filter((q, i) => i && q !== p && !q[3] && plain(q[1]) === plain(p[1])).map((q) => q[0]).filter((x) => /^\d+$/.test(x)); };
   const kindOf = (k) => D.payees[D.byKey.get(k)]?.[2] || "other";
   const placeRow = (v) => D.places.find((p) => p[0] === v), placeOf = (p) => (p ? (p[2] ? `${p[1]} (${t("block")})` : p[1]) : "");
   const mpOf = (seat, term) => cleanName(state.cAlloc.find((a) => a.constituency_id === seat && a.financial_year === `cumulative ${term}th Lok Sabha`)?.representative);
@@ -113,8 +116,12 @@ const Look = (() => {
     const paidTo = at("payee"), sum = ready ? sumOf(steps, ws) : 0, paid = ready ? ws.reduce((a, i) => a + paidOn(i), 0) : 0;
     return `<section class="field lk-top"><div><ol class="lk-trail">${trail}</ol>
       <div class="lk-now"><h2 class="lk-title" tabindex="-1" id="lk-h">${ready ? esc(name(last)) : t("loading")}</h2><a class="lk-x" href="${esc(href(steps.slice(0, -1)))}">${L().remove} <span aria-hidden="true">×</span></a>
-        ${ready ? `<p class="lk-sum">${amt(sum)}</p><p>${paidTo ? L().paidFor(num(ws.length)) : L().approved(num(ws.length), amt(paid))}</p>` : ""}</div>
+        ${ready ? `<p class="lk-sum">${amt(sum)}</p><p>${paidTo ? L().paidFor(num(ws.length)) : L().approved(num(ws.length), amt(paid))}</p>${last.d === "payee" ? whoLine(last.v) : ""}` : ""}</div>
       </div><div>${find}${seat && ready ? mps(seat) : ""}</div></section>`;
+  }
+  function whoLine(k) {
+    const same = namesakes(k);
+    return k === "small" ? "" : `<p class="lk-who">${esc([L().kind1[kindOf(k)], /^\d+$/.test(k) ? L().vendorNo(k) : ""].filter(Boolean).join(" · "))}${same.length ? `<br>${esc(L().sameName(same.join(", ")))}` : ""}</p>`;
   }
   function mps(seat) {
     const who = (s) => s.toLowerCase().replace(/\b(shri|smt|dr|km|kumari)\b/g, "").replace(/[^a-z]/g, ""), a = mpOf(seat, 17), b = mpOf(seat, 18);
@@ -254,12 +261,13 @@ const Look = (() => {
     const keys = [...m.keys()].sort(), months = [], [y0] = keys[0].split("-").map(Number), end = keys[keys.length - 1];
     for (let y = y0, q = 1; ; q === 12 ? (y++, q = 1) : q++) { const x = `${y}-${String(q).padStart(2, "0")}`; if (months.length || x >= keys[0] || q === 1) months.push(x); if (x >= end) break; }
     while (months.length < 12) { const [y, q] = months[months.length - 1].split("-").map(Number); months.push(q === 12 ? `${y + 1}-01` : `${y}-${String(q + 1).padStart(2, "0")}`); }
-    const W = 640, H = 170, b = W / months.length, mx = Math.max(...[...m.values()].map(([a, h]) => a + h)), Y = (v) => (v / mx) * (H - 34), peak = keys.reduce((a, x) => (m.get(x)[1] > m.get(a)[1] ? x : a)), pi = months.indexOf(peak), right = pi * b < W * .6;
+    const W = 640, H = 170, b = W / months.length, mx = Math.max(...[...m.values()].map(([a, h]) => a + h)), Y = (v) => (v / mx) * (H - 34), peak = keys.reduce((a, x) => (m.get(x)[1] > m.get(a)[1] ? x : a)), pi = months.indexOf(peak);
     const label = (x) => new Date(`${x}-01T00:00`).toLocaleDateString(t("months"), { month: "long", year: "numeric" });
+    const says = `${label(peak)}: ${L().nPays(num(m.get(peak)[1]))}`, right = (pi + 1) * b + 8 + says.length * (innerWidth <= 620 ? 13.5 : 9) < W;   // beside the tallest bar, on the side with room
     return `<svg class="lk-time" viewBox="0 0 ${W} ${H + 24}" role="img" aria-label="${esc(keys.map((x) => `${label(x)}: ${m.get(x)[0] + m.get(x)[1]}`).join(", "))}"><line x1="0" x2="${W}" y1="${H}" y2="${H}"/>${months.map((x, i) => {
       const [a, h] = m.get(x) || [0, 0], w = Math.min(26, Math.max(2, b - 3)), X0 = i * b + (b - w) / 2, yh = Y(h), ya = a ? Math.max(2, Y(a)) : 0;
       return `${h ? `<rect class="hot" x="${X0.toFixed(1)}" y="${(H - yh).toFixed(1)}" width="${w.toFixed(1)}" height="${yh.toFixed(1)}" rx="2"/>` : ""}${a ? `<rect x="${X0.toFixed(1)}" y="${(H - yh - ya - (h ? 2 : 0)).toFixed(1)}" width="${w.toFixed(1)}" height="${ya.toFixed(1)}" rx="2"/>` : ""}${x.endsWith("-01") ? `<text x="${(i * b).toFixed(1)}" y="${H + 20}">${x.slice(0, 4)}</text>` : ""}`; }).join("")}
-      <text class="b" x="${(right ? (pi + 1) * b + 8 : pi * b - 8).toFixed(1)}" y="${(H - Y(m.get(peak)[1] + m.get(peak)[0]) + 14).toFixed(1)}" text-anchor="${right ? "start" : "end"}">${esc(label(peak))}: ${esc(L().nPays(num(m.get(peak)[1])))}</text></svg>`;
+      <text class="b" x="${(right ? (pi + 1) * b + 8 : pi * b - 8).toFixed(1)}" y="${(H - Y(m.get(peak)[1] + m.get(peak)[0]) + 14).toFixed(1)}" text-anchor="${right ? "start" : "end"}">${esc(says)}</text></svg>`;
   }
   function shareQ(k, seat, f) {
     const s = D.seats.indexOf(seat), m = new Map();

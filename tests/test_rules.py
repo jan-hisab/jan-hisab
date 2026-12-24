@@ -233,6 +233,24 @@ def test_a_cost_the_description_explains_is_not_flagged():
     assert anomalies.times_another(1500000, [500000]) is None                # round amounts prove nothing
 
 
+def test_people_who_share_a_name_are_told_apart():
+    import pandas as pd
+    pay = lambda i, vid, amount, name="RAM KUMAR": dict(work_id=f"W{i}", constituency_id="MP-PC-15", scheme="MPLADS", vendor_name=name, vendor_id=vid,
+                                                        amount=amount, paid_on=date(2025, 1, 1), source_url="x")
+    rows = [pay(i, "100", 90000) for i in range(30)] + [pay(100 + i, "200", 90000) for i in range(6)] + [pay(200 + i, str(300 + i), 90000, f"FIRM {i}") for i in range(20)]
+    p = pd.DataFrame(rows)
+    (f,) = anomalies.vendor_share(p, {"min_share": 0.25, "min_payments": 5})
+    assert '"100"' in str(f["evidence"]).replace("'", '"')                   # not the other Ram Kumar
+    w = pd.DataFrame([dict(id=r["work_id"], sector="1.1 Roads") for r in rows])
+    (c,) = anomalies.payment_clusters(w, p, {"min_works": 20, "min_total": 1000000})
+    assert '"100"' in str(c["evidence"]).replace("'", '"')
+    # 19 works for one and 6 for the other are not 25 for one person
+    assert anomalies.payment_clusters(w, p[(p.vendor_id != "100") | (p.index < 19)], {"min_works": 20, "min_total": 1000000}) == []
+    # a state corporation keeps being one payee, whatever its numbers
+    agro = pd.DataFrame([pay(i, str(i), 90000, "M P  AGRO DHAR") for i in range(8)])
+    assert len(anomalies.vendor_share(agro, {"min_share": 0.25, "min_payments": 5})) == 1
+
+
 def test_no_question_for_a_seat_below_the_state_average():
     import pandas as pd
     rows = []

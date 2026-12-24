@@ -231,7 +231,7 @@ class Look:
         for f in flags:
             e = {k: v for k, v in f["evidence"].items() if k not in ("works", "source_url")}
             if e.get("vendor"):
-                e["payees"] = sorted({self._key(p) for p in pays if p["vendor_name"] == e["vendor"]})
+                e["payees"] = sorted({self._key(p) for p in pays if p["vendor_name"] == e["vendor"] and e.get("vendor_id") in (None, str(p["vendor_id"]))})
             elif f["entity_type"] == "work":
                 e["payees"] = sorted({k for k, _ in by_work.get(f["entity_id"], [])})
             if "works" in f["evidence"]:
