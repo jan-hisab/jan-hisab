@@ -68,20 +68,6 @@ def payments(w: pd.DataFrame, pay: pd.DataFrame) -> pd.DataFrame:
     return d
 
 
-def state_flow(d: pd.DataFrame) -> dict:
-    """Payment totals by seat x type x term x agency kind x payee kind x stage, as compact rows."""
-    g = (d.fillna({"sector": "Other", "tenure": ""})
-          .groupby(["constituency_id", "sector", "tenure", "agency_kind", "payee_kind", "stage"])
-          .amount.agg(["sum", "size"]).reset_index())
-    sectors = sorted(g.sector.unique())
-    ix = {s: i for i, s in enumerate(sectors)}
-    return {"sectors": sectors,
-            "cols": ["seat", "sector", "tenure", "agency_kind", "payee_kind", "stage", "amount", "payments"],
-            "rows": [[r.constituency_id, ix[r.sector], r.tenure, r.agency_kind, r.payee_kind, r.stage,
-                      round(r.sum_), int(r.size_)]
-                     for r in g.rename(columns={"sum": "sum_", "size": "size_"}).itertuples()]}
-
-
 def network(d: pd.DataFrame, minimum: float = NETWORK_MIN) -> dict:
     """Seats and the payees paid from them. Payees are told apart by eSAKSHI's vendor id, not by
     name, because many vendors share a name. State corporations always stay in: they appear under

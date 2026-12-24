@@ -136,7 +136,10 @@ def test_payment_rules(con):
                        + [dict(scheme="MPLADS", work_id="W9", constituency_id="MP-PC-10", vendor_name="Other",
                                paid_on=date(2024, 1, 5), amount=150000.0, source_url="x")])
     pcfg = {"min_paid_share": 0.95, "months": 12, "min_works": 5}
-    pnc = anomalies.paid_not_completed(w, pay, pcfg, date(2026, 1, 1))
+    # another constituency whose works are all complete, so that this one is above the state average
+    w2 = pd.concat([w, pd.DataFrame([dict(work(20 + i, 300000, 300000, "work completed"), constituency_id="MP-PC-01") for i in range(6)])])
+    pay2 = pd.concat([pay, pd.DataFrame([dict(work_id=f"W{20 + i}", constituency_id="MP-PC-01", paid_on=date(2024, 1, 5), amount=300000.0) for i in range(6)])])
+    pnc = anomalies.paid_not_completed(w2, pay2, pcfg, date(2026, 1, 1))
     assert len(pnc) == 1 and len(json.loads(pnc[0]["evidence"])["works"]) == 7   # one summary per constituency
     assert pnc[0]["explanation_hi"]
     assert anomalies.paid_not_completed(w, pay, pcfg, date(2024, 6, 1)) == []
@@ -190,6 +193,81 @@ def test_works_rules():
     assert len(st) == 1 and st[0]["entity_id"] == "MP-PC-10|MPLADS|stalled_work" and st[0]["severity"] == "medium"
 
 
+def test_orders_of_different_sizes_at_one_price_are_not_flagged():
+    import pandas as pd
+
+    def work(i, amount, cid="MP-PC-04"):
+        return dict(id=f"W{i}", constituency_id=cid, title="Water tanker", sector="9.12 Tankers", sanctioned_amount=amount,
+                    source_url="x")
+    cfg = {"min_peers": 8, "min_ratio": 5, "min_amount": 1000000, "robust_z": 3.5, "multiple_tolerance": 0.0002}
+    usual = [work(i, 163424, "MP-PC-01") for i in range(40)]
+    ids = lambda rows: {f["entity_id"] for f in anomalies.work_cost_outliers(pd.DataFrame(usual + rows), cfg)}
+    orders = [work(100 + n, 304055 * n) for n in (88, 35, 14)]
+    odd = work(200, 9999877)
+    assert ids(orders + [odd]) == {"W200"}
+    assert ids(orders[:2]) == {"W188", "W135"}                              # two amounts could be chance
+    assert ids(orders[:2] + [work(114, 304055 * 14, "MP-PC-05")]) == {"W188", "W135", "W114"}   # not one constituency
+    round_ones = [work(300 + n, 500000 * n) for n in (4, 7, 9)]
+    assert ids(round_ones) == {"W304", "W307", "W309"}                      # round amounts prove nothing
+    dear = [work(400 + n, 2000003 * n) for n in (2, 3, 5)]
+    assert ids(dear) == {"W402", "W403", "W405"}                            # the price itself is far above the usual
+
+
+def test_a_cost_the_description_explains_is_not_flagged():
+    import pandas as pd
+    for text in ("General workshed with toilets (125×80feet)", "concrete bench for all block in rewa",
+                 "supply of water Tankers to various Panchayats.", "Second Installments of solar street lights", "as par ateched",
+                 "GI Coated water tanker. Refer attached documents", "Fitting of Sitting RCC Benches in Public Places", "विभिन्न ग्रामों में शेड"):
+        assert anomalies.explained_by_text(text), text
+    for text in ("Open Gym", "High Mast 180 Watt with 16 Meter GI poll", "shed nirman khalghat narmada ghat", "Purchase of hospital equipment",
+                 "Establishment of Advance Physiotherapy Department, JA Hospital Letter Enclosed", "Construction of library room for public education", None):
+        assert not anomalies.explained_by_text(text), text
+
+    def work(i, amount, title="High mast"):
+        return dict(id=f"W{i}", constituency_id="MP-PC-10", title=title, sector="10.2 Lighting", sanctioned_amount=amount, source_url="x")
+    cfg = {"min_peers": 8, "min_ratio": 5, "min_amount": 1000000, "robust_z": 3.5, "multiple_tolerance": 0.0002}
+    usual = [work(i, 327000) for i in range(40)]
+    got = {f["entity_id"]: f for f in anomalies.work_cost_outliers(pd.DataFrame(usual + [work(50, 3613400), work(51, 18067000)]), cfg)}
+    assert set(got) == {"W50", "W51"} and round(got["W51"]["score"]) == round(got["W50"]["score"]) == 11   # five at one price, not 55 times
+    assert anomalies.times_another(18067000, [3613400, 327000]) == (5, 3613400.0)
+    assert anomalies.times_another(1500000, [500000]) is None                # round amounts prove nothing
+
+
+def test_people_who_share_a_name_are_told_apart():
+    import pandas as pd
+    pay = lambda i, vid, amount, name="RAM KUMAR": dict(work_id=f"W{i}", constituency_id="MP-PC-15", scheme="MPLADS", vendor_name=name, vendor_id=vid,
+                                                        amount=amount, paid_on=date(2025, 1, 1), source_url="x")
+    rows = [pay(i, "100", 90000) for i in range(30)] + [pay(100 + i, "200", 90000) for i in range(6)] + [pay(200 + i, str(300 + i), 90000, f"FIRM {i}") for i in range(20)]
+    p = pd.DataFrame(rows)
+    (f,) = anomalies.vendor_share(p, {"min_share": 0.25, "min_payments": 5})
+    assert '"100"' in str(f["evidence"]).replace("'", '"')                   # not the other Ram Kumar
+    w = pd.DataFrame([dict(id=r["work_id"], sector="1.1 Roads") for r in rows])
+    (c,) = anomalies.payment_clusters(w, p, {"min_works": 20, "min_total": 1000000})
+    assert '"100"' in str(c["evidence"]).replace("'", '"')
+    # 19 works for one and 6 for the other are not 25 for one person
+    assert anomalies.payment_clusters(w, p[(p.vendor_id != "100") | (p.index < 19)], {"min_works": 20, "min_total": 1000000}) == []
+    # a state corporation keeps being one payee, whatever its numbers
+    agro = pd.DataFrame([pay(i, str(i), 90000, "M P  AGRO DHAR") for i in range(8)])
+    assert len(anomalies.vendor_share(agro, {"min_share": 0.25, "min_payments": 5})) == 1
+
+
+def test_no_question_for_a_seat_below_the_state_average():
+    import pandas as pd
+    rows = []
+    for cid, bad, n in (("MP-PC-01", 6, 60), ("MP-PC-02", 30, 60)):         # 10% and 50%; the state is at 30%
+        rows += [dict(id=f"{cid}-{i}", scheme="MPLADS", constituency_id=cid, title="Road", sector="1.1 Roads", sanctioned_amount=100000,
+                      spent_amount=0 if i < bad else 100000, status="sanction" if i < bad else "work completed",
+                      sanctioned_on=date(2023, 1, 1), source_url="x") for i in range(n)]
+    st = anomalies.stalled_works(pd.DataFrame(rows), {"months": 24, "max_paid_share": .5, "min_works": 5}, date(2026, 1, 1))
+    assert [f["constituency_id"] if "constituency_id" in f else f["entity_id"][:8] for f in st] == ["MP-PC-02"]
+    for r in rows:
+        r["status"] = "sanction" if r["spent_amount"] == 0 else "work completed"
+        r["spent_amount"] = 100000
+    pay = pd.DataFrame([dict(work_id=r["id"], paid_on=date(2023, 6, 1), amount=100000) for r in rows])
+    pn = anomalies.paid_not_completed(pd.DataFrame(rows), pay, {"min_paid_share": .95, "months": 12, "min_works": 5}, date(2026, 1, 1))
+    assert [f["entity_id"][:8] for f in pn] == ["MP-PC-02"]
+
+
 def test_export_writes_one_file_per_seat(con, tmp_path):
     from janhisab.cli import export
     from janhisab.ingest import esakshi
@@ -202,9 +280,24 @@ def test_export_writes_one_file_per_seat(con, tmp_path):
     assert len(seat["works"]) == summary["seats"]["MP-PC-10"]["works"] > 200
     assert seat["payments"] and all(f["evidence"]["constituency_id"] == "MP-PC-10" for f in seat["flags"])
     assert not (tmp_path / "works.json").exists()
-    m = json.loads((tmp_path / "months.json").read_text(encoding="utf-8"))
-    assert len(m["seats"]["MP-PC-10"]) == len(m["months"]) and m["months"] == sorted(set(m["months"]))
-    assert abs(sum(m["seats"]["MP-PC-10"]) - sum(p["amount"] for p in seat["payments"])) < len(m["months"])
+    # the page a visitor steers: every approved work and every payment, once
+    look, asks = (json.loads((tmp_path / f).read_text(encoding="utf-8")) for f in ("look.json", "asks.json"))
+    titles, w, p = json.loads((tmp_path / "titles.json").read_text(encoding="utf-8")), look["w"], look["p"]
+    ok = [x for x in seat["works"] if x["sanctioned_amount"]]
+    assert titles["id"] == [x["id"] for x in ok] and len({len(v) for v in w.values()}) == 1 == len({len(v) for v in p.values()})
+    assert sum(w["a"]) == sum(round(x["sanctioned_amount"]) for x in ok) and sum(w["n"]) == len(p["a"])
+    ids = {x["id"] for x in ok}
+    assert sum(p["a"]) == sum(round(x["amount"]) for x in seat["payments"] if x["work_id"] in ids)
+    assert sum(k[1] for k in summary["kinds"]) == sum(w["a"]) and len(asks) == len(seat["flags"])
+    keys = [r[0] for r in look["payees"]]
+    assert all(k in keys for f in asks for k in f["e"].get("payees", []))
+    # people paid small sums are counted together and not named
+    tot = {}
+    for x in seat["payments"]:
+        k = f"corp:{x['corp']}" if x["corp"] else str(x["vendor_id"] or f"n:{x['vendor_name']}")
+        tot[k] = tot.get(k, 0) + x["amount"]
+    small = {("corp:" + x["corp"]) if x["corp"] else str(x["vendor_id"] or f"n:{x['vendor_name']}") for x in seat["payments"] if x["payee_kind"] == "other"}
+    assert small and not [k for k in small if tot[k] < 100_000 and k in keys]
 
 
 def test_redaction():
@@ -252,14 +345,12 @@ def test_village_matching():
     assert g.locate("DHAR", "Water Tenkar", "MP AGRO", "MP AGRO") is None
 
 
-def test_flow_and_network_add_up(con, tmp_path):
+def test_network_adds_up(con, tmp_path):
     from janhisab import flows
     from janhisab.ingest import esakshi
     esakshi.import_works_exports(con, sorted((ROOT / "data" / "sources" / "esakshi").glob("*_rewa_1?ls_*.csv")))
     p = con.execute("SELECT * FROM payment").df()
     d = flows.payments(con.execute("SELECT * FROM work").df(), p)
-    f = flows.state_flow(d)
-    assert abs(sum(r[6] for r in f["rows"]) - p.amount.sum()) < len(f["rows"])     # rounding only
     n = flows.network(d, minimum=0)
     assert abs(sum(x[2] for x in n["links"]) - p.amount.sum()) < len(n["links"])
 

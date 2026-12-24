@@ -43,13 +43,13 @@
     "min_amount": 1000000,
     "robust_z": 3.5,
     "multiple_tolerance": 0.02,
-    "_note": "Cost per item (quantity read from the description where given) against the state median for the same type of work. Exact multiples of the usual price are treated as several items."
+    "_note": "Cost per item (quantity read from the description where given) against the state median for the same type of work. Exact multiples of the usual price, or of a price that at least three works of the type in the constituency share, are treated as several items."
   },
   "paid_not_completed": {
     "min_paid_share": 0.95,
     "months": 12,
     "min_works": 5,
-    "_note": "eSAKSHI: sanctioned works are generally to be completed within one year. One summary per constituency."
+    "_note": "eSAKSHI: sanctioned works are generally to be completed within one year. One summary per constituency, only where its share is above the state's."
   },
   "overpaid_work": {
     "tolerance": 0.01,

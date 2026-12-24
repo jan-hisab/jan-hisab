@@ -175,14 +175,14 @@ def _stuck_sets(w, cfg, today):
 
 def stalled_works(w, cfg, today: date):
     """Works sanctioned long ago on which little money has moved. Reported once per constituency,
-    compared with the state, because delay is usually a district-wide pattern, not one work's."""
+    and only where the share is above the state's, because delay is usually a district-wide pattern, not one work's."""
     old, stuck = _stuck_sets(w, cfg, today)
     state_share = len(stuck) / len(old) if len(old) else 0
     out = []
     for cid, g in stuck.groupby("constituency_id"):
         base = (old.constituency_id == cid).sum()
         share = len(g) / base
-        if len(g) < cfg["min_works"]:
+        if len(g) < cfg["min_works"] or share <= state_share:
             continue
         unpaid = int((g.spent_amount.fillna(0) == 0).sum())
         m = cfg["months"]
@@ -233,10 +233,58 @@ def quantity(text) -> int | None:
     return None
 
 
+def shared_unit(amounts, usual, max_ratio, max_items=200):
+    """Amounts (of one type of work in one constituency) that look like orders of different sizes at one price:
+    {amount: price per item}. Three different amounts must be whole multiples of one price, to the rupee. Round
+    prices and amounts prove nothing, since any two round amounts share one, and are left out."""
+    amounts = sorted({int(round(a)) for a in amounts if a > 0 and round(a) % 1000 and abs(a - round(a)) < .01})
+    found = {}
+    for a in amounts:
+        for n in range(2, max_items + 1):
+            u, rest = divmod(a, n)
+            if rest or u % 1000 == 0 or not usual / 5 <= u < usual * max_ratio:
+                continue
+            if sum(1 for b in amounts if b % u == 0 and b // u <= max_items) >= 3:
+                found[a] = u                     # n goes up, so the last one found is the lowest price
+    return found
+
+
+# The description itself says why the cost cannot be compared with one ordinary work of its type:
+# it covers several items or places without saying how many, ...
+_SEVERAL = __import__("re").compile(
+    r"\b(?:all|various|different|several|multiple|many|every|each|sabhi|vibhinn?|alag[ -]alag)\b.{0,25}"
+    r"\b(?:blocks?|(?:gram\s*)?panchayats?|villages?|gaon|grams?|places?|wards?|locations?|schools?|areas?)\b"
+    r"|\b(?:tankers|tenkers|tenkars|tankars|benches|lights|poles|pumps|tricycles|tri-cycles|sheds|shelters|machines|computers|"
+    r"chairs|places|villages|panchayats|schools|blocks|wards|locations)\b"
+    r"|विभिन्न|अलग-अलग|सभी (?:ग्राम|गाँव|गांव|पंचायत|ब्लॉक|वार्ड)", __import__("re").I)
+# ... it only points to a list or letter that is not in the public record, ...
+_ELSEWHERE = __import__("re").compile(r"\b(?:as|refer|according)\b.{0,12}\b(?:at+a?ch|atech|enclos|list)|संलग्न", __import__("re").I)
+# ... or it gives the size of the building, which most works of the type do not.
+_SIZE = __import__("re").compile(r"\d+(?:\.\d+)?\s*(?:feet|foot|ft|m|mtr|met(?:er|re)s?)?\s*[x×*]\s*\d+(?:\.\d+)?\s*"
+                                 r"(?:feet|foot|ft|m|mtr|met(?:er|re)s?|sq)\b"
+                                 r"|\d{3,}\s*(?:sq\.?|square)\s*(?:feet|foot|ft|m|mtr|met(?:er|re)s?)\b", __import__("re").I)
+
+
+def explained_by_text(text) -> bool:
+    """True when the description says the work is large, or several works in one, or described elsewhere."""
+    return isinstance(text, str) and bool(_SEVERAL.search(text) or _ELSEWHERE.search(text) or _SIZE.search(text))
+
+
+def times_another(amount, others, max_items=50):
+    """(n, price) when an amount is exactly n times another work's, to the rupee; None otherwise. Prices that
+    are whole tens of thousands prove nothing, since many amounts are multiples of those."""
+    for u in sorted({round(o) for o in others if o and round(o) % 10000}, reverse=True):
+        n = round(amount / u)
+        if 2 <= n <= max_items and abs(amount - n * u) < .5:
+            return n, float(u)
+    return None
+
+
 def work_cost_outliers(w, cfg):
     """A work whose cost per item is far above the usual for its type. Quantities are read from the
-    description where given; a cost that is an exact multiple of the usual price is taken to be
-    several items and not flagged."""
+    description where given; a cost that is an exact multiple of the usual price, or of a price that
+    other works of its type in the constituency share, is taken to be several items and not flagged.
+    Nor is a work whose description explains its cost: several places, a stated size, or a list kept elsewhere."""
     import numpy as np
     d = w[w.sector.notna() & (w.sanctioned_amount > 0)].copy()
     d["sanctioned_amount"] = d.sanctioned_amount.astype(float)
@@ -264,6 +312,19 @@ def work_cost_outliers(w, cfg):
         return False
     cand = d[d.qty.isna() & (k >= cfg["min_ratio"]) & (d.sanctioned_amount >= cfg["min_amount"]) & ~multiple]
     multiple = multiple | d.index.isin([i for i, r in cand.iterrows() if batch(r)])
+    # ... or one of several orders of different sizes at one price in the same constituency (88, 80 and 35
+    # tankers at Rs 3,04,055), as long as that price itself is not far above the usual
+    for _, x in d[d.qty.isna()].groupby(["constituency_id", "sector"]):
+        if x.index.isin(cand.index).any():
+            shared = shared_unit(x.sanctioned_amount, x["median"].iloc[0], cfg["min_ratio"])
+            multiple = multiple | (d.index.isin(x.index) & d.sanctioned_amount.round().isin(shared))
+    multiple = multiple | (d.index.isin(cand.index) & d.title.map(explained_by_text))
+    # exactly n times another work of the type here: judge the price of one, not of all n together
+    d["times"] = np.nan
+    for i, r in d[d.index.isin(cand.index) & ~multiple].iterrows():
+        same = d[(d.constituency_id == r.constituency_id) & (d.sector == r.sector)].sanctioned_amount
+        if t := times_another(r.sanctioned_amount, same):
+            d.loc[i, ["times", "unit", "ratio"]] = t[0], t[1], t[1] / r["median"]
     lg = np.log(d.unit)
     mid = lg.groupby(d.sector).transform("median")
     mad = (lg - mid).abs().groupby(d.sector).transform("median")
@@ -275,16 +336,19 @@ def work_cost_outliers(w, cfg):
     for r in hit.itertuples():
         per = f" for {int(r.qty)} items ({inr(r.unit)} each)" if pd.notna(r.qty) else ""
         per_hi = f" ({int(r.qty)} नग, {inr(r.unit)} प्रति नग)" if pd.notna(r.qty) else ""
+        if pd.notna(r.times):
+            per = f", exactly {int(r.times)} times another work of this type here, which at {inr(r.unit)} is"
+            per_hi = f" (यहीं के इसी तरह के एक और कार्य का ठीक {int(r.times)} गुना, जो {inr(r.unit)} का है)"
         out.append(_flag(
             "work", r.id, "work_cost_outlier", "medium", r.ratio,
-            f"“{r.title}” was sanctioned {inr(r.sanctioned_amount)}{per}, {r.ratio:.0f}× the usual "
+            f"“{r.title}” was sanctioned {inr(r.sanctioned_amount)}{per}{' ' if pd.notna(r.times) else ', '}{r.ratio:.0f}× the usual "
             f"{inr(r.median)} for '{r.sector}' across {int(r.peers)} works in Madhya Pradesh. The record does not "
             "say what makes it so much larger, and may not give the quantity or specification, which can "
             "explain the difference. The estimate and what was delivered are worth a look.",
             f"“{r.title}” के लिए {inr(r.sanctioned_amount)}{per_hi} स्वीकृत हुए — मध्य प्रदेश के {int(r.peers)} "
             f"'{r.sector}' कार्यों की सामान्य लागत {inr(r.median)} का {r.ratio:.0f} गुना। रिकॉर्ड में इसका कारण "
             "नहीं लिखा है, और मात्रा या विवरण न होना भी अंतर का कारण हो सकता है। अनुमान और आपूर्ति देखना उपयोगी होगा।",
-            constituency_id=r.constituency_id, quantity=None if pd.isna(r.qty) else int(r.qty), unit_cost=r.unit,
+            constituency_id=r.constituency_id, quantity=int(r.qty) if pd.notna(r.qty) else int(r.times) if pd.notna(r.times) else None, unit_cost=r.unit,
             peer_median=r.median, peer_p10=r.p10, peer_p90=r.p90, peers=int(r.peers), source_url=r.source_url))
     return out
 
@@ -300,7 +364,7 @@ def _pnc_sets(w, pay, cfg, today):
 
 def paid_not_completed(w, pay, cfg, today: date):
     """Works paid (almost) in full long ago whose official status still says they are not finished.
-    Reported once per constituency and compared with the state."""
+    Reported once per constituency, and only where the share is above the state's."""
     if pay.empty:
         return []
     paid, d = _pnc_sets(w, pay, cfg, today)
@@ -309,7 +373,7 @@ def paid_not_completed(w, pay, cfg, today: date):
     for (cid, scheme), g in d.groupby(["constituency_id", "scheme"]):
         base = (paid.constituency_id == cid).sum()
         share = len(g) / base
-        if len(g) < cfg["min_works"]:
+        if len(g) < cfg["min_works"] or share <= state_share:
             continue
         oldest = g.last_paid.min().date()
         m = cfg["months"]
@@ -343,18 +407,27 @@ def overpaid_works(w, cfg):
             for r in d.itertuples()]
 
 
+def with_payee(pay):
+    """Add 'payee': who was paid, told apart by eSAKSHI's vendor number, because different people can share a name.
+    A state corporation has many numbers and stays one payee under each spelling of its name."""
+    from .flows import classify
+    ids = pay.vendor_id if "vendor_id" in pay else [None] * len(pay)
+    names = {n: classify(n)[1] for n in pay.vendor_name.dropna().unique()}
+    return pay.assign(payee=["" if names.get(n) or not isinstance(i, str) else i for n, i in zip(pay.vendor_name, ids)])
+
+
 def payment_clusters(w, pay, cfg):
     """Large batches of works of one kind paid to one vendor on the same day. One flag per
     constituency, vendor and type of work, listing every such day."""
     if pay.empty:
         return []
-    d = pay.merge(w[["id", "sector"]], left_on="work_id", right_on="id", suffixes=("", "_w"))
-    days = (d.groupby(["constituency_id", "vendor_name", "sector", "paid_on"])
+    d = with_payee(pay).merge(w[["id", "sector"]], left_on="work_id", right_on="id", suffixes=("", "_w"))
+    days = (d.groupby(["constituency_id", "vendor_name", "payee", "sector", "paid_on"])
              .agg(works=("work_id", "nunique"), total=("amount", "sum"), ids=("work_id", lambda x: sorted(set(x))),
                   src=("source_url", "first")).reset_index())
     days = days[(days.works >= cfg["min_works"]) & (days.total >= cfg["min_total"])]
     out = []
-    for (cid, vendor, sector), g in days.groupby(["constituency_id", "vendor_name", "sector"]):
+    for (cid, vendor, payee, sector), g in days.groupby(["constituency_id", "vendor_name", "payee", "sector"]):
         ids = sorted({i for day in g.ids for i in day})     # a work paid on two of the days is still one work
         n, total = len(ids), g.total.sum()
         g = g.sort_values("total", ascending=False)
@@ -364,14 +437,14 @@ def payment_clusters(w, pay, cfg):
         when_hi = (f"{top.paid_on} को" if len(g) == 1 else f"{len(g)} दिनों में (सबसे बड़ा: {top.paid_on}, "
                    f"{int(top.works)} कार्य, {inr(top.total)})")
         out.append(_flag(
-            "payment_cluster", f"{cid}|{vendor}|{sector}", "same_day_cluster", "info", n,
+            "payment_cluster", f"{cid}|{vendor}|{sector}" + (f"|{payee}" if payee else ""), "same_day_cluster", "info", n,
             f"{vendor} (as named in eSAKSHI) was paid {inr(total)} for {n} separate ‘{sector}’ works in same-day "
             f"batches {when}. Bulk supply to many villages can be normal; delivery to each place can be confirmed "
             "from the asset register or on the ground.",
             f"{vendor} (ई-साक्षी में दर्ज नाम) को ‘{sector}’ के {n} अलग-अलग कार्यों के लिए एक ही दिन के बैचों में "
             f"{inr(total)} मिले, {when_hi}। कई गाँवों में थोक आपूर्ति सामान्य हो सकती है; हर जगह आपूर्ति की पुष्टि "
             "परिसंपत्ति रजिस्टर से या ज़मीन पर की जा सकती है।",
-            constituency_id=cid, vendor=vendor, sector=sector, total=total,
+            constituency_id=cid, vendor=vendor, vendor_id=payee or None, sector=sector, total=total,
             days=[{"date": str(r.paid_on), "works": int(r.works), "total": r.total} for r in g.itertuples()],
             works=ids, source_url=top.src))
     return out
@@ -381,21 +454,21 @@ def vendor_share(pay, cfg):
     if pay.empty:
         return []
     out = []
-    for (cid, scheme), g in pay.groupby(["constituency_id", "scheme"]):
+    for (cid, scheme), g in with_payee(pay).groupby(["constituency_id", "scheme"]):
         total = g.amount.sum()
-        by = g.groupby("vendor_name").agg(amount=("amount", "sum"), n=("amount", "size"))
-        for vendor, r in by.iterrows():
+        by = g.groupby(["vendor_name", "payee"]).agg(amount=("amount", "sum"), n=("amount", "size"))
+        for (vendor, payee), r in by.iterrows():
             share = r.amount / total
             if share >= cfg["min_share"] and r.n >= cfg["min_payments"]:
                 out.append(_flag(
-                    "vendor", f"{cid}|{scheme}|{vendor}", "vendor_share", "info", share,
+                    "vendor", f"{cid}|{scheme}|{vendor}" + (f"|{payee}" if payee else ""), "vendor_share", "info", share,
                     f"{vendor} (as named in eSAKSHI) received {share:.0%} of all {scheme} payments in this "
                     f"constituency ({inr(r.amount)} in {int(r.n)} payments out of {inr(total)}). A large share is not "
                     "wrong in itself. Vendors are chosen by the implementing agency, and the record does not show how.",
                     f"इस क्षेत्र में {scheme} के कुल भुगतान का {share:.0%} {vendor} (ई-साक्षी में दर्ज नाम) को मिला "
                     f"({inr(total)} में से {inr(r.amount)}, {int(r.n)} भुगतान)। बड़ा हिस्सा अपने आप में ग़लत नहीं। "
                     "विक्रेता का चयन क्रियान्वयन एजेंसी करती है; रिकॉर्ड में चयन का तरीका नहीं है।",
-                    constituency_id=cid, vendor=vendor, amount=r.amount, payments=int(r.n), total=total,
+                    constituency_id=cid, vendor=vendor, vendor_id=payee or None, amount=r.amount, payments=int(r.n), total=total,
                     source_url=g.source_url.iloc[0]))
     return out
 
@@ -414,7 +487,7 @@ def seat_metrics(w, pay, cfg, today: date) -> dict:
 
     def one(key, ww, pp, a, b, c, d):
         sanc = ww[ww.sanctioned_amount > 0]
-        vend = pp.groupby("vendor_name").amount.sum().sort_values(ascending=False)
+        vend = with_payee(pp).groupby(["vendor_name", "payee"]).amount.sum().sort_values(ascending=False)
         paid = float(pp.amount.sum())
         out[key] = {
             "recommended": float(ww.estimated_cost.fillna(0).sum()), "recommended_n": int(ww.estimated_cost.notna().sum()),
@@ -424,7 +497,7 @@ def seat_metrics(w, pay, cfg, today: date) -> dict:
             "completed_n": int(ww.status.fillna("").str.lower().isin(DONE).sum()),
             "pnc_n": int(len(b)), "pnc_base": int(len(a)), "pnc_share": len(b) / len(a) if len(a) else None,
             "stuck_n": int(len(d)), "stuck_base": int(len(c)), "stuck_share": len(d) / len(c) if len(c) else None,
-            "top_vendor": vend.index[0] if len(vend) else None,
+            "top_vendor": vend.index[0][0] if len(vend) else None,
             "top_vendor_share": float(vend.iloc[0] / paid) if paid else None,
         }
     one("_state", w, pay, pold, pnc, sold, stuck)

@@ -7,6 +7,11 @@
 <meta name="description" content="Where public money goes in every Madhya Pradesh constituency, and patterns in the official records worth a closer look. Free, open data, open source.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="preload" href="data/constituencies.json" as="fetch" crossorigin>
+<link rel="preload" href="data/summary.json" as="fetch" crossorigin>
+<link rel="preload" href="data/meta.json" as="fetch" crossorigin>
+<link rel="preload" href="data/allocations.json" as="fetch" crossorigin>
+<meta name="theme-color" content="#123a63">
 </head>
 <body>
 <header class="top">
@@ -18,41 +23,19 @@
     </div>
   </div>
   <nav class="wrap nav" id="nav" aria-label="Pages">
-    <a href="#" data-nav="home" data-i18n="navHome">Home</a>
-    <a href="#compare" data-nav="compare" data-i18n="navCompare">All seats</a>
-    <a href="#flags" data-nav="flags" data-i18n="navFlags">Questions</a>
-    <a href="#follow" data-nav="follow" data-i18n="navFollow">Follow payments</a>
+    <a href="#" data-nav="look" data-i18n="navHome">Look up</a>
+    <a href="#flags" data-nav="flags" data-i18n="navFlags">Worth asking about</a>
+    <a href="#compare" data-nav="compare" data-i18n="navCompare">Compare seats</a>
     <a href="about.html" data-i18n="aboutLink">How it works</a>
   </nav>
 </header>
 
 <main class="wrap">
 
-<div data-page="home">
-  <section class="field hero">
-    <div class="hero-top">
-      <div><h2 class="title big" data-i18n="homeTitle">Where did your MP's development money go?</h2><p class="lead" data-i18n="homeLead"></p></div>
-      <div>
-        <div class="village"><label for="village" data-i18n="findTitle">Find your place</label>
-          <input type="search" id="village" autocomplete="off" data-i18n-placeholder="findPh" placeholder="Village, town or constituency">
-          <div id="village-out" class="village-out" aria-live="polite"></div></div>
-        <p class="pickline"><label for="seat-list" data-i18n="listLabel">Or choose from the list</label> <select id="seat-list"></select></p>
-      </div>
-    </div>
-    <div class="river"><div id="river-pic"></div><ul id="river-ends"></ul></div>
-    <div class="river-foot"><p class="note" id="river-note"></p><button type="button" class="btn" id="river-again" data-i18n="replay">Replay</button></div>
-  </section>
-  <section class="band" id="home-how"></section>
-  <section class="band lapse" id="home-lapse" hidden>
-    <div><h3 class="h-big" data-i18n="lapseT"></h3><p class="sum" id="lapse-sum"></p><p class="muted" id="lapse-when"></p>
-      <div class="cols" id="lapse-cols"></div>
-      <div class="ctl"><button type="button" class="btn main" id="lapse-play"></button><input type="range" id="lapse-month" min="0" data-i18n-label="monthL"></div></div>
-    <div><div class="map seatmap" id="lapse-map"></div><div class="scale" id="lapse-scale"></div><p class="note" data-i18n="lapseMap"></p></div>
-  </section>
-  <section class="field band" id="home-next"></section>
-</div>
+<div class="load-msg" id="load-msg" role="status"><span>Loading… · लोड हो रहा है…</span></div>
 
-<div data-page="money" class="column" hidden></div>
+<div data-page="look"><div id="look"></div></div>
+
 <div data-page="compare" hidden>
   <h2 class="title big" data-i18n="compareTitle">All 29 seats</h2>
   <div class="pills" id="metric" role="group" data-i18n-label="showLabel"></div>
@@ -62,13 +45,6 @@
     <div class="cmp-map"><div class="map seatmap" id="map"></div><div class="scale" id="scale"></div></div>
     <ol class="rank" id="rank"></ol>
   </div>
-</div>
-<div data-page="flags" hidden>
-  <h2 class="title big" data-i18n="flagsTitle">Questions worth asking</h2>
-  <p class="lead" id="flags-answer"></p>
-  <p class="note" data-i18n-html="flagsSub"></p>
-  <p class="pickline narrow"><label for="flags-seat" data-i18n="qYourSeat"></label> <select id="flags-seat"></select></p>
-  <div id="flags"></div>
 </div>
 <div data-page="follow" hidden>
   <h2 class="title big" data-i18n="fTitle">Follow the payments</h2>
@@ -106,8 +82,8 @@
 <script src="app.js"></script>
 <script src="vendor/d3-force.min.js"></script>
 <script src="explore.js"></script>
-<script src="pictures.js"></script>
 <script src="follow.js"></script>
 <script src="story.js"></script>
+<script src="look.js"></script>
 </body>
 </html>

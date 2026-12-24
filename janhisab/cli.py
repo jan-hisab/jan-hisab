@@ -130,6 +130,7 @@ def export(con, out: Path):
     work_cols = ("id, tenure, title, sector, district, implementing_agency, estimated_cost, sanctioned_amount, "
                  "spent_amount, status, recommended_on, sanctioned_on, completed_on")
     seats, found, located = {}, {}, {}
+    look = Look()
     gaz = places.Gazetteer.load(pc_of=dict(con.execute("SELECT id, pc_id FROM constituency WHERE kind = 'AC'").fetchall()))
     for (cid,) in con.execute("SELECT DISTINCT constituency_id FROM work WHERE constituency_id IS NOT NULL").fetchall():
         works = q(f"SELECT {work_cols} FROM work WHERE constituency_id = ? ORDER BY sanctioned_amount DESC NULLS LAST", cid)
@@ -142,6 +143,7 @@ def export(con, out: Path):
             p["payee_kind"], p["corp"] = flows.classify(p["vendor_name"])
         _place(gaz, cid, works, pays, found, located)
         fl = by_seat.get(cid, [])
+        look.add(cid, works, pays, fl)
         (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
                                                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         tot = con.execute("SELECT tenure, count(*), sum(sanctioned_amount), sum(spent_amount) FROM work "
@@ -160,12 +162,13 @@ def export(con, out: Path):
     p = con.execute("SELECT * FROM payment").df()
     metrics = anomalies.seat_metrics(w, p, json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8")), date.today())
     d = flows.payments(w, p)
-    dump("flow.json", flows.state_flow(d), separators=(",", ":"))
     dump("network.json", flows.network(d), separators=(",", ":"))
-    dump("months.json", _months(p), separators=(",", ":"))
     dump("places.json", {"cols": ["name", "tehsil", "district", "seat", "lat", "lon", "works", "amount", "id"],
                          "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))
-    dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics}, separators=(",", ":"), default=str)
+    dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics, "kinds": look.kinds_total()},
+         separators=(",", ":"), default=str)
+    for name, obj in look.files().items():
+        dump(name, obj, separators=(",", ":"), default=str)
     cfg = json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8"))
     dump("meta.json", {"generated_at": date.today().isoformat(),
                        "updated_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes"),
@@ -173,16 +176,82 @@ def export(con, out: Path):
     print(f"Wrote site data for {len(seats)} seats to {out}")
 
 
-def _months(p) -> dict:
-    """Rupees paid per month in each seat, with every month from the first payment to the last."""
-    p = p[p.constituency_id.notna() & p.paid_on.notna() & p.amount.notna()]
-    if p.empty:
-        return {"months": [], "seats": {}}
-    m = p.paid_on.astype("datetime64[ns]").dt.to_period("M")
-    months = [str(x) for x in __import__("pandas").period_range(m.min(), m.max(), freq="M")]
-    by = p.groupby(["constituency_id", m.astype(str)]).amount.sum()
-    return {"months": months, "seats": {cid: [round(by.get((cid, k), 0)) for k in months]
-                                        for cid in sorted(p.constituency_id.unique())}}
+class Look:
+    """Every approved work and its payments in one small file (look.json), so that a visitor can go from any
+    place, kind of work or name to any other. Lists are parallel; numbers point into the lists of names.
+    The titles, which only the lists of works need, are in titles.json, and the questions in asks.json."""
+    DAY0 = date(2023, 1, 1)
+    STAGES = ["done", "full", "part", "none"]
+    SMALL = 100_000                      # as on the rest of the site: ordinary names paid less than this in a seat are counted, not named
+
+    def __init__(self):
+        self.seats, self.kinds, self.payees, self.places = [], {}, {"small": 0}, {}
+        self.payee_rows, self.place_rows = [["small", "", "other", None]], []
+        self.w = {k: [] for k in ("s", "k", "a", "st", "y", "t", "pl", "n")}     # seat, kind, amount, stage, year, term, place, payments
+        self.p = {k: [] for k in ("p", "a", "d")}                                # payee, amount, day
+        self.titles, self.ids, self.asks = [], [], []
+
+    @staticmethod
+    def _key(p):
+        return f"corp:{p['corp']}" if p.get("corp") else str(p["vendor_id"] or f"n:{p['vendor_name']}")
+
+    def add(self, cid, works, pays, flags):
+        s, by_work, total = len(self.seats), {}, {}
+        self.seats.append(cid)
+        for p in pays:
+            k = self._key(p)
+            total[k] = total.get(k, 0) + (p["amount"] or 0)
+            by_work.setdefault(p["work_id"], []).append((k, p))
+        for w in works:
+            if not w["sanctioned_amount"]:
+                continue
+            on, pl = w["sanctioned_on"], w.get("place") or {}
+            kind = __import__("re").sub(r"^\d+(\.\d+)*\s+", "", w["sector"] or "Other")
+            place = (pl.get("village_id") or (f"b:{pl['block']}" if pl.get("block") else None)) if pl else None
+            if place and (s, place) not in self.places:
+                self.places[s, place] = len(self.place_rows)
+                self.place_rows.append([place, pl.get("village") or pl["block"], 0 if pl.get("village") else 1, pl.get("tehsil") or ""])
+            mine = by_work.get(w["id"], [])
+            row = (s, self.kinds.setdefault(kind, len(self.kinds)), round(w["sanctioned_amount"]), self.STAGES.index(w["stage"]),
+                   int(on[:4]) - (int(on[5:7]) < 4) if on else 0, int((w["tenure"] or "0")[:2]) if (w["tenure"] or "")[:2].isdigit() else 0,
+                   self.places[s, place] if place else -1, len(mine))
+            for k, v in zip(self.w, row):
+                self.w[k].append(v)
+            for k, p in mine:
+                if p["payee_kind"] == "other" and total[k] < self.SMALL:
+                    k = "small"
+                if k not in self.payees:
+                    self.payees[k] = len(self.payee_rows)
+                    self.payee_rows.append([k, " ".join((p["vendor_name"] or "").split()), p["payee_kind"], p["corp"]])
+                self.p["p"].append(self.payees[k])
+                self.p["a"].append(round(p["amount"] or 0))
+                self.p["d"].append((date.fromisoformat(p["paid_on"][:10]) - self.DAY0).days if p["paid_on"] else -1)
+            self.titles.append(" ".join((w["title"] or "").split()))
+            self.ids.append(w["id"])
+        for f in flags:
+            e = {k: v for k, v in f["evidence"].items() if k not in ("works", "source_url")}
+            if e.get("vendor"):
+                e["payees"] = sorted({self._key(p) for p in pays if p["vendor_name"] == e["vendor"] and e.get("vendor_id") in (None, str(p["vendor_id"]))})
+            elif f["entity_type"] == "work":
+                e["payees"] = sorted({k for k, _ in by_work.get(f["entity_id"], [])})
+            if "works" in f["evidence"]:
+                e["n"] = len(f["evidence"]["works"])
+            self.asks.append({"rule": f["rule"], "id": f["entity_id"], "seat": cid, "severity": f["severity"], "score": f["score"], "e": e})
+
+    def kinds_total(self):
+        """[official type, rupees approved, works], largest first: what the first screen shows before look.json arrives."""
+        names, t = list(self.kinds), {}
+        for k, a in zip(self.w["k"], self.w["a"]):
+            x = t.setdefault(names[k], [0, 0])
+            x[0] += a
+            x[1] += 1
+        return sorted(([k, *v] for k, v in t.items()), key=lambda r: -r[1])
+
+    def files(self):
+        kinds = json.loads((ROOT / "config" / "payee_kinds.json").read_text(encoding="utf-8"))
+        return {"look.json": {"day0": self.DAY0.isoformat(), "seats": self.seats, "kinds": list(self.kinds), "payees": self.payee_rows,
+                              "corps": {c["id"]: [c["name"], c["name_hi"]] for c in kinds["corporations"]}, "places": self.place_rows, "w": self.w, "p": self.p},
+                "titles.json": {"id": self.ids, "t": self.titles}, "asks.json": self.asks}
 
 
 def _place(gaz, cid, works, pays, found, located):
