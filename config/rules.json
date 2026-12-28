@@ -63,5 +63,27 @@
   "vendor_share": {
     "min_share": 0.25,
     "min_payments": 5
+  },
+  "standout": {
+    "_note": "What stands out in the record (janhisab/standout.py). Set while the method was being built, when two of the names were already known from a check by hand. Change a value only for a reason that is not about a name.",
+    "names": {
+      "min_works": 4,
+      "min_amount": 500000,
+      "min_office_amount": 500000,
+      "shuffles": 4000,
+      "seed": 1,
+      "max_false_share": 0.1,
+      "odd_rank": 0.1,
+      "_note": "max_false_share: luck may explain at most one in ten of the names listed. odd_rank: a test is shown as unusual for a name in the top tenth."
+    },
+    "copied": {
+      "min_works": 5,
+      "min_amount": 2500000
+    },
+    "prices": {
+      "min_works": 5,
+      "min_ratio": 1.25,
+      "min_extra": 500000
+    }
   }
 }

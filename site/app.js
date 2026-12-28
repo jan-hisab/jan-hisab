@@ -5,7 +5,7 @@
 // typeName: the official type without its number, the same in both languages (used in links). typeLabel: what visitors read.
 const typeName = (s) => (s || "Other").replace(/^\d+(\.\d+)*\s+/, "");
 const typeLabel = (n) => (n === "Other" ? t("noType") : WORK_TYPES[n]?.[lang === "hi" ? 1 : 0] || n);
-const PAGES = ["compare", "follow"];            // the pages beside "Look up" (look.js) and a seat's full list of works
+const PAGES = ["compare", "follow", "standout"];            // the pages beside "Look up" (look.js) and a seat's full list of works
 let lang = localStorage.getItem("jh-lang") || "en";
 let metric = "done";
 let selected = null;
@@ -105,9 +105,9 @@ function showPage(user) {
   document.querySelectorAll("[data-page]").forEach((el) => (el.hidden = el.dataset.page !== page));
   document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === nav ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   $("#tooltip").hidden = true;
-  const name = page === "seat" ? nm(state.byId[selected]) : page === "look" ? Look.title() : t({ compare: "navCompare", follow: "navFollow" }[page]);
+  const name = page === "seat" ? nm(state.byId[selected]) : page === "look" ? Look.title() : t({ compare: "navCompare", follow: "navFollow", standout: "navStandout" }[page]);
   document.title = (name ? name + " · " : "") + "Jan Hisab · जन हिसाब";
-  ({ look: () => Look.render(user), compare: renderCompare, seat: renderSeat, follow: renderFollow })[page]();
+  ({ look: () => Look.render(user), compare: renderCompare, seat: renderSeat, follow: renderFollow, standout: renderStandout })[page]();
 }
 
 // ------------------------------------------------------------ map + ranking

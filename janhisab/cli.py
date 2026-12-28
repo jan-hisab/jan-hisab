@@ -20,7 +20,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from . import anomalies, boundaries, categorise, flows, places
+from . import anomalies, boundaries, categorise, flows, places, standout
 from .db import DEFAULT_DB, ROOT, connect
 from .ingest import datagovin, esakshi, mplads, procurement
 
@@ -129,7 +129,7 @@ def export(con, out: Path):
     seats_dir.mkdir()
     work_cols = ("id, tenure, title, sector, district, implementing_agency, estimated_cost, sanctioned_amount, "
                  "spent_amount, status, recommended_on, sanctioned_on, completed_on")
-    seats, found, located = {}, {}, {}
+    seats, found, located, placed = {}, {}, {}, set()
     look = Look()
     gaz = places.Gazetteer.load(pc_of=dict(con.execute("SELECT id, pc_id FROM constituency WHERE kind = 'AC'").fetchall()))
     for (cid,) in con.execute("SELECT DISTINCT constituency_id FROM work WHERE constituency_id IS NOT NULL").fetchall():
@@ -142,6 +142,7 @@ def export(con, out: Path):
             p["ia_kind"] = flows.classify(p["ia"])[0]
             p["payee_kind"], p["corp"] = flows.classify(p["vendor_name"])
         _place(gaz, cid, works, pays, found, located)
+        placed |= {x["id"] for x in works if x["place"]}
         fl = by_seat.get(cid, [])
         look.add(cid, works, pays, fl)
         (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
@@ -167,6 +168,7 @@ def export(con, out: Path):
                          "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))
     dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics, "kinds": look.kinds_total()},
          separators=(",", ":"), default=str)
+    dump("standout.json", standout.run(w, p, placed, date.today(), silent), separators=(",", ":"))
     for name, obj in look.files().items():
         dump(name, obj, separators=(",", ":"), default=str)
     cfg = json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8"))

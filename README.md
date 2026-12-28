@@ -32,6 +32,12 @@ public-fund data for every constituency, starting with **Madhya Pradesh**
 | `same_day_cluster` | Many works of one kind paid to one vendor on the same day |
 | `vendor_share` | One vendor receiving a large share of an MP's fund payments |
 
+* Finds **what stands out** without AI or fixed limits for names (`janhisab/standout.py`, page `#standout`):
+  * **names unlike the others**: every payee is ranked against all the rest on six tests (share of a seat's money, separate offices
+    that rely on it, different works at one price, works that cannot be told apart, speed of payment, late completion). The ranks are
+    combined, then shuffled 4,000 times; a name is listed only if luck explains at most one in ten of the list, and each shows its own odds
+  * **works the record cannot tell apart**: the same description word for word, and no place we can find
+  * **two prices in one seat** for what reads as the same item
 * Fetches official MPLADS state totals for MP from data.gov.in
 * Exports JSON for a static, bilingual (English/हिंदी) website in `site/`: MPLADS chart,
   clickable map of all Lok Sabha and Vidhan Sabha seats, flags and methodology
@@ -83,6 +89,7 @@ The visitor steers. The site opens with a search box and a few things to pick, a
   Picks can be made in any order, and Back undoes one. "Use my location" finds the seat on the visitor's own device; the position is not sent anywhere.
 * **Worth asking about** (`#flags`): names, seats and works with a question, in order of money or name, never of concern. A name opens with its
   payments over time and its share beside everyone else's, and with what could explain it.
+* **What stands out** (`#standout`, `standout.js`): what the comparison finds, with one dot per name on each test, so that anyone can see how far out a name is.
 * **One work** (`...&work=ID`): suggested, approved, paid and where it stands, with an RTI letter filled in.
 * **Compare seats** (`#compare`), a seat's **full list of works** with a village map, filters and CSV (`#MP-PC-10?tab=money`), and the **network of a name** (`#follow`).
 * **Colour**: Passbook blue everywhere. Orange means one thing only, that something is worth asking about, so do not use it for anything else.

@@ -355,5 +355,5 @@ const Look = (() => {
   }
 
   const path = () => JSON.stringify(steps);
-  return { read, render, open, href, path, payeeKey: (p) => (p.corp ? `corp:${p.corp}` : p.key), title: () => (steps.length && D ? name(steps[steps.length - 1]) : by === "ask" ? L().dims.ask : ""), get view() { return by; }, get data() { return D; }, warm: () => load().catch(() => {}) };
+  return { read, render, open, href, path, nice, payeeKey: (p) => (p.corp ? `corp:${p.corp}` : p.key), title: () => (steps.length && D ? name(steps[steps.length - 1]) : by === "ask" ? L().dims.ask : ""), get view() { return by; }, get data() { return D; }, warm: () => load().catch(() => {}) };
 })();
