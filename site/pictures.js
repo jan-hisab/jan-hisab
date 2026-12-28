@@ -4,7 +4,7 @@
 "use strict";
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const ink = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const ink = (name, at = document.documentElement) => getComputedStyle(at).getPropertyValue(name).trim();
 
 // ------------------------------------------------------------ block
 // how the money can be cut; for each square: [group, words of the group]
@@ -79,7 +79,7 @@ function mountBlock(el, q, b, from) {
     const W = cv.clientWidth, H = cv.clientHeight, p = parts(b, el.dataset.cut, +el.dataset.most), r = [], gap = p.length > 1 ? 2 : 0;
     // parts from large to small, "others" last whatever its size
     squares(p.map((x) => x.sum), 0, 0, W, H).forEach(([x, y, w, h], i) => {
-      const cells = p[i].cells.slice().sort((a, c) => b.cells[c][1] - b.cells[a][1]), color = rgb(ink(p[i].k === null ? "--rest" : `--h${i + 1}`));
+      const cells = p[i].cells.slice().sort((a, c) => b.cells[c][1] - b.cells[a][1]), color = rgb(ink(p[i].k === null ? "--rest" : `--h${i + 1}`, cv));
       squares(cells.map((c) => b.cells[c][1]), x + gap, y + gap, Math.max(w - 2 * gap, .5), Math.max(h - 2 * gap, .5)).forEach((s, j) => (r[cells[j]] = [...s, ...color]));
     });
     return r;
@@ -126,7 +126,7 @@ function mountBlock(el, q, b, from) {
   });
 }
 
-// two prices for one thing: bars to one scale, the extra in orange
+// two prices for one thing: bars to one scale, the extra in colour
 function pricesHTML(q) {
   const T = S(), bar = (s, extra) => `<li><span>${esc(s.words.length > 90 ? `${s.words.slice(0, 88)}…` : s.words)}</span><div class="bar"><i style="width:${(100 * q.low.unit) / q.high.unit}%"></i>${extra ? `<i class="x" style="width:${100 - (100 * q.low.unit) / q.high.unit}%"></i>` : ""}</div><b>${T.each(rupees(s.unit))}</b></li>`;
   return `<ul class="two">${bar(q.low)}${bar(q.high, true)}</ul><p class="tip">${T.extra(q.n)}</p>`;

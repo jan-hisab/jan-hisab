@@ -92,7 +92,7 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
   be dragged. Sizes grow with the amount, within limits, so the words carry the exact sums. One line is one fact: all the money between the two, from every seat
 * the network ends at the names paid: no public record says whom a payee paid next. Never draw a line that is not in the record
 * every question has its own address (`#s/bihar.siwan/s12345`), which is what "Share" sends
-* all wording is in `TXT`, English and Hindi; orange is only for what is worth asking about
+* all wording is in `TXT`, English and Hindi; colour tells how much there is to ask (`level()` in `graph.py`): blue nothing found, orange at least a tenth of the money, red more than half of it and at least ₹1 crore, grey not rated. The shape tells the type: MP a pin, district a diamond, office a square, names paid round
 
 Data: `python -m janhisab india` downloads every state (about an hour, one request at a time; run it again to go on after a stop) and writes
 `site/data/india/`. `--raw FOLDER` reads tables already saved. The scheduled job does this once a day and keeps the result between runs.

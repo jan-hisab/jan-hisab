@@ -29,6 +29,14 @@ NAMED = 100_000             # nobody paid less than this in all is named
 START = {"d": 3, "o": 4, "p": 6}        # circles a seat's page starts with; the MPs are always there
 START_PAYEE = 6             # offices, and MPs, that the page of a payee starts with
 
+# how much of the money of an office or a payee has a question. 2 (red): more than half, and at least a crore. 1 (orange): at least a tenth.
+# Only these two are rated: the checks are about whom an office paid for what, not about what a district or an MP did
+MOST, MUCH, PART = .5, 10_000_000, .1
+
+
+def level(asked, amount) -> int:
+    return 2 if asked >= MUCH and asked > MOST * amount else 1 if amount and asked >= PART * amount else 0
+
 
 def slug(s) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-")
@@ -105,6 +113,10 @@ class Graph:
         self._lines(pay, "d", "o")
         self._lines(named, "o", "p")
         self.nodes["g"] = ["", sum(n[1] for i, n in self.nodes.items() if i[0] == "m"), 0, "near/gov", []]
+        for x in (pay.groupby("o"), named.groupby("p")):
+            for i, asked in x.asked.sum().items():
+                if v := level(asked, self.nodes[i][1]):
+                    self.nodes[i].append(v)
         for i, n in self.nodes.items():
             n[2] = len(self.of[i])
             if i[0] in "md":

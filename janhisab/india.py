@@ -160,7 +160,7 @@ def payees(net, known, maybe, received, dump) -> list:
 
     def one(e):
         p, i, seats = rows.iloc[of[e]], page[e][2:], received[e]
-        name, amount, _, _, (works, public, *_) = net.nodes[page[e]]
+        name, amount, _, _, (works, public, *_), *_ = net.nodes[page[e]]
         dump(f"payee/{i}.json", {"id": i, "name": name, "public": public, "seats": seats, "offices": int(p.ia.nunique()),
                                  "paid": amount, "works": works, "numbers": int(p.vendor_id.nunique()), "net": net.one(i),
                                  "maybe": [[called[x], round(total[x]), [s for s, _ in received[x]][:3], place] for x, _, place in sorted(like.get(e, []), key=lambda m: m[1])[:5] if total[x] >= NAMED]})

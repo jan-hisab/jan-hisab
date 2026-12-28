@@ -29,14 +29,16 @@ async function near(id) {
   learn(d.net || d, file);
 }
 const nodeName = (id) => { const T = S(), n = KNOWN.n.get(id); return id === "g" ? T.net.gov : nice(n[0]) || (id[0] === "m" ? T.mp : T.net.unnamed); };
-const isHot = (id) => { const l = linesOf(id).filter((e) => e.b === id); return "op".includes(id[0]) && l.reduce((s, e) => s + e.asked, 0) > l.reduce((s, e) => s + e.amount, 0) / 2; };
+// how much of its money has a question (graph.py): 2 most of it and a crore or more, 1 some of it, 0 nothing found
+const level = (id) => KNOWN.n.get(id)[5] || 0, rate = (e) => (e.asked >= 1e7 && e.asked > e.amount / 2 ? 2 : e.asked >= e.amount / 10 && e.asked ? 1 : 0);
 
 function netHTML(net, inward) {
-  const T = S().net, hot = net.e.some((e) => e[7] > 0), b = (act, words, label) => `<button type="button" data-act="${act}"${label ? ` aria-label="${label}" title="${label}"` : ""}>${words}</button>`;
+  const T = S().net, li = (c, words) => `<li class="${c}"><i></i>${words}</li>`, b = (act, words, label) => `<button type="button" data-act="${act}"${label ? ` aria-label="${label}" title="${label}"` : ""}>${words}</button>`;
   return `<section class="net" aria-label="${T.title}"><p class="soft">${inward ? T.hintP : T.hint}</p>
     <div class="tools">${b("out", "−", T.zoomOut)}${b("in", "+", T.zoomIn)}${b("fit", T.fit)}${b("full", T.full)}${b("reset", "↺", T.reset)}</div>
+    <ul class="types">${[0, 1, 2].map((v) => li(`round c${v}`, T.risk[v])).join("")}${li("round cx", T.unrated)}</ul><ul class="types">${(inward ? [4, 3, 2, 1] : [1, 2, 3, 4]).map((i) => li(`l${i}`, T.kinds[i])).join("")}</ul>
     <div class="web"><svg aria-hidden="true"><g class="rings"></g><g class="lines"></g></svg><div class="nodes"></div></div><div class="sheet" hidden></div>
-    <p class="soft key1">${hot ? `<span class="dot"></span>${T.orange} ` : ""}${T.ends} ${T.totals}</p></section>`;
+    <p class="soft key1">${T.risks} ${T.ends} ${T.totals}</p></section>`;
 }
 
 // the first picture: a tree around the centre, every branch as wide as what hangs from it
@@ -131,8 +133,8 @@ function mountNet(el, net, page, first) {
       }
       const p = spot(n), r = radius(n.id), more = busy === n.id ? "…" : hidden(n.id) > 0 ? `+${hidden(n.id)}` : "";
       at.set(n.id, { p, r }); b.style.cssText = `transform:translate(${p[0] - r}px,${p[1] - r}px);width:${2 * r}px;height:${2 * r}px`;
-      b.className = `nd l${KINDS.indexOf(n.id[0])}${G.pick && !on.has(n.id) ? " dim" : ""}${n.id === G.pick ? " me" : ""}${isHot(n.id) ? " hot" : ""}`;
-      b.setAttribute("aria-pressed", n.id === G.pick); b.setAttribute("aria-label", `${nodeName(n.id)}, ${money(KNOWN.n.get(n.id)[1])}${more ? `. ${T.net.more(hidden(n.id))}` : ""}`);
+      b.className = `nd l${KINDS.indexOf(n.id[0])}${G.pick && !on.has(n.id) ? " dim" : ""}${n.id === G.pick ? " me" : ""}${level(n.id) ? ` v${level(n.id)}` : ""}`;
+      b.setAttribute("aria-pressed", n.id === G.pick); b.setAttribute("aria-label", `${nodeName(n.id)}, ${money(KNOWN.n.get(n.id)[1])}${"op".includes(n.id[0]) ? `. ${T.net.risk[level(n.id)]}` : ""}${more ? `. ${T.net.more(hidden(n.id))}` : ""}`);
       if (b.children[1].textContent !== more) b.children[1].textContent = more;
     }
     const keep = new Set(list.map((e) => e.k)), cap = wide ? 20 : 14;
@@ -142,8 +144,8 @@ function mountNet(el, net, page, first) {
       const A = at.get(e.a), B = at.get(e.b), c = curve(e, A.p, B.p), d = `M${A.p.map((v) => v.toFixed(1))}Q${c.map((v) => v.toFixed(1))} ${B.p.map((v) => v.toFixed(1))}`, w = Math.min(cap, Math.max(1.6, (cap * e.amount) / SCALE));
       let x = paths.get(e.k);
       if (!x) {
-        x = document.createElementNS("http://www.w3.org/2000/svg", "g"); const s = e.asked > e.amount / 2, n = paths.size;
-        x.innerHTML = `<path class="ln" pathLength="1" stroke="var(${s ? "--h2" : "--b2"})"/><path class="drop" style="animation-duration:${1.6 + ((n * 5) % 7) / 10}s;animation-delay:-${((n * 3) % 16) / 10}s"/><path class="hit" data-line="${esc(e.k)}"/>`;
+        x = document.createElementNS("http://www.w3.org/2000/svg", "g"); const n = paths.size;
+        x.innerHTML = `<path class="ln" pathLength="1" stroke="var(${["--ln", "--h2", "--red"][rate(e)]})"/><path class="drop" style="animation-duration:${1.6 + ((n * 5) % 7) / 10}s;animation-delay:-${((n * 3) % 16) / 10}s"/><path class="hit" data-line="${esc(e.k)}"/>`;
         body.append(x); paths.set(e.k, x);
         // a new line grows out of the circle that was there first
         const late = Math.max(G.nodes.get(e.a).fresh || 0, G.nodes.get(e.b).fresh || 0), back = (G.nodes.get(e.a).fresh || 0) > (G.nodes.get(e.b).fresh || 0);
@@ -229,12 +231,12 @@ function mountNet(el, net, page, first) {
       h = `<h3>${esc(nodeName(e.a))} → ${esc(nodeName(e.b))}</h3><p class="amt">${money(e.amount)}${e.works ? ` <small>${T.nworks(e.works)}</small>` : ""}</p><p>${N.act[KINDS.indexOf(e.b[0])]}</p>
         ${e.why.length ? `<h4>${N.why}</h4><ul class="key">${e.why.map(([n, s, c]) => li(`${esc(n || N.unnamed)}<small>${T.nworks(c)}</small>`, s)).join("")}</ul>` : ""}${when ? `<h4>${N.when}</h4><p>${when}</p>` : ""}
         ${e.seats.length > 1 ? `<h4>${N.seats}</h4><ul class="key">${e.seats.slice(0, 6).map(([s, v]) => li(esc(seatOf(s)?.[1] ?? ""), v)).join("")}</ul>` : ""}
-        ${e.asked >= 1 ? `<p><span class="dot"></span>${N.ask(money(e.asked))}</p>` : ""}`;
+        ${e.asked >= 1 ? `<p class="ty l4 c${rate(e) || 1}"><i></i>${N.ask(money(e.asked))}</p>` : ""}`;
     } else {
       const n = KNOWN.n.get(pick), l = KINDS.indexOf(pick[0]), left = hidden(pick), x = n[4], into = linesOf(pick).filter((e) => e.b === pick), out = linesOf(pick).filter((e) => e.a === pick);
       const group = (words, list) => (list.length ? `<h4>${words}</h4><ul class="go2">${list.slice(0, 15).map((e) => li(esc(nodeName(otherEnd(e, pick))), e.amount, e.k)).join("")}</ul>${list.length > 15 ? `<p class="soft">${N.others(list.length - 15)}</p>` : ""}` : "");
       const say = busy === pick ? T.loading : failed === pick ? T.failed : left > 0 ? N.more(left) : N.none;
-      h = `<h3>${esc(nodeName(pick))}</h3><p class="amt">${money(n[1])}${l === 4 ? ` <small>${T.nworks(x[0])}</small>` : ""}</p><p>${N.role[l]}${l === 4 && x[1] ? ` ${N.body}` : ""}</p><p class="soft">${say}${l === 4 ? ` ${N.dark1}` : ""}</p>${l === 4 && x[2] ? `<p class="soft">${N.like(x[2].map(([a, v, s]) => `${esc(nice(a) || N.unnamed)} (${[esc(seatOf(s)?.[1] ?? ""), money(v)].filter(Boolean).join(", ")})`))}</p>` : ""}
+      h = `<h3>${esc(nodeName(pick))}</h3><p class="ty l${l} ${l > 2 ? `c${level(pick)}` : "cx"}"><i></i>${N.kinds[l]}${l > 2 ? ` · ${N.risk[level(pick)]}` : ""}</p><p class="amt">${money(n[1])}${l === 4 ? ` <small>${T.nworks(x[0])}</small>` : ""}</p><p>${N.role[l]}${l === 4 && x[1] ? ` ${N.body}` : ""}</p><p class="soft">${say}${l === 4 ? ` ${N.dark1}` : ""}</p>${l === 4 && x[2] ? `<p class="soft">${N.like(x[2].map(([a, v, s]) => `${esc(nice(a) || N.unnamed)} (${[esc(seatOf(s)?.[1] ?? ""), money(v)].filter(Boolean).join(", ")})`))}</p>` : ""}
         <div class="acts">${left > 0 && busy !== pick ? `<button type="button" class="btn full" data-act="more">${failed === pick ? T.again : N.openMore(Math.min(left, left <= batch() + 2 ? left : batch()))}</button>` : ""}${opened(pick) ? `<button type="button" class="btn" data-act="close">${N.close}</button>` : ""}<button type="button" class="btn" data-act="detail" aria-expanded="${G.open}">${G.open ? T.less : N.detail}</button></div>
         ${G.open ? `${group(N.from, into)}${group(N.to, out)}${l === 3 && x[0] ? `<p class="soft">${N.small(x[0], money(x[1]))}</p>` : ""}${(l === 1 || l === 2) && x[x.length - 1] >= 1 ? `<p class="soft">${N.left[l](money(x[x.length - 1]))}</p>` : ""}
           ${l === 1 && x[0] !== seat ? `<p><a class="btn" href="#s/${x[0]}">${N.open(esc(seatOf(x[0])?.[1] ?? ""))}</a></p>` : ""}${l === 4 && n[3] && page !== `p/${pick.slice(2)}` ? `<p><a class="btn" href="#p/${pick.slice(2)}">${N.links}</a></p>` : ""}` : ""}`;

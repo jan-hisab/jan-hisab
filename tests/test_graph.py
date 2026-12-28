@@ -29,7 +29,7 @@ def adds_up(nodes, lines, parts):
     for (a, b), line in lines.items():
         came[b], went[a] = came[b] + line[0], went[a] + line[0]
         ties[a], ties[b] = ties[a] + 1, ties[b] + 1
-    for i, (_, amount, links, file, more) in nodes.items():
+    for i, (_, amount, links, file, more, *_) in nodes.items():
         assert ties[i] == links, i
         if i != "g":
             assert came[i] == pytest.approx(amount, abs=5), i
@@ -49,7 +49,7 @@ def test_the_files_lose_nothing(built):  # noqa: F811
     assert nodes["m-bihar.aurangabad-18"] == ["A Kumar", 10_000_000, 2, "seat/bihar.aurangabad", ["bihar.aurangabad", 3_700_000]]
     assert nodes["d-bihar-gaya"][:3] == ["Gaya", 6_300_000, 2]
     payee, = [i for i in nodes if i[0] == "p"]
-    assert nodes[payee][1:] == [8_100_000, 2, f"payee/{payee[2:]}", [9, 0]]                   # one vendor number, paid in two states
+    assert nodes[payee][1:] == [8_100_000, 2, f"payee/{payee[2:]}", [9, 0], 1]                 # one vendor number, paid in two states
     office, = [a for a, b in lines if b == payee and lines[a, b][0] == 6_300_000]
     assert lines[office, payee] == [6_300_000, 7, "2025-02-05", "2025-02-05", [["Lighting", 6_300_000, 7]], 6_300_000, [["bihar.aurangabad", 6_300_000]]]
     assert lines["m-bihar.aurangabad-18", "d-bihar-gaya"][2] == "2025-01-05"                  # approved on, not paid on
@@ -94,3 +94,12 @@ def test_one_mp_in_two_terms_is_one_circle_and_small_payees_are_counted_not_name
 
 def test_no_page_for_a_payee_of_a_silent_seat():
     assert any(n[3] for i, n in made().nodes.items() if i[0] == "p") and not any(n[3] for i, n in made({"a.x", "a.y"}).nodes.items() if i[0] == "p")
+
+
+@pytest.mark.parametrize("asked, amount, level", [
+    (0, 5e7, 0), (0, 0, 0), (4e6, 5e7, 0),                 # nothing, or less than a tenth
+    (5e6, 5e7, 1), (9e6, 9e6, 1), (2.4e7, 5e7, 1),         # a part; all of a small sum; a crore, but not most of it
+    (2.6e7, 5e7, 2), (1e7, 1e7, 2),
+])
+def test_how_red(asked, amount, level):
+    assert graph.level(asked, amount) == level

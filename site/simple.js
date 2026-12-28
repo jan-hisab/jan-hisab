@@ -17,8 +17,9 @@ const TXT = {
     see: "See more", less: "Close", share: "Share", copied: "Link copied", all: (n) => `Show all ${n}`, reply: "Reply or report an error",
     in: (s, y) => `${s}, ${y}`, cr: "crore", lakh: "lakh",
     nworks: (n) => (n === 1 ? "1 work" : `${num(n)} works`),
-    net: { title: "Who gave money to whom", hint: "Money moves out from the centre. Touch a circle to open more of its links. Drag circles and lines to move them.", hintP: "Money moves in to the centre. Touch a circle to open more of its links. Drag circles and lines to move them.",
-      gov: "Central government", unnamed: "Not named", orange: "Orange: most of it is worth asking about.", ends: "Dotted end: whom this name paid next is not public.", totals: "Every amount is the total from all seats. Private people are shown by their initials.",
+    net: { title: "Who gave money to whom", hint: "Money moves out from the centre. Touch a shape to open more of its links. Drag shapes and lines to move them.", hintP: "Money moves in to the centre. Touch a shape to open more of its links. Drag shapes and lines to move them.",
+      gov: "Central government", unnamed: "Not named", kinds: ["Central government", "MP", "District", "Office", "Paid"], risk: ["Nothing unusual found", "Some to ask about", "Ask first"], unrated: "Not rated",
+      risks: "Red: more than half of its money, and at least ₹1 crore, is worth asking about. Orange: at least a tenth of it is. We rate offices and those they paid, not MPs or districts. A colour is not proof of wrongdoing.", ends: "Dotted end: whom this name paid next is not public.", totals: "Every amount is the total from all seats. Private people are shown by their initials.",
       zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "Show all", full: "Full screen", reset: "Start again", bend: "Drag to bend this line",
       more: (n) => (n === 1 ? "1 more link." : `${num(n)} more links.`), none: "All its links are open.", openMore: (n) => `Open ${n} more`, close: "Close these", detail: "Details", others: (n) => `And ${num(n)} more.`, small: (n, m) => `It also paid ${num(n)} ${n === 1 ? "name" : "names"} less than ₹1 lakh each, ${m} in all. They are not named here.`,
       role: ["The ministry sets the money aside for each MP.", "The MP picks the works.", "The district authority approves the works.", "This office gives out the work and orders the payment.", "This name was paid."], body: "It looks like a public body, which may have hired others.",
@@ -32,7 +33,7 @@ const TXT = {
     maybeT: "May be the same", maybeP: "The same or nearly the same name, but not enough to be sure. We do not count these together unless a person has checked them.",
     whoNote: "The record has no PAN, GST number or address. Two payees with one name stay apart here unless there is good evidence.",
     cutBy: "Divide the money by", cuts: { who: "Who got it", office: "Which office paid", what: "What for", seat: "Which seat", when: "Year approved", done: "Finished?" }, others: "Others",
-    square: "Each square is a work. Touch one to see it.", each: (m) => `${m} each`, extra: (n) => `The orange part, over ${n} works, makes the amount above.`,
+    square: "Each square is a work. Touch one to see it.", each: (m) => `${m} each`, extra: (n) => `The coloured part, over ${n} works, makes the amount above.`,
     same: (q) => `${q.n} works, one description`,
     sameBody: (q) => (/^(n ?\/? ?a|nil|na|test|\W*)$/i.test(q.words.trim()) ? `One office described ${q.n} works only as “${q.words}”. The public list does not say what or where they are.` : `All ${q.n} say “${short(q.words)}”. The public list does not tell one from another.`),
     name: (q) => `All to one name: ${q.name}`,
@@ -64,8 +65,9 @@ const TXT = {
     see: "और देखें", less: "बंद करें", share: "शेयर करें", copied: "लिंक कॉपी हुआ", all: (n) => `सभी ${n} दिखाएँ`, reply: "जवाब दें या ग़लती बताएँ",
     in: (s, y) => `${s}, ${y}`, cr: "करोड़", lakh: "लाख",
     nworks: (n) => `${num(n)} काम`,
-    net: { title: "किसने किसे पैसा दिया", hint: "पैसा बीच से बाहर की ओर जाता है। किसी गोले को छुएँ, उसके और संबंध खुलेंगे। गोले और रेखाएँ खींचकर हटाई जा सकती हैं।", hintP: "पैसा बीच की ओर आता है। किसी गोले को छुएँ, उसके और संबंध खुलेंगे। गोले और रेखाएँ खींचकर हटाई जा सकती हैं।",
-      gov: "केंद्र सरकार", unnamed: "नाम नहीं", orange: "नारंगी: इसका ज़्यादातर हिस्सा पूछने लायक है।", ends: "बिंदीदार सिरा: इस नाम ने आगे किसे पैसा दिया, यह सार्वजनिक नहीं।", totals: "हर राशि सभी सीटों का जोड़ है। आम लोगों के नाम के सिर्फ़ पहले अक्षर दिखाए गए हैं।",
+    net: { title: "किसने किसे पैसा दिया", hint: "पैसा बीच से बाहर की ओर जाता है। किसी आकार को छुएँ, उसके और संबंध खुलेंगे। आकार और रेखाएँ खींचकर हटाई जा सकती हैं।", hintP: "पैसा बीच की ओर आता है। किसी आकार को छुएँ, उसके और संबंध खुलेंगे। आकार और रेखाएँ खींचकर हटाई जा सकती हैं।",
+      gov: "केंद्र सरकार", unnamed: "नाम नहीं", kinds: ["केंद्र सरकार", "सांसद", "ज़िला", "कार्यालय", "जिसे भुगतान हुआ"], risk: ["कुछ असामान्य नहीं मिला", "कुछ पूछने लायक", "सबसे पहले पूछें"], unrated: "आँका नहीं गया",
+      risks: "लाल: आधे से ज़्यादा पैसा, और कम से कम ₹1 करोड़, पूछने लायक है। नारंगी: कम से कम दसवाँ हिस्सा। हम कार्यालयों और भुगतान पाने वालों को आँकते हैं, सांसदों या ज़िलों को नहीं। रंग गड़बड़ी का सबूत नहीं है।", ends: "बिंदीदार सिरा: इस नाम ने आगे किसे पैसा दिया, यह सार्वजनिक नहीं।", totals: "हर राशि सभी सीटों का जोड़ है। आम लोगों के नाम के सिर्फ़ पहले अक्षर दिखाए गए हैं।",
       zoomIn: "बड़ा करें", zoomOut: "छोटा करें", fit: "सब दिखाएँ", full: "पूरी स्क्रीन", reset: "फिर से शुरू", bend: "रेखा मोड़ने के लिए खींचें",
       more: (n) => `${num(n)} और संबंध।`, none: "इसके सभी संबंध खुले हैं।", openMore: (n) => `${n} और खोलें`, close: "इन्हें बंद करें", detail: "विवरण", others: (n) => `और ${num(n)}।`, small: (n, m) => `इसने ${num(n)} और नामों को ₹1 लाख से कम दिए, कुल ${m}। उनके नाम यहाँ नहीं हैं।`,
       role: ["मंत्रालय हर सांसद के लिए पैसा रखता है।", "सांसद काम चुनते हैं।", "ज़िला प्राधिकरण कामों को मंज़ूरी देता है।", "यह कार्यालय काम सौंपता है और भुगतान का आदेश देता है।", "इस नाम को भुगतान हुआ।"], body: "यह कोई सरकारी संस्था लगती है, जिसने आगे दूसरों से काम कराया हो सकता है।",
@@ -79,7 +81,7 @@ const TXT = {
     maybeT: "शायद यही हो", maybeP: "नाम एक या लगभग एक है, पर यक़ीन से कहने लायक सबूत नहीं। जब तक कोई व्यक्ति जाँच न ले, हम इन्हें साथ नहीं गिनते।",
     whoNote: "रिकॉर्ड में PAN, GST नंबर या पता नहीं है। ठोस सबूत न हो तो एक नाम वाले दो लोग यहाँ अलग रखे जाते हैं।",
     cutBy: "पैसे को बाँटकर देखें", cuts: { who: "किसे मिला", office: "किस कार्यालय ने दिया", what: "किस लिए", seat: "कौन सी सीट", when: "मंज़ूरी का साल", done: "पूरा हुआ?" }, others: "बाकी",
-    square: "हर खाना एक काम है। देखने के लिए छुएँ।", each: (m) => `${m} प्रति नग`, extra: (n) => `${n} कामों में नारंगी हिस्सा जोड़ें तो ऊपर की राशि बनती है।`,
+    square: "हर खाना एक काम है। देखने के लिए छुएँ।", each: (m) => `${m} प्रति नग`, extra: (n) => `${n} कामों में रंगीन हिस्सा जोड़ें तो ऊपर की राशि बनती है।`,
     same: (q) => `${q.n} काम, एक ही विवरण`,
     sameBody: (q) => (/^(n ?\/? ?a|nil|na|test|\W*)$/i.test(q.words.trim()) ? `एक कार्यालय ने ${q.n} कामों का विवरण सिर्फ़ “${q.words}” लिखा। सार्वजनिक सूची से पता नहीं चलता कि वे क्या हैं और कहाँ हैं।` : `सभी ${q.n} में “${short(q.words)}” लिखा है। सार्वजनिक सूची से एक को दूसरे से अलग नहीं पहचाना जा सकता।`),
     name: (q) => `सब एक ही नाम को: ${q.name}`,
@@ -128,7 +130,7 @@ function card(q, seat, open, here, big) {
   const href = `#s/${seat}/${q.id}`;
   // the largest block is the tallest; the others are to the same scale unless they would be too small to read
   const height = open ? 230 : big ? Math.max(84, Math.round((190 * (part ?? q.amount)) / big)) : 150;
-  return `<article class="card${open ? " on" : ""}" id="${esc(q.id)}"><p class="where">${esc(where)}</p><span class="sum">${sum}</span><h3>${esc(T[q.q](x))}</h3>${text ? `<p>${esc(text)}</p>` : ""}
+  return `<article class="card${open ? " on" : ""}${q.amount >= 1e7 ? " high" : ""}" id="${esc(q.id)}"><p class="where">${esc(where)}</p><span class="sum">${sum}</span><h3>${esc(T[q.q](x))}</h3>${text ? `<p>${esc(text)}</p>` : ""}
     ${q.q === "price" ? pricesHTML(q) : blockHTML(q, b, !open, height)}
     ${open ? more(q, b) : ""}
     <div class="go"><a class="btn" href="${open ? `#s/${seat}` : href}" ${open ? `data-close="${esc(q.id)}"` : ""}>${T[open ? "less" : "see"]}</a><button type="button" class="btn" data-share="${esc(href)}" data-say="${esc(`${sum}: ${T[q.q](x)} (${where})`)}">${T.share}</button></div></article>`;
