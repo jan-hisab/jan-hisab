@@ -1,6 +1,7 @@
 // The front page, for all of India. Type a seat, an MP or a state; read what does not add up, in plain sentences.
-// Addresses: # (start), #s/<seat>, #s/<seat>/<question> (that question open; this is what the share button sends).
-// Data (data/india, written by janhisab/india.py): index.json, top.json, seat/<id>.json. The pictures are in pictures.js.
+// Addresses: # (start), #s/<seat>, #s/<seat>/<question> (that question open; this is what the share button sends),
+// #s/<seat>/@<payee> (that payee lit in the network), #p/<payee> (everyone linked to one payee).
+// Data (data/india, written by janhisab/india.py): index.json, top.json, hubs.json, seat/<id>.json, payee/<id>.json. The pictures are in pictures.js.
 "use strict";
 
 const TXT = {
@@ -14,9 +15,18 @@ const TXT = {
     noMoney: "The record shows no payments here yet.",
     see: "See more", less: "Close", share: "Share", copied: "Link copied", all: (n) => `Show all ${n}`, reply: "Reply or report an error",
     in: (s, y) => `${s}, ${y}`, cr: "crore", lakh: "lakh",
-    riverT: "Where the money went", given: "set aside for works the MP picks", unused: "not yet approved for any work", unpaid: "approved, but not yet paid",
-    offices: (n) => (n === 1 ? "paid out by one office, to:" : `paid out by ${n} offices, to:`), body: "government body", more: (n) => `${num(n)} other names`, nworks: (n) => (n === 1 ? "1 work" : `${num(n)} works`),
-    left: (m) => `${m} left`, nothing: "Nothing left", orange: "Orange is worth asking about.", end: "The record ends with these names. It does not say whom they paid next.",
+    nworks: (n) => (n === 1 ? "1 work" : `${num(n)} works`),
+    net: { title: "Who passed the money to whom", hint: "Money moves out from the centre. Touch a circle or a line.", hintP: "Money moves in to the centre. Touch a circle or a line.", rays: "Rays around a circle: other seats that paid it too.", gov: "Central government", unknown: "Not public", unnamed: "Not named", orange: "Orange: most of it is worth asking about.",
+      rest: [, (n) => `${num(n)} more MPs`, (n) => `${num(n)} more districts`, (n) => `${num(n)} more offices`, (n) => `${num(n)} more names`],
+      role: ["The ministry sets the money aside for each MP.", "The MP picks the works.", "The district authority approves the works.", "This office gives out the work and orders the payment.", "This name was paid."], body: "It looks like a public body, which may have hired others.",
+      act: [, "Set aside for works this MP picks.", "The MP picked these works; the district authority approved them.", "This office was given these works, and paid for them.", "Paid for these works.", "The MP picked these works; this office gave them out and paid."],
+      left: [, (m) => `${m} not used yet`, (m) => `${m} approved, not paid`], from: "Money came from", to: "Money went to", why: "What for", when: "When", ask: (m) => `${m} of this is worth asking about.`,
+      dark: "Whom these names paid next is not in any public record we have found.", dark1: "Not public. The record ends with this name.", other: "also paid it", also: (n) => (n === 1 ? "Also paid from another seat" : `Also paid from ${n} other seats`), links: "See all its links", open: (s) => `Open ${s}` },
+    hubT: "Paid from the most seats", hubP: "Each ray is a seat. Many links can be normal: a big maker sells ambulances everywhere. A small firm with many is worth a look.",
+    hub: (s, o) => `${s} seats, ${num(o)} ${o === 1 ? "office" : "offices"}`, moreHubs: "Show more", hubPaid: (a, n) => `${a} for ${num(n)} works`,
+    owner: (n) => `The record names an owner: ${n}.`, numbers: (n) => `The government lists it under ${n} vendor numbers. We count them as one, because they share a name and a paying office, or a registered company name.`,
+    maybeT: "May be the same", maybeP: "The same name, but not enough to be sure. We do not count these together.",
+    whoNote: "The record has no PAN, GST number or address. Two payees with one name stay apart here unless there is good evidence.",
     cutBy: "Divide the money by", cuts: { who: "Who got it", office: "Which office paid", what: "What for", seat: "Which seat", when: "Year approved", done: "Finished?" }, others: "Others",
     square: "Each square is a work. Touch one to see it.", each: (m) => `${m} each`, extra: (n) => `The orange part, over ${n} works, makes the amount above.`,
     same: (q) => `${q.n} works, one description`,
@@ -49,9 +59,18 @@ const TXT = {
     noMoney: "रिकॉर्ड में यहाँ अभी कोई भुगतान नहीं है।",
     see: "और देखें", less: "बंद करें", share: "शेयर करें", copied: "लिंक कॉपी हुआ", all: (n) => `सभी ${n} दिखाएँ`, reply: "जवाब दें या ग़लती बताएँ",
     in: (s, y) => `${s}, ${y}`, cr: "करोड़", lakh: "लाख",
-    riverT: "पैसा कहाँ गया", given: "सांसद के चुने कामों के लिए", unused: "अभी किसी काम के लिए मंज़ूर नहीं", unpaid: "मंज़ूर, पर भुगतान बाकी",
-    offices: (n) => (n === 1 ? "एक कार्यालय ने बाँटे, इन्हें:" : `${n} कार्यालयों ने बाँटे, इन्हें:`), body: "सरकारी संस्था", more: (n) => `${num(n)} और नाम`, nworks: (n) => `${num(n)} काम`,
-    left: (m) => `${m} बचे`, nothing: "कुछ नहीं बचा", orange: "नारंगी हिस्सा पूछने लायक है।", end: "रिकॉर्ड इन्हीं नामों पर ख़त्म हो जाता है। इन्होंने आगे किसे पैसा दिया, यह उसमें नहीं है।",
+    nworks: (n) => `${num(n)} काम`,
+    net: { title: "किसने किसे पैसा दिया", hint: "पैसा बीच से बाहर की ओर जाता है। किसी गोले या रेखा को छुएँ।", hintP: "पैसा बीच की ओर आता है। किसी गोले या रेखा को छुएँ।", rays: "गोले के चारों ओर की किरणें: दूसरी सीटें, जिन्होंने इसे भी भुगतान किया।", gov: "केंद्र सरकार", unknown: "सार्वजनिक नहीं", unnamed: "नाम दर्ज नहीं", orange: "नारंगी: इसका ज़्यादातर हिस्सा पूछने लायक है।",
+      rest: [, (n) => `${num(n)} और सांसद`, (n) => `${num(n)} और ज़िले`, (n) => `${num(n)} और कार्यालय`, (n) => `${num(n)} और नाम`],
+      role: ["मंत्रालय हर सांसद के लिए पैसा रखता है।", "सांसद काम चुनते हैं।", "ज़िला प्राधिकरण कामों को मंज़ूरी देता है।", "यह कार्यालय काम सौंपता है और भुगतान का आदेश देता है।", "इस नाम को भुगतान हुआ।"], body: "यह सरकारी संस्था लगती है, जिसने आगे दूसरों से काम कराया हो सकता है।",
+      act: [, "इस सांसद के चुने कामों के लिए रखा गया।", "सांसद ने ये काम चुने; ज़िला प्राधिकरण ने मंज़ूरी दी।", "ये काम इस कार्यालय को मिले और इसने भुगतान कराया।", "इन कामों के लिए भुगतान।", "सांसद ने ये काम चुने; इस कार्यालय ने सौंपे और भुगतान कराया।"],
+      left: [, (m) => `${m} अभी बाकी`, (m) => `${m} मंज़ूर, भुगतान बाकी`], from: "पैसा यहाँ से आया", to: "पैसा यहाँ गया", why: "किस लिए", when: "कब", ask: (m) => `इसमें से ${m} पूछने लायक है।`,
+      dark: "इन नामों ने आगे किसे पैसा दिया, यह हमें किसी सार्वजनिक रिकॉर्ड में नहीं मिला।", dark1: "सार्वजनिक नहीं। रिकॉर्ड इसी नाम पर ख़त्म होता है।", other: "से भी भुगतान", also: (n) => `${n} और ${n === 1 ? "सीट" : "सीटों"} से भी भुगतान`, links: "इसके सभी संबंध देखें", open: (s) => `${s} खोलें` },
+    hubT: "सबसे ज़्यादा सीटों से भुगतान", hubP: "हर किरण एक सीट है। ज़्यादा संबंध सामान्य भी हो सकते हैं: बड़ी कंपनी हर जगह एंबुलेंस बेचती है। छोटी फ़र्म के ज़्यादा संबंध देखने लायक हैं।",
+    hub: (s, o) => `${s} सीटें, ${num(o)} कार्यालय`, moreHubs: "और दिखाएँ", hubPaid: (a, n) => `${num(n)} कामों के लिए ${a}`,
+    owner: (n) => `रिकॉर्ड में मालिक का नाम: ${n}।`, numbers: (n) => `सरकारी सूची में इसके ${n} वेंडर नंबर हैं। हम इन्हें एक मानते हैं, क्योंकि नाम और भुगतान करने वाला कार्यालय एक है, या कंपनी का पंजीकृत नाम एक है।`,
+    maybeT: "शायद यही हो", maybeP: "नाम एक है, पर यक़ीन से कहने लायक सबूत नहीं। हम इन्हें साथ नहीं गिनते।",
+    whoNote: "रिकॉर्ड में PAN, GST नंबर या पता नहीं है। ठोस सबूत न हो तो एक नाम वाले दो लोग यहाँ अलग रखे जाते हैं।",
     cutBy: "पैसे को बाँटकर देखें", cuts: { who: "किसे मिला", office: "किस कार्यालय ने दिया", what: "किस लिए", seat: "कौन सी सीट", when: "मंज़ूरी का साल", done: "पूरा हुआ?" }, others: "बाकी",
     square: "हर खाना एक काम है। देखने के लिए छुएँ।", each: (m) => `${m} प्रति नग`, extra: (n) => `${n} कामों में नारंगी हिस्सा जोड़ें तो ऊपर की राशि बनती है।`,
     same: (q) => `${q.n} काम, एक ही विवरण`,
@@ -76,8 +95,9 @@ const TXT = {
   },
 };
 
+let hubs = null, allHubs = false;
 let lang = localStorage.getItem("jh-lang") || (/^hi/.test(navigator.language) ? "hi" : "en"), index = null, home = null, typed = "", all = false, turn = 0;
-const seats = {}, $ = (s) => document.querySelector(s), S = () => TXT[lang];
+const seats = {}, payees = {}, $ = (s) => document.querySelector(s), S = () => TXT[lang];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = (n) => n.toLocaleString("en-IN"), pc = (x) => `${Math.round(100 * x)}%`, rupees = (n) => `₹${num(Math.round(n))}`;
 const money = (n) => { const f = (v) => v.toLocaleString("en-IN", { maximumFractionDigits: v >= 100 ? 0 : 1 }); return n >= 1e7 ? `₹${f(n / 1e7)} ${S().cr}` : n >= 1e5 ? `₹${f(n / 1e5)} ${S().lakh}` : rupees(n); };
@@ -122,7 +142,9 @@ function drawHome() {
   const T = S(), list = home.home, big = Math.max(...list.filter((q) => q.q !== "price").map((q) => q.amount));
   $("#page").innerHTML = `<h1 tabindex="-1">${T.title}</h1><p>${T.lead}</p>
     <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${T.ph}" aria-label="${T.ph}" value="${esc(typed)}"><div id="hits"></div>
-    <h2>${T.topT}</h2>${list.map((q) => card(q, q.seat, false, false, big)).join("")}`;
+    <h2>${T.topT}</h2>${list.map((q) => card(q, q.seat, false, false, big)).join("")}
+    <h2>${T.hubT}</h2><p class="soft">${T.hubP}</p><ul class="hubs">${hubs.slice(0, allHubs ? 40 : 6).map(([id, n, s, o, a]) => `<li><a href="#p/${id}">${star(s)}<span><b>${esc(nice(n))}</b><small>${T.hub(s, o)}</small></span><b>${money(a)}</b></a></li>`).join("")}</ul>${allHubs || hubs.length <= 6 ? "" : `<button type="button" class="btn" id="hubs">${T.moreHubs}</button>`}`;
+  $("#hubs")?.addEventListener("click", () => { allHubs = true; const y = scrollY; drawHome(); scrollTo(0, y); });
   paint(list);
   $("#q").addEventListener("input", (e) => { typed = e.target.value; hits(); });
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#hits a")?.click(); });
@@ -137,32 +159,47 @@ function hits() {
   list.sort((a, b) => a[0] - b[0] || a[1][1].localeCompare(b[1][1]));
   $("#hits").innerHTML = list.length ? list.slice(0, whole ? 90 : 8).map(([, r]) => `<a href="#s/${r[0]}">${esc(r[1])}<small>${esc([r[2], r[3][0]].filter(Boolean).join(" · "))}</small></a>`).join("") : `<p>${T.none}</p>`;
 }
+// one payee: every seat that paid it, through which offices
+function drawPayee(d) {
+  const T = S(), name = nice(d.name);
+  $("#page").innerHTML = `<a class="back" href="#">← ${T.back}</a><div class="who">${star(d.seats.length)}<h1 tabindex="-1">${esc(name)}</h1></div>
+    <p class="big">${T.hub(d.seats.length, d.offices)}</p><p>${T.hubPaid(money(d.paid), d.works)}</p>${d.public ? `<p class="soft">${T.net.body}</p>` : ""}${d.owner ? `<p>${esc(T.owner(nice(d.owner)))}</p>` : ""}
+    <h2>${T.net.title}</h2>${netHTML(d.net)}
+    ${d.maybe.length ? `<h2>${T.maybeT}</h2><p class="soft">${T.maybeP}</p><ul class="go2 plain">${d.maybe.map(([n, a, s]) => `<li><a href="#s/${s[0]}"><span>${esc(nice(n))}<small> ${esc(s.map((x) => seatOf(x)?.[1]).filter(Boolean).join(", "))}</small></span><b>${money(a)}</b></a></li>`).join("")}</ul>` : ""}
+    <p class="soft">${d.numbers > 1 ? `${T.numbers(d.numbers)} ` : ""}${T.whoNote}</p><p class="soft">${T.note}</p><p><a href="mailto:janhisab@proton.me?subject=${encodeURIComponent(`Reply / correction: payee ${d.id}`)}">${T.reply}</a></p>`;
+  mountNet($(".net"), d.net, `p/${d.id}`, null);
+}
 function drawSeat(d, open) {
   const T = S(), n = d.questions.length, some = all || n <= 6 || (open && d.questions.findIndex((q) => q.id === open) > 4) ? d.questions : d.questions.slice(0, 5), mps = [...new Set(d.mps.map((m) => m[1]))];
   $("#page").innerHTML = `<a class="back" href="#">← ${T.back}</a><h1 tabindex="-1">${esc(d.name)}</h1>
     <p class="soft">${esc(d.state)}${mps[0] ? ` · ${T.mp}: ${esc(mps[0])}${mps[1] ? ` (${T.before}: ${esc(mps[1])})` : ""}` : ""}</p>
-    ${d.river ? `<h2>${T.riverT}</h2>${riverHTML(d.river)}` : `<p>${T.noMoney}</p>`}
+    ${d.net ? `<h2>${T.net.title}</h2>${netHTML(d.net)}` : `<p>${T.noMoney}</p>`}
     ${n ? `<p class="big"><span class="ask">${T.count(n)}</span></p>` : d.paid ? `<p class="big">${T.zero}</p>` : ""}
     ${some.map((q) => card(q, d.id, q.id === open, true)).join("")}${some.length < n ? `<button type="button" class="btn full" id="all">${T.all(n)}</button>` : ""}`;
-  if (d.river) mountRiver($(".river"), d.river, d.id);
+  if (d.net) mountNet($(".net"), d.net, d.id, open?.startsWith("@") ? open.slice(1) : null);
   paint(some, d.id);
   $("#all")?.addEventListener("click", () => { all = true; drawSeat(d, open); });
 }
 
 // ------------------------------------------------------------ addresses
 async function go(first) {
-  const [, id, open] = location.hash.slice(1).split("/"), my = ++turn, T = S(), page = $("#page");
+  const [kind, id, open] = location.hash.slice(1).split("/"), my = ++turn, T = S(), page = $("#page");
   document.documentElement.lang = lang; $("#lang").textContent = T.other; $("#lang").lang = lang === "en" ? "hi" : "en";
   try {
     if (!index) page.innerHTML = `<p style="padding-top:30px">${T.loading}</p>`;
-    [index, home] = await Promise.all([index || get("index.json"), home || get("top.json")]);
+    [index, home, hubs] = await Promise.all([index || get("index.json"), home || get("top.json"), hubs || get("hubs.json")]);
     $("#foot").innerHTML = T.foot(new Date(`${home.total.date}T00:00`).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" }));
-    if (!id || !seatOf(id)) { if (my === turn) { drawHome(); document.title = "Jan Hisab · जन हिसाब"; } }
+    if (kind === "p" && /^[a-z0-9-]+$/.test(id)) {
+      payees[id] ||= await get(`payee/${id}.json`);
+      if (my !== turn) return;
+      drawPayee(payees[id]); document.title = `${nice(payees[id].name)} · Jan Hisab`;
+    } else if (!id || !seatOf(id)) { if (my === turn) { drawHome(); document.title = "Jan Hisab · जन हिसाब"; } }
     else {
       seats[id] ||= await get(`seat/${id}.json`);
       if (my !== turn) return;
       drawSeat(seats[id], open); document.title = `${seats[id].name} · Jan Hisab`;
-      if (open) document.getElementById(open)?.scrollIntoView({ block: "start" });
+      if (open?.[0] === "@") scrollTo(0, Math.max(0, ($(".nd.me") || $(".net")).getBoundingClientRect().top + scrollY - 200));
+      else if (open) document.getElementById(open)?.scrollIntoView({ block: "start" });
     }
   } catch (e) {
     if (my !== turn) return;

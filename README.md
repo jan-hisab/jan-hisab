@@ -85,14 +85,27 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 `site/index.html`, `simple.js`, `simple.css`: all of India. One box (seat, MP or state), then plain sentences about what does not add up. Rules for changing it:
 
 * a card is an amount, one line, at most one short sentence and one picture. Reasons, innocent explanations and the works are behind "See more"
-* two pictures only (`site/pictures.js`), both to scale and with the same facts as text beside them: the **river** (a seat's money from the limit
-  down to the last names on record, with what is left at every stop) and the **block** (one amount cut into its works, by person, office, kind of
-  work, seat or year). No axes, no statistics. If it needs explaining, it does not belong here
+* two pictures only (`site/pictures.js`), both to scale and with the same facts as text: the **network** (everyone the money passed through,
+  the ministry in the centre and each hop a ring further out, to the names that were paid; touch a circle to follow its money, a line to see amount, reason and dates) and the **block**
+  (one amount cut into its works, by person, office, kind of work, seat or year). No axes, no statistics
+* the network ends in "Not public": no public record says whom a payee paid next. Never draw a line that is not in the record
 * every question has its own address (`#s/bihar.siwan/s12345`), which is what "Share" sends
 * all wording is in `TXT`, English and Hindi; orange is only for what is worth asking about
 
 Data: `python -m janhisab india` downloads every state (about an hour, one request at a time; run it again to go on after a stop) and writes
 `site/data/india/`. `--raw FOLDER` reads tables already saved. The scheduled job does this once a day and keeps the result between runs.
+
+### Who is who
+
+Counting links means nothing if two payees are mixed up, or one is counted as two. The record has no PAN, GST number or address, and names
+repeat: "Rajendra Singh" has more than fifty vendor numbers. `janhisab/resolve.py` takes two numbers as one payee only when
+
+* they share a name **and** a paying office, and fewer than 0.002 unrelated namesakes would be expected there, or
+* they share a registered company name ("Pvt Ltd", "Limited"), which the law keeps unique.
+
+Dealing the names out at random inside each state shows how often this goes wrong: at most about 6% of the joins made through an office. Weaker matches are
+shown as "May be the same" and never counted. Payees paid from several seats have their own page (`#p/3584`), and the start page lists those with
+most links. An MP who served two terms is one person.
 
 ## The Madhya Pradesh pages (`mp.html`)
 

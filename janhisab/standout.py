@@ -60,7 +60,8 @@ def _separate(offices) -> list[str]:
 
 # bodies of the state, in any state and however they are spelt; they are not chosen the way a contractor is
 _PUBLIC = re.compile(r"(?i)\b(?:authority|nigam|board|parishad|habitat|nirmith?i|corporation of|municipal\w*|corporation|directorate|commission\w*|"
-                     r"collector\w*|welfare|wwb|cess|magistrate|treasury|block development|b\.?d\.?o|zill?a|district|university|state)\b")
+                     r"collector\w*|welfare|wwb|cess|magistrate|treasury|block development|b\.?d\.?o|zill?a|district|university|state|junior engineer|assistant engineer|deputy manager|block|gram panchayat|sarpanch|secretary|"
+                     r"chairman|kridl|keltron|ksedc|kerala electrical and allied\w*|united electrical industries|steel industries kerala|energy development agency|government|govt)\b")
 
 
 def _floor(k, n, z=1.64):
@@ -102,7 +103,7 @@ def prepare(w, pay, today):
     districts = {x for d in w.district.dropna().unique() for x in words(d).split() if len(x) > 3}
     pay["name"] = pay.vendor_name.map({n: _name(n, districts) for n in pay.vendor_name.dropna().unique()})
     private = pay[pay.kind == "other"].copy()
-    private["key"] = _join_numbers(private)
+    private["key"] = private.entity if "entity" in private else _join_numbers(private)
     x = w.merge(pay.groupby("work_id").agg(paid=("amount", "sum"), last=("paid_on", "max")), left_on="id", right_index=True)
     # a work paid to several names (a contractor, and a welfare cess of 1%) is the work of the one paid most
     most = private.groupby(["work_id", "key"]).amount.sum().sort_values(ascending=False, kind="stable").reset_index().drop_duplicates("work_id")

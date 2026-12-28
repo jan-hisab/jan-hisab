@@ -58,22 +58,55 @@ def test_a_question_carries_what_the_page_shows(built):
     assert home == q
 
 
-def test_the_river_loses_nothing(built):
-    """Limit = not approved + approved but not paid + every name, and the part worth asking about is marked."""
+def adds_up(r):
+    """At every stop, the flows that reach a node are the amount written on it."""
+    assert sum(f[4] for f in r["flows"]) == pytest.approx(r["limit"], abs=5)
+    for k, link in r["links"].items():
+        level, a, b = map(int, k.split("."))
+        assert sum(f[4] for f in r["flows"] if (f[level - 1], f[level]) == (a, b)) == pytest.approx(link[0], abs=5), k
+    for level, nodes in enumerate((r["mps"], r["districts"], r["offices"], r["names"])):
+        for i, node in enumerate(nodes):
+            assert sum(f[4] for f in r["flows"] if f[level] == i) == pytest.approx(node[1], abs=5), (level, node)
+
+
+def test_the_network_shows_every_hand_and_loses_nothing(built):
     _, tmp = built
-    r = json.loads((tmp / "out" / "seat" / "bihar.aurangabad.json").read_text(encoding="utf-8"))["river"]
-    assert (r["limit"], r["approved"], r["paid"], r["offices"]) == (10_000_000, 6_300_000, 6_300_000, 1)
-    (name, amount, works, asked, public), = r["names"]
-    assert (amount, works, asked, public) == (6_300_000, 7, 6_300_000, 0) and r["others"] == [0, 0, 0, 0]
+    r = json.loads((tmp / "out" / "seat" / "bihar.aurangabad.json").read_text(encoding="utf-8"))["net"]
+    adds_up(r)
+    assert (r["limit"], r["approved"], r["paid"]) == (10_000_000, 6_300_000, 6_300_000)
+    assert r["mps"] == [["A Kumar", 10_000_000]] and r["districts"] == [["Gaya", 6_300_000]] and r["offices"] == [["DPO GAYA", 6_300_000]]
+    (_, amount, works, public, others, payee), = r["names"]
+    assert (amount, works, public, others) == (6_300_000, 7, 0, [["uttar-pradesh.aurangabad", 1_800_000]])     # the same vendor number is also paid in the other state
+    one = json.loads((tmp / "out" / "payee" / f"{payee}.json").read_text(encoding="utf-8"))       # its own page: both seats lead to it
+    adds_up(one["net"])
+    assert (one["paid"], one["works"], [s for s, _ in one["seats"]]) == (8_100_000, 9, ["bihar.aurangabad", "uttar-pradesh.aurangabad"])
+    assert [m[2] for m in one["net"]["mps"]] == ["bihar.aurangabad", "uttar-pradesh.aurangabad"]
+    assert json.loads((tmp / "out" / "hubs.json").read_text(encoding="utf-8")) == [[payee, one["name"], 2, 1, 8_100_000]]
+    assert sorted(r["flows"]) == [[0, -1, -1, -1, 3_700_000, 0], [0, 0, 0, 0, 6_300_000, 6_300_000]]
+    assert r["links"]["3.0.0"] == [6_300_000, 7, "2025-02-05", "2025-02-05", [["Lighting", 6_300_000, 7]], 6_300_000]
+    assert r["links"]["1.0.0"][2] == "2025-01-05"                                      # approved on, not paid on
+
+
+def test_a_network_with_two_mps_and_many_offices():
+    limits = pd.DataFrame([{"term": 17, "mp": "Old", "limit": 3e6}, {"term": 18, "mp": "New", "limit": 9e6}, {"term": 18, "mp": "Nobody", "limit": 0.0}])
+    w = pd.DataFrame([{"id": str(i), "term": 17 + i % 2, "district": f"D{i % 6}", "sanctioned_amount": 5e5, "sanctioned_on": pd.NaT, "sector": "1.1 Roads"} for i in range(12)])
+    pay = pd.DataFrame([{"work_id": str(i), "vendor_name": f"Firm {i % 9}", "vendor_id": str(i % 9), "ia": f"Office {i % 7}", "amount": 4e5, "paid_on": pd.NaT} for i in range(10)])
+    r = india.network(limits, w, pay, {}, {"1"})
+    adds_up(r)
+    assert [m[0] for m in r["mps"]] == ["New", "Old"]
+    assert r["districts"][-1][0] is None and r["districts"][-1][2] == 3 and len(r["offices"]) == india.NODES + 1
+    assert sum(f[5] for f in r["flows"]) == 400_000
 
 
 def test_small_payees_are_not_named_but_still_counted():
     w = pd.DataFrame([{"id": "1", "title": "Road", "sanctioned_on": pd.NaT, "completed_on": pd.NaT, "sector": "1.2 Roads", "constituency_id": "a.b"}])
-    pay = pd.DataFrame([{"work_id": "1", "vendor_name": n, "vendor_id": n, "ia": "PWD", "amount": a} for n, a in (("Big Firm", 500_000.0), ("Ram Lal", 40_000.0))])
+    pay = pd.DataFrame([{"work_id": "1", "vendor_name": n, "vendor_id": n, "ia": "PWD", "amount": a, "paid_on": pd.NaT} for n, a in (("Big Firm", 500_000.0), ("Ram Lal", 40_000.0))])
     b = india.block(pay, w.set_index("id"))
     assert b["who"] == ["Big Firm"] and b["cells"] == [[0, 500_000, 0, 0], [0, 40_000, -1, 0]]
-    r = india.river(1e6, 6e5, pay, {"Big Firm": "other"}, {"1"})
-    assert [n[0] for n in r["names"]] == ["Big Firm"] and r["others"] == [1, 40_000, 1, 40_000]
+    limits = pd.DataFrame([{"term": 18, "mp": "A", "limit": 1e6}])
+    r = india.network(limits, w.assign(term=18, district="D", sanctioned_amount=6e5), pay, {"Big Firm": "other"}, {"1"})
+    adds_up(r)
+    assert [n[:3] for n in r["names"]] == [["Big Firm", 500_000, 1], [None, 40_000, 1]]
 
 
 def test_the_start_page_mixes_kinds_and_seats():
