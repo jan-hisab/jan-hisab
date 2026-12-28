@@ -20,8 +20,9 @@ import re
 
 import numpy as np
 import pandas as pd
+from rapidfuzz import fuzz
 
-from .anomalies import CONFIG, quantity
+from .anomalies import _ELSEWHERE, CONFIG, quantity
 from .flows import FULL, classify
 
 TESTS = ["share", "offices", "price", "copied", "speed", "late"]
@@ -40,8 +41,26 @@ def _name(s, places) -> str:
 
 
 def _office(s) -> str:
+    """An office's name without titles and spaces, so that the ways of writing one office agree."""
     s = words(s).replace("public works", "pwd")
-    return re.sub(r"\b(department|deparment|executive|engineer|and|office)\b|\s", "", s)
+    s = re.sub(r"\bu ?p (?:small|laghu) (?:industr\w+|udyog) (?:corporation|corp|nigam)\b|\bu ?p ?s ?i ?c\b", "upsic", s)
+    return re.sub(r"\b(?:department|deparment|executive|engineer|eng|ee|and|the|of|office|officer|area|man[ea]ger|ao|ltd|limited)\b|\s", "", s)
+
+
+def _separate(offices) -> list[str]:
+    """Offices that are really different: two names that differ by a letter or two are one office,
+    unless a number tells them apart (Division 1, Division 2)."""
+    out: list = []
+    for o in sorted(offices, key=lambda o: (len(o), o)):
+        digits = re.sub(r"\D", "", o)
+        if not any(re.sub(r"\D", "", b) == digits and fuzz.ratio(o, b) >= 90 for b in out):
+            out.append(o)
+    return out
+
+
+# bodies of the state, in any state and however they are spelt; they are not chosen the way a contractor is
+_PUBLIC = re.compile(r"(?i)\b(?:authority|nigam|board|parishad|habitat|nirmith?i|corporation of|municipal\w*|corporation|directorate|commission\w*|"
+                     r"collector\w*|welfare|wwb|cess|magistrate|treasury|block development|b\.?d\.?o|zill?a|district|university|state)\b")
 
 
 def _floor(k, n, z=1.64):
@@ -74,14 +93,16 @@ def prepare(w, pay, today):
     pay["office"] = pay.ia.map({n: _office(n) for n in pay.ia.dropna().unique()}).fillna("")
     # someone who also appears as the office that carries out works is not only a contractor
     offices = {_name(n, ()) for n in pay.ia.dropna().unique()}
-    kind = {n: "agency" if _name(n, ()) in offices else classify(n)[0] for n in pay.vendor_name.dropna().unique()}
+    kind = {n: "agency" if _name(n, ()) in offices or _PUBLIC.search(n) else classify(n)[0] for n in pay.vendor_name.dropna().unique()}
     pay["kind"] = pay.vendor_name.map(kind)
     districts = {x for d in w.district.dropna().unique() for x in words(d).split() if len(x) > 3}
     pay["name"] = pay.vendor_name.map({n: _name(n, districts) for n in pay.vendor_name.dropna().unique()})
     private = pay[pay.kind == "other"].copy()
     private["key"] = _join_numbers(private)
     x = w.merge(pay.groupby("work_id").agg(paid=("amount", "sum"), last=("paid_on", "max")), left_on="id", right_index=True)
-    x["key"] = x.id.map(private.groupby("work_id").key.first())
+    # a work paid to several names (a contractor, and a welfare cess of 1%) is the work of the one paid most
+    most = private.groupby(["work_id", "key"]).amount.sum().sort_values(ascending=False, kind="stable").reset_index().drop_duplicates("work_id")
+    x["key"] = x.id.map(most.set_index("work_id").key)
     x["office"], x["ia"] = x.id.map(pay.groupby("work_id").office.first()), x.id.map(pay.groupby("work_id").ia.first())
     x["copied"] = (x.groupby(["constituency_id", "text", "office"]).id.transform("size") >= SAME) & ~x.ia.fillna("").str.contains(_VILLAGE)
     full = x.paid >= FULL * x.sanctioned_amount
@@ -134,12 +155,12 @@ def measure(x, private, cfg) -> pd.DataFrame:
         main = by_seat.idxmax()
         r = {"key": key, "state": g.state.mode()[0], "name": p.vendor_name.mode()[0], "numbers": sorted({str(i) for i in p.vendor_id.dropna()}), "main": main,
              "seats": list(by_seat.sort_values(ascending=False).index), "amount": amount, "by_seat": {i: round(float(v)) for i, v in by_seat.items()}, "works": len(g),
-             "paid_by": list(p.groupby("ia").amount.sum().sort_values(ascending=False).index[:12]), "offices_all": int(p.office.nunique())}
+             "paid_by": list(p.groupby("ia").amount.sum().sort_values(ascending=False).index[:12]), "offices_all": len(_separate(p.office.unique()))}
         # 1. its share of what the seat paid to names that are not public bodies
         shares = by_seat / seat_total[by_seat.index]
         r["share"], r["share_seat"] = shares.max(), shares.idxmax()
         # 2. separate offices that each gave it at least half of such money
-        r["offices"] = int(sum(by_office[o] >= .5 * office_total[o] and by_office[o] >= cfg["min_office_amount"] for o in by_office.index))
+        r["offices"] = len(_separate([o for o in by_office.index if by_office[o] >= .5 * office_total[o] and by_office[o] >= cfg["min_office_amount"]]))
         # 3. works that are described differently, yet cost the same to within 1%
         a = g.assign(shape=g.text.str.replace(r"\d+", "#", regex=True)).drop_duplicates("shape").sanctioned_amount.to_numpy()
         if len(a) >= cfg["min_works"]:
@@ -267,15 +288,16 @@ def _item(title) -> frozenset:
 def prices(x, pay, cfg) -> list[dict]:
     """Two prices in one seat for what reads as the same item. Only batches count: several works with the
     same words and the same amount, so that one odd entry cannot make a pair. Left out, because they show
-    nothing: round sums (an allotment, not a price), exact multiples (two of the item), and a dearer item
-    whose description names something the cheaper one does not. Sizes and dates may differ and are shown,
+    nothing: round sums (an allotment, not a price), exact multiples (two of the item), a dearer item whose
+    description names something the cheaper one does not, descriptions that point to a list kept elsewhere or
+    where only one says how many, and more than twice the price (nearly always another size or number). Sizes and dates may differ and are shown,
     since they can explain the price."""
     who = pay.groupby("work_id").vendor_name.first()
     seats: dict = {}
     for (seat, sector, text, amount), g in x.assign(rupees=x.sanctioned_amount.round()).groupby(["constituency_id", "sector", "text", "rupees"]):
         title = " ".join(str(g.title.iloc[0]).split())
         item = _item(title)
-        if len(g) >= cfg["min_works"] and len(item) >= 2 and amount % 1000:
+        if len(g) >= cfg["min_works"] and len(item) >= 2 and amount % 1000 and not _ELSEWHERE.search(title):
             n = count_items(title)
             seats.setdefault((seat, sector), []).append({"seat": seat, "sector": sector, "item": item, "title": title, "items": n, "unit": amount / n, "works": len(g),
                       "on": str(g.sanctioned_on.min().date()) if g.sanctioned_on.notna().any() else None,
@@ -287,7 +309,7 @@ def prices(x, pay, cfg) -> list[dict]:
             if _LESS.search(lo["title"]) and not _LESS.search(hi["title"]):       # "mini mast" and "mast" are two things
                 continue
             times = hi["unit"] / lo["unit"]
-            if times > 1.5 and abs(times - round(times)) < .02:
+            if times > cfg["max_ratio"] or (times > 1.5 and abs(times - round(times)) < .02) or (lo["items"] > 1) != (hi["items"] > 1):
                 continue
             extra = (hi["unit"] - lo["unit"]) * hi["items"] * hi["works"]
             k = (lo["seat"], hi["title"], hi["unit"])

@@ -83,6 +83,7 @@
     "prices": {
       "min_works": 5,
       "min_ratio": 1.25,
+      "max_ratio": 2,
       "min_extra": 500000
     }
   }

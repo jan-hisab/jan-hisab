@@ -97,6 +97,9 @@ def test_a_name_is_compared_inside_its_state():
     (("Rangmanch nirman", 200000), ("Rangmanch nirman", 300000), False),                          # round sums are allotments
     (("RCC bench three seater", 63635), ("RCC bench three seater", 127270), False),               # two benches
     (("Water tanker 5000 litre", 199604), ("Water tanker 5000 litre with chiller", 480118), False),   # something more was bought
+    (("solar lights as per attached list", 25187), ("solar lights as per attached list", 39082), False),   # the list says how many
+    (("one mast (06 Lights 200 watt) in village", 174800), ("one mast in village", 173863), False),   # only one says how many
+    (("Solar tower light", 125500), ("Solar tower light", 368266), False),                        # nearly three times: another size
     (("mini high mast light", 205501), ("high mast light", 996038), False),                       # "mini" is another thing
     (("8 street lights", 361248), ("10-street lights", 451560), False),                           # one price, two sizes of order
 ])
@@ -117,3 +120,27 @@ def test_nothing_to_compare():
     r = run(w, p)
     assert r["names"]["found"] == [] and r["prices"] == []
     assert standout.run(pd.DataFrame(w).iloc[:0], pd.DataFrame(p), TODAY)["copied"] is None
+
+
+def test_one_office_written_three_ways():
+    o = [standout._office(n) for n in ("AREA OFFICER UP SMALL INDUSTRIES CORPORATION LTD KANPUR", "AREA MANEGER UPSIC KANPUR", "Area Manager UP SIC KANPUR")]
+    assert len(set(o)) == 1
+    assert len(standout._separate(["districtplanningsheohar", "dristrictplanningsheohar"])) == 1
+    assert len(standout._separate(["pwddivision1rewa", "pwddivision2rewa"])) == 2
+    assert len(standout._separate([standout._office(f"Gram Panchayat {v}") for v in ("Katangi", "Kaweli", "Mohrai")])) == 3
+
+
+def test_public_bodies_are_not_contractors():
+    w, p = records(1)
+    plant(w, p)
+    for r in p:
+        r["vendor_name"] = r["vendor_name"].replace("ONE Builder", "KATANTAKA STATE HABITAT CENTRE")
+    assert not run(w, p)["names"]["found"]
+
+
+def test_a_work_belongs_to_the_name_paid_most():
+    w, p = [], []
+    add(w, p, "a", "MP-PC-01", "Road", 500_000.0, 30, 0, "Builder", "5", "PWD")
+    p.insert(0, {**p[0], "vendor_name": "Labour Fund", "vendor_id": "9", "amount": 5_000.0})       # listed first, paid 1%
+    x, private = standout.prepare(pd.DataFrame(w), pd.DataFrame(p), TODAY)
+    assert x.key.tolist() == ["5"]
