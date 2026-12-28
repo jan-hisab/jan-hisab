@@ -1,0 +1,175 @@
+// The front page, for all of India. Type a seat, an MP or a state; read what does not add up, in plain sentences.
+// Addresses: # (start), #s/<seat>, #s/<seat>/<question> (that question open; this is what the share button sends).
+// Data (data/india, written by janhisab/india.py): index.json, top.json, seat/<id>.json.
+"use strict";
+
+const TXT = {
+  en: {
+    other: "हिंदी", title: "What happened to your MP’s fund?",
+    lead: "Every MP gets public money for local works. Type your seat and see what does not add up.",
+    ph: "Your seat, MP or state", none: "Nothing found. Try another spelling.", loading: "Loading…", failed: "This did not load.", again: "Try again",
+    topT: "Largest in India", back: "Search again", mp: "MP", mps: "MPs", before: "before",
+    paid: (a, n) => `${a} paid for ${n} works since 2023.`,
+    count: (n) => (n === 1 ? "1 thing to ask about" : `${n} things to ask about`),
+    zero: "Our checks found nothing unusual here. That does not prove everything is fine.",
+    noMoney: "The record shows no payments here yet.",
+    see: "See more", less: "Close", share: "Share", copied: "Link copied", all: (n) => `Show all ${n}`, reply: "Reply or report an error",
+    in: (s, y) => `${s}, ${y}`, cr: "crore", lakh: "lakh",
+    same: (q) => `${q.n} works, one description`,
+    sameBody: (q) => (/^(n ?\/? ?a|nil|na|test|\W*)$/i.test(q.words.trim()) ? `One office described ${q.n} works only as “${q.words}”. The public list does not say what or where they are.` : `One office wrote “${q.words}” for all ${q.n}. The public list does not tell one from another.`),
+    sameWho: (n) => `Most of the money went to ${n}.`,
+    name: (q) => `All to one name: ${q.name}`,
+    nameBody: (q, here) => (here ? `In all, ${money(q.amount)} for ${q.n} works in ${q.seats.length} seats.` : `For ${q.n} works${q.seats.length > 1 ? ` in ${q.seats.length} seats` : ""}, paid by ${q.offices_all === 1 ? "one office" : `${q.offices_all} offices`}.`),
+    oddT: "What is unusual",
+    facts: {
+      share: (q) => `It got ${pc(q.share)} of what ${seatOf(q.share_seat)?.[1] || "the seat"} paid to private names.`,
+      offices: (q) => (q.offices === 1 ? "One office gave it at least half of such money." : `${q.offices} separate offices each gave it at least half of such money.`),
+      price: (q) => `${q.price_n} different works were approved at almost the same sum, ${money(q.price_at)}.`,
+      copied: (q) => `${q.copied_n} of its ${q.n} works share a description with others.`,
+      speed: (q) => `It was paid in about ${q.days} days. Similar works in the state take about ${q.days_usual}.`,
+      late: (q) => `${q.late_n} of ${q.late_of} works were paid in full, but marked complete over six months later or not at all.`,
+    },
+    price: (q) => `Same thing, ${pc(q.ratio - 1)} dearer`,
+    priceBody: (q) => `“${q.low.words}” cost ${rupees(q.low.unit)} each. “${q.high.words}” cost ${rupees(q.high.unit)} each, ${q.high.n} times. The amount above is the difference.`,
+    fineT: "It may be fine if", worksT: "The works", first: (n, a) => `The ${n} largest of ${a}`,
+    fine: { same: "it was one bulk order, and the office keeps the list of places.", name: "few firms work in the area, or one tender covered all the works.", price: "the size or quality was different, or rates changed with time." },
+    done: "marked complete", open: "not marked complete",
+    note: "This is a question, not an accusation. The MP suggests works; district offices approve them and choose who is paid.",
+    foot: (d) => `From the government’s <a href="https://mplads.mospi.gov.in/">MPLADS records</a>, ${d}. A question here is not an accusation. <a href="about.html">How it works</a> · <a href="mp.html">Madhya Pradesh in detail</a> · <a href="mailto:janhisab@proton.me">Contact</a>`,
+  },
+  hi: {
+    other: "English", title: "आपके सांसद की निधि का क्या हुआ?",
+    lead: "हर सांसद को स्थानीय कामों के लिए सरकारी पैसा मिलता है। अपनी सीट लिखें और देखें कि क्या मेल नहीं खाता।",
+    ph: "सीट, सांसद या राज्य (अंग्रेज़ी में)", none: "कुछ नहीं मिला। दूसरी वर्तनी लिखकर देखें।", loading: "लोड हो रहा है…", failed: "यह लोड नहीं हुआ।", again: "फिर कोशिश करें",
+    topT: "भारत में सबसे बड़े", back: "फिर से खोजें", mp: "सांसद", mps: "सांसद", before: "पहले",
+    paid: (a, n) => `2023 से ${n} कामों के लिए ${a} का भुगतान।`,
+    count: (n) => `पूछने लायक ${n} ${n === 1 ? "बात" : "बातें"}`,
+    zero: "हमारी जाँच में यहाँ कुछ असामान्य नहीं मिला। इससे यह साबित नहीं होता कि सब ठीक है।",
+    noMoney: "रिकॉर्ड में यहाँ अभी कोई भुगतान नहीं है।",
+    see: "और देखें", less: "बंद करें", share: "शेयर करें", copied: "लिंक कॉपी हुआ", all: (n) => `सभी ${n} दिखाएँ`, reply: "जवाब दें या ग़लती बताएँ",
+    in: (s, y) => `${s}, ${y}`, cr: "करोड़", lakh: "लाख",
+    same: (q) => `${q.n} काम, एक ही विवरण`,
+    sameBody: (q) => (/^(n ?\/? ?a|nil|na|test|\W*)$/i.test(q.words.trim()) ? `एक कार्यालय ने ${q.n} कामों का विवरण सिर्फ़ “${q.words}” लिखा। सार्वजनिक सूची से पता नहीं चलता कि वे क्या हैं और कहाँ हैं।` : `एक कार्यालय ने सभी ${q.n} के लिए “${q.words}” लिखा। सार्वजनिक सूची से एक को दूसरे से अलग नहीं पहचाना जा सकता।`),
+    sameWho: (n) => `ज़्यादातर पैसा ${n} को मिला।`,
+    name: (q) => `सब एक ही नाम को: ${q.name}`,
+    nameBody: (q, here) => (here ? `कुल ${q.seats.length} सीटों में ${q.n} कामों के लिए ${money(q.amount)}।` : `${q.seats.length > 1 ? `${q.seats.length} सीटों में ` : ""}${q.n} कामों के लिए, ${q.offices_all === 1 ? "एक कार्यालय" : `${q.offices_all} कार्यालयों`} से।`),
+    oddT: "क्या असामान्य है",
+    facts: {
+      share: (q) => `${seatOf(q.share_seat)?.[1] || "सीट"} में निजी नामों को मिले पैसे का ${pc(q.share)} इसे मिला।`,
+      offices: (q) => (q.offices === 1 ? "एक कार्यालय ने ऐसे पैसे का कम से कम आधा इसे दिया।" : `${q.offices} अलग कार्यालयों ने ऐसे पैसे का कम से कम आधा इसे दिया।`),
+      price: (q) => `${q.price_n} अलग-अलग काम लगभग एक ही राशि, ${money(q.price_at)}, पर मंज़ूर हुए।`,
+      copied: (q) => `इसके ${q.n} में से ${q.copied_n} कामों का विवरण दूसरों से शब्दशः मिलता है।`,
+      speed: (q) => `इसे लगभग ${q.days} दिन में भुगतान हुआ। राज्य में ऐसे कामों में लगभग ${q.days_usual} दिन लगते हैं।`,
+      late: (q) => `${q.late_of} में से ${q.late_n} कामों का पूरा भुगतान हो गया, पर वे छह महीने से ज़्यादा बाद पूरे दर्ज हुए, या अब तक नहीं हुए।`,
+    },
+    price: (q) => `वही चीज़, ${pc(q.ratio - 1)} महँगी`,
+    priceBody: (q) => `“${q.low.words}” का दाम ${rupees(q.low.unit)} प्रति नग। “${q.high.words}” का दाम ${rupees(q.high.unit)} प्रति नग, ${q.high.n} बार। ऊपर की राशि इन्हीं का अंतर है।`,
+    fineT: "यह ठीक भी हो सकता है, अगर", worksT: "काम", first: (n, a) => `${a} में से ${n} सबसे बड़े`,
+    fine: { same: "यह एक थोक ऑर्डर था और जगहों की सूची कार्यालय के पास है।", name: "इलाके में कम फ़र्में काम करती हैं, या सभी कामों का एक ही टेंडर हुआ।", price: "आकार या गुणवत्ता अलग थी, या समय के साथ दरें बदलीं।" },
+    done: "पूरा दर्ज", open: "पूरा दर्ज नहीं",
+    note: "यह एक सवाल है, आरोप नहीं। सांसद काम सुझाते हैं; ज़िला कार्यालय मंज़ूरी देते हैं और तय करते हैं कि भुगतान किसे हो।",
+    foot: (d) => `सरकार के <a href="https://mplads.mospi.gov.in/">MPLADS रिकॉर्ड</a> से, ${d}। यहाँ पूछा गया सवाल आरोप नहीं है। <a href="about.html">यह कैसे काम करता है</a> · <a href="mp.html">मध्य प्रदेश विस्तार से</a> · <a href="mailto:janhisab@proton.me">संपर्क</a>`,
+  },
+};
+
+let lang = localStorage.getItem("jh-lang") || (/^hi/.test(navigator.language) ? "hi" : "en"), index = null, home = null, typed = "", all = false, turn = 0;
+const seats = {}, $ = (s) => document.querySelector(s), S = () => TXT[lang];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (n) => n.toLocaleString("en-IN"), pc = (x) => `${Math.round(100 * x)}%`, rupees = (n) => `₹${num(Math.round(n))}`;
+const money = (n) => { const f = (v) => v.toLocaleString("en-IN", { maximumFractionDigits: v >= 100 ? 0 : 1 }); return n >= 1e7 ? `₹${f(n / 1e7)} ${S().cr}` : n >= 1e5 ? `₹${f(n / 1e5)} ${S().lakh}` : rupees(n); };
+const get = (f) => fetch(`data/india/${f}`).then((r) => { if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); });
+const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\u0900-\u097f]+/g, " ").trim();
+const seatOf = (id) => index.find((r) => r[0] === id);
+// names typed in capitals are easier to read in ordinary letters; short forms without vowels stay
+const nice = (s) => (s && s === s.toUpperCase() ? s.split(" ").map((w) => (/^[^AEIOU]+$/.test(w) && !/^(LTD|PVT|SMT|SHRI|DR)\.?$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(" ") : s);
+const years = (y) => (!y ? "" : y[0] === y[1] ? `${y[0]}` : `${y[0]}–${y[1]}`);
+
+// ------------------------------------------------------------ one question
+// here: the card is on a seat's page, so it shows what was paid in that seat
+function card(q, seat, open, here) {
+  const T = S(), x = { ...q, name: nice(q.name) }, part = here && q.seats?.length > 1 ? q.in[seat] : null, sum = money(part ?? q.amount);
+  const body = q.q === "same" ? `<p>${esc(T.sameBody(x))}</p>${x.name ? `<p>${esc(T.sameWho(x.name))}</p>` : ""}`
+    : q.q === "price" ? `<p>${esc(T.priceBody(x))}</p>`
+    : `<p>${esc(T.nameBody(x, part != null))}</p>`;
+  const where = [(q.seats || [q.seat]).map((s) => seatOf(s)).filter(Boolean).slice(0, 3).map((r) => r[1]).join(", ") + (q.seats?.length > 3 ? ` +${q.seats.length - 3}` : ""), years(q.years)].filter(Boolean).join(", ");
+  const href = `#s/${seat}/${q.id}`;
+  return `<article class="card${open ? " on" : ""}" id="${esc(q.id)}"><span class="sum">${sum}</span><h3>${esc(T[q.q](x))}</h3>${body}<p class="where">${esc(where)}</p>
+    ${open ? more(q) : ""}
+    <div class="go"><a class="btn" href="${open ? `#s/${seat}` : href}" ${open ? `data-close="${esc(q.id)}"` : ""}>${T[open ? "less" : "see"]}</a><button type="button" class="btn" data-share="${esc(href)}" data-say="${esc(`${sum}: ${T[q.q](x)} (${where})`)}">${T.share}</button></div></article>`;
+}
+function more(q) {
+  const T = S(), w = q.works || [];
+  const subject = `Reply / correction: ${q.id}, ${q.seat}`;
+  return `<div class="more">${q.q === "name" ? `<h4>${T.oddT}</h4><ul>${q.odd.map((k) => `<li>${esc(T.facts[k](q))}</li>`).join("")}</ul>` : ""}<h4>${T.fineT}</h4><p>${T.fine[q.q]}</p><p class="soft">${T.note}</p><h4>${T.worksT}</h4>${w.length < q.n ? `<p class="soft">${T.first(w.length, num(q.n))}</p>` : ""}
+    <ul class="works">${w.map(([t, a, d, c]) => `<li><span>${esc(t)}</span><b>${money(a)}</b><small>${[d && new Date(`${d}T00:00`).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" }), T[c ? "done" : "open"]].filter(Boolean).join(" · ")}</small></li>`).join("")}</ul>
+    <p style="margin-top:14px"><a href="mailto:janhisab@proton.me?subject=${encodeURIComponent(subject)}">${T.reply}</a></p></div>`;
+}
+
+// ------------------------------------------------------------ the two pages
+function drawHome() {
+  const T = S(), { top } = home;
+  // the largest of each kind in turn, one from a seat, so that the first screen is not one story told five times
+  const seen = new Set(), pick = [], lists = [top.name, top.same, top.price].map((l) => l.slice());
+  while (pick.length < 6 && lists.some((l) => l.length)) for (const l of lists) { const i = l.findIndex((q) => !seen.has(q.seat)); if (i < 0) { l.length = 0; continue; } const [q] = l.splice(0, i + 1).slice(-1); seen.add(q.seat); if (pick.length < 6) pick.push(q); }
+  $("#page").innerHTML = `<h1 tabindex="-1">${T.title}</h1><p>${T.lead}</p>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${T.ph}" aria-label="${T.ph}" value="${esc(typed)}"><div id="hits"></div>
+    <h2>${T.topT}</h2>${pick.sort((a, b) => b.amount - a.amount).map((q) => card(q, q.seat)).join("")}`;
+  $("#q").addEventListener("input", (e) => { typed = e.target.value; hits(); });
+  $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#hits a")?.click(); });
+  hits();
+}
+function hits() {
+  const q = fold(typed), T = S();
+  if (q.length < 2) return void ($("#hits").innerHTML = "");
+  // the seat's own name first, then its MP, then its state; a name that starts with the letters before one that holds them
+  const rank = (r) => { const at = (s) => { const f = fold(s); return f.startsWith(q) ? 0 : f.includes(` ${q}`) ? 1 : f.includes(q) ? 2 : 9; }; return Math.min(at(r[1]), 3 + Math.min(9, ...r[3].map(at)), 6 + at(r[2])); };
+  const list = index.map((r) => [rank(r), r]).filter((x) => x[0] < 9), whole = list.some((x) => x[0] >= 6) && !list.some((x) => x[0] < 3);
+  list.sort((a, b) => a[0] - b[0] || a[1][1].localeCompare(b[1][1]));
+  $("#hits").innerHTML = list.length ? list.slice(0, whole ? 90 : 8).map(([, r]) => `<a href="#s/${r[0]}">${esc(r[1])}<small>${esc([r[2], r[3][0]].filter(Boolean).join(" · "))}</small></a>`).join("") : `<p>${T.none}</p>`;
+}
+function drawSeat(d, open) {
+  const T = S(), n = d.questions.length, some = all || n <= 6 || (open && d.questions.findIndex((q) => q.id === open) > 4) ? d.questions : d.questions.slice(0, 5), mps = [...new Set(d.mps.map((m) => m[1]))];
+  $("#page").innerHTML = `<a class="back" href="#">← ${T.back}</a><h1 tabindex="-1">${esc(d.name)}</h1>
+    <p class="soft">${esc(d.state)}${mps[0] ? ` · ${T.mp}: ${esc(mps[0])}${mps[1] ? ` (${T.before}: ${esc(mps[1])})` : ""}` : ""}</p>
+    ${d.paid ? `<p>${T.paid(money(d.paid), num(d.works))}</p>` : `<p>${T.noMoney}</p>`}
+    ${n ? `<p class="big"><span class="ask">${T.count(n)}</span></p>` : d.paid ? `<p class="big">${T.zero}</p>` : ""}
+    ${some.map((q) => card(q, d.id, q.id === open, true)).join("")}${some.length < n ? `<button type="button" class="btn full" id="all">${T.all(n)}</button>` : ""}`;
+  $("#all")?.addEventListener("click", () => { all = true; drawSeat(d, open); });
+}
+
+// ------------------------------------------------------------ addresses
+async function go(first) {
+  const [, id, open] = location.hash.slice(1).split("/"), my = ++turn, T = S(), page = $("#page");
+  document.documentElement.lang = lang; $("#lang").textContent = T.other; $("#lang").lang = lang === "en" ? "hi" : "en";
+  try {
+    if (!index) page.innerHTML = `<p style="padding-top:30px">${T.loading}</p>`;
+    [index, home] = await Promise.all([index || get("index.json"), home || get("top.json")]);
+    $("#foot").innerHTML = T.foot(new Date(`${home.total.date}T00:00`).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" }));
+    if (!id || !seatOf(id)) { if (my === turn) { drawHome(); document.title = "Jan Hisab · जन हिसाब"; } }
+    else {
+      seats[id] ||= await get(`seat/${id}.json`);
+      if (my !== turn) return;
+      drawSeat(seats[id], open); document.title = `${seats[id].name} · Jan Hisab`;
+      if (open) document.getElementById(open)?.scrollIntoView({ block: "start" });
+    }
+  } catch (e) {
+    if (my !== turn) return;
+    page.innerHTML = `<p style="padding-top:30px">${T.failed} <button type="button" class="btn" id="again">${T.again}</button></p>`;
+    $("#again").addEventListener("click", () => go());
+    return;
+  }
+  if (!open && !first) { scrollTo(0, 0); $("h1")?.focus({ preventScroll: true }); }
+}
+let last = location.hash.split("/")[1];
+addEventListener("hashchange", async () => { const [, id, open] = location.hash.split("/"), y = scrollY, stays = id && id === last && !open; if (id !== last) all = false; last = id; await go(stays); if (stays && closed) { document.getElementById(closed)?.scrollIntoView({ block: "nearest" }); closed = null; } else if (stays) scrollTo(0, y); });
+let closed = null;
+document.addEventListener("click", async (e) => {
+  const c = e.target.closest("[data-close]"), b = e.target.closest("[data-share]");
+  if (c) closed = c.dataset.close;
+  if (!b) return;
+  const url = location.href.split("#")[0] + b.dataset.share, text = b.dataset.say;
+  if (navigator.share) return void navigator.share({ title: "Jan Hisab", text, url }).catch(() => {});
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); b.textContent = S().copied; setTimeout(() => (b.textContent = S().share), 2000); } catch { location.href = `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`; }
+});
+$("#lang").addEventListener("click", () => { lang = lang === "en" ? "hi" : "en"; localStorage.setItem("jh-lang", lang); go(true); });
+go(true);

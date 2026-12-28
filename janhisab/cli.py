@@ -20,7 +20,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from . import anomalies, boundaries, categorise, flows, places, standout
+from . import anomalies, boundaries, categorise, flows, india, places
 from .db import DEFAULT_DB, ROOT, connect
 from .ingest import datagovin, esakshi, mplads, procurement
 
@@ -43,11 +43,15 @@ def main(argv=None):
     fe = sub.add_parser("fetch-esakshi"); fe.add_argument("--state", default="Madhya Pradesh")
     fe.add_argument("--from-raw", help="reload a saved raw snapshot folder instead of downloading")
     rf = sub.add_parser("refresh"); rf.add_argument("outdir", nargs="?", default="site/data")
+    ia = sub.add_parser("india"); ia.add_argument("outdir", nargs="?", default="site/data/india")
+    ia.add_argument("--raw", help="read a folder of saved tables instead of downloading")
     sub.add_parser("fetch-state-mplads")
     sub.add_parser("categorise")
     sub.add_parser("flags")
     e = sub.add_parser("export"); e.add_argument("outdir")
     a = ap.parse_args(argv)
+    if a.cmd == "india":
+        return all_india(Path(a.outdir), Path(a.raw) if a.raw else None)
 
     con = connect(a.db)
     unit = "lakhs" if getattr(a, "lakhs", False) else "rupees"
@@ -129,7 +133,7 @@ def export(con, out: Path):
     seats_dir.mkdir()
     work_cols = ("id, tenure, title, sector, district, implementing_agency, estimated_cost, sanctioned_amount, "
                  "spent_amount, status, recommended_on, sanctioned_on, completed_on")
-    seats, found, located, placed = {}, {}, {}, set()
+    seats, found, located = {}, {}, {}
     look = Look()
     gaz = places.Gazetteer.load(pc_of=dict(con.execute("SELECT id, pc_id FROM constituency WHERE kind = 'AC'").fetchall()))
     for (cid,) in con.execute("SELECT DISTINCT constituency_id FROM work WHERE constituency_id IS NOT NULL").fetchall():
@@ -142,7 +146,6 @@ def export(con, out: Path):
             p["ia_kind"] = flows.classify(p["ia"])[0]
             p["payee_kind"], p["corp"] = flows.classify(p["vendor_name"])
         _place(gaz, cid, works, pays, found, located)
-        placed |= {x["id"] for x in works if x["place"]}
         fl = by_seat.get(cid, [])
         look.add(cid, works, pays, fl)
         (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
@@ -168,7 +171,6 @@ def export(con, out: Path):
                          "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))
     dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics, "kinds": look.kinds_total()},
          separators=(",", ":"), default=str)
-    dump("standout.json", standout.run(w, p, placed, date.today(), silent), separators=(",", ":"))
     for name, obj in look.files().items():
         dump(name, obj, separators=(",", ":"), default=str)
     cfg = json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8"))
@@ -309,6 +311,17 @@ def refresh(db: Path, out: Path):
     df = anomalies.run(con)
     print(df.groupby(["rule", "severity"]).size().to_string())
     export(con, out)
+
+
+def all_india(out: Path, raw: Path | None = None):
+    """The front page's data, for every state. Downloads today's tables (one request at a time), unless given a folder."""
+    if raw is None:
+        from .ingest import esakshi_api
+        raw = ROOT / "data" / "raw" / "india" / date.today().isoformat()
+        failed = esakshi_api.fetch_india(raw)
+        if failed:
+            raise SystemExit(f"{len(failed)} tables could not be downloaded; keeping the previous data. Run again to go on: {failed[:5]}")
+    print(india.build(raw, out, silent=_silenced(date.today())))
 
 
 if __name__ == "__main__":

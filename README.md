@@ -32,11 +32,11 @@ public-fund data for every constituency, starting with **Madhya Pradesh**
 | `same_day_cluster` | Many works of one kind paid to one vendor on the same day |
 | `vendor_share` | One vendor receiving a large share of an MP's fund payments |
 
-* Finds **what stands out** without AI or fixed limits for names (`janhisab/standout.py`, page `#standout`):
-  * **names unlike the others**: every payee is ranked against all the rest on six tests (share of a seat's money, separate offices
-    that rely on it, different works at one price, works that cannot be told apart, speed of payment, late completion). The ranks are
-    combined, then shuffled 4,000 times; a name is listed only if luck explains at most one in ten of the list, and each shows its own odds
-  * **works the record cannot tell apart**: the same description word for word, and no place we can find
+* Checks **every Lok Sabha seat in India** for what stands out, without AI or fixed limits for names (`janhisab/india.py`, `janhisab/standout.py`):
+  * **one name unlike the others**: every payee is ranked against the others in its state on six tests (share of a seat's money, separate
+    offices that rely on it, different works at one price, copied descriptions, speed of payment, late completion). The ranks are combined,
+    then shuffled 4,000 times; a name is listed only if luck explains at most one in twenty of the list
+  * **works no one can tell apart**: one office entered five or more works in a seat with word for word the same description
   * **two prices in one seat** for what reads as the same item
 * Fetches official MPLADS state totals for MP from data.gov.in
 * Exports JSON for a static, bilingual (English/हिंदी) website in `site/`: MPLADS chart,
@@ -80,7 +80,19 @@ pytest
 
 Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 
-## How the site is organised
+## The front page
+
+`site/index.html`, `simple.js`, `simple.css`: all of India. One box (seat, MP or state), then plain sentences about what does not add up. Rules for changing it:
+
+* a card is an amount, one line and one or two short sentences. Reasons, innocent explanations and the works are behind "See more"
+* no charts, tabs, filters or statistics. If it needs explaining, it does not belong here
+* every question has its own address (`#s/bihar.siwan/s12345`), which is what "Share" sends
+* all wording is in `TXT`, English and Hindi; orange is only for what is worth asking about
+
+Data: `python -m janhisab india` downloads every state (about an hour, one request at a time; run it again to go on after a stop) and writes
+`site/data/india/`. `--raw FOLDER` reads tables already saved. The scheduled job does this once a day and keeps the result between runs.
+
+## The Madhya Pradesh pages (`mp.html`)
 
 The visitor steers. The site opens with a search box and a few things to pick, and shows nothing else until something is picked.
 
@@ -89,7 +101,6 @@ The visitor steers. The site opens with a search box and a few things to pick, a
   Picks can be made in any order, and Back undoes one. "Use my location" finds the seat on the visitor's own device; the position is not sent anywhere.
 * **Worth asking about** (`#flags`): names, seats and works with a question, in order of money or name, never of concern. A name opens with its
   payments over time and its share beside everyone else's, and with what could explain it.
-* **What stands out** (`#standout`, `standout.js`): what the comparison finds, with one dot per name on each test, so that anyone can see how far out a name is.
 * **One work** (`...&work=ID`): suggested, approved, paid and where it stands, with an RTI letter filled in.
 * **Compare seats** (`#compare`), a seat's **full list of works** with a village map, filters and CSV (`#MP-PC-10?tab=money`), and the **network of a name** (`#follow`).
 * **Colour**: Passbook blue everywhere. Orange means one thing only, that something is worth asking about, so do not use it for anything else.

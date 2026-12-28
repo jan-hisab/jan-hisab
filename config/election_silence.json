@@ -1,4 +1,4 @@
 {
-  "_note": "Before each poll, add the constituencies and the 48-hour silence window (Representation of the People Act s.126). While a window is active, the export publishes no flags for that constituency; data tables stay visible. Dates are inclusive, in IST.",
+  "_note": "Before each poll, add the constituencies and the 48-hour silence window (Representation of the People Act s.126). While a window is active, the export publishes no flags for that constituency; data tables stay visible. Dates are inclusive, in IST. List a seat by both of its ids: MP-PC-10 for the Madhya Pradesh pages, madhya-pradesh.rewa (from data/india/index.json) for the front page.",
   "periods": []
 }

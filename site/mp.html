@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madhya Pradesh in detail · Jan Hisab · जन हिसाब</title>
+<meta name="description" content="Where public money goes in every Madhya Pradesh constituency, and patterns in the official records worth a closer look. Free, open data, open source.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="data/constituencies.json" as="fetch" crossorigin>
+<link rel="preload" href="data/summary.json" as="fetch" crossorigin>
+<link rel="preload" href="data/meta.json" as="fetch" crossorigin>
+<link rel="preload" href="data/allocations.json" as="fetch" crossorigin>
+<meta name="theme-color" content="#123a63">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <h1><a href="./" class="home"><span lang="hi">जन हिसाब</span> <span class="sep">·</span> Jan Hisab</a></h1>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिंदी</button>
+    </div>
+  </div>
+  <nav class="wrap nav" id="nav" aria-label="Pages">
+    <a href="#" data-nav="look" data-i18n="navHome">Look up</a>
+    <a href="#flags" data-nav="flags" data-i18n="navFlags">Worth asking about</a>
+    <a href="#compare" data-nav="compare" data-i18n="navCompare">Compare seats</a>
+    <a href="about.html" data-i18n="aboutLink">How it works</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<div class="load-msg" id="load-msg" role="status"><span>Loading… · लोड हो रहा है…</span></div>
+
+<div data-page="look"><div id="look"></div></div>
+
+<div data-page="compare" hidden>
+  <h2 class="title big" data-i18n="compareTitle">All 29 seats</h2>
+  <div class="pills" id="metric" role="group" data-i18n-label="showLabel"></div>
+  <p class="lead-say" id="compare-answer" aria-live="polite"></p>
+  <p class="muted" id="metric-desc"></p>
+  <div class="cmp">
+    <div class="cmp-map"><div class="map seatmap" id="map"></div><div class="scale" id="scale"></div></div>
+    <ol class="rank" id="rank"></ol>
+  </div>
+</div>
+<div data-page="follow" hidden>
+  <h2 class="title big" data-i18n="fTitle">Follow the payments</h2>
+  <p class="lead" data-i18n="fLead"></p>
+  <div class="f-bar"><label for="f-seat" data-i18n="fSeat">Seat</label><select id="f-seat"></select><label for="f-name" data-i18n="fName">Name</label><select id="f-name"></select><button type="button" class="btn" id="f-reset" data-i18n="fReset">Start again</button></div>
+  <p class="f-msg" id="f-msg" aria-live="polite" hidden></p>
+  <div class="f-stage">
+    <div class="f-pic"><svg id="f-net" role="group" data-i18n-label="fTitle"><g id="f-cam"><g id="f-lines"></g><g id="f-nodes"></g></g></svg>
+      <div class="f-zoom"><button type="button" id="f-in" data-i18n-label="fIn1">+</button><button type="button" id="f-out" data-i18n-label="fOut1">−</button><button type="button" id="f-fit" data-i18n="fFit"></button></div></div>
+    <aside class="f-panel" id="f-panel" aria-live="polite"></aside>
+  </div>
+  <p class="f-count" id="f-count"></p>
+  <div class="f-key">
+    <p data-i18n="fKeyShape"></p><ul class="sq-key flat"><li><i class="key f-ring"></i><span data-i18n="fKeyName"></span></li><li><i class="key f-ag"></i><span data-i18n="agency"></span></li><li><i class="key f-far"></i><span data-i18n="fKeyFar"></span></li></ul>
+    <p data-i18n="fKeyKind"></p><ul class="sq-key flat"><li><i class="key" style="--c:var(--k-corp)"></i><span id="f-k-corp"></span></li><li><i class="key" style="--c:var(--k-local)"></i><span id="f-k-local"></span></li><li><i class="key" style="--c:var(--k-dept)"></i><span id="f-k-dept"></span></li><li><i class="key" style="--c:var(--k-other)"></i><span id="f-k-other"></span></li></ul>
+    <p data-i18n="fKeyWork"></p><ul class="sq-key flat"><li><i class="key done"></i><span data-i18n="fKeyDone"></span></li><li><i class="key open"></i><span data-i18n="fKeyOpen"></span></li></ul>
+    <p data-i18n="fKeySize"></p><svg id="f-sizes" height="76" role="img" data-i18n-label="fKeySize"></svg>
+  </div>
+  <p class="note" data-i18n="fNote"></p>
+</div>
+<div data-page="seat" hidden><div id="seat"></div></div>
+
+</main>
+
+<footer class="wrap foot">
+  <p data-i18n-html="footer">Data: <a href="https://mplads.mospi.gov.in/">MPLADS eSAKSHI</a> (MoSPI) and <a href="https://data.gov.in/government-open-data-license-india">data.gov.in</a> (GODL). Maps: <a href="https://github.com/datameet/maps">DataMeet</a>. Not affiliated with any government body, party or candidate.</p>
+  <p><a href="about.html" data-i18n="aboutLink">How it works</a> · <a href="about.html#disclaimer" data-i18n="disclaimerLink">Disclaimer</a> · <a href="https://github.com/jan-hisab/jan-hisab">GitHub</a> · <a href="mailto:janhisab@proton.me">janhisab@proton.me</a></p>
+  <p class="muted" id="generated"></p>
+</footer>
+
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+<dialog id="work" class="work"></dialog>
+<script src="strings.js"></script>
+<script src="worktypes.js"></script>
+<script src="app.js"></script>
+<script src="vendor/d3-force.min.js"></script>
+<script src="explore.js"></script>
+<script src="follow.js"></script>
+<script src="story.js"></script>
+<script src="look.js"></script>
+</body>
+</html>

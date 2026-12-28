@@ -31,9 +31,8 @@ def add(w, p, id, seat, title, amount, days, done, payee, number, office, sector
     p.append(dict(work_id=id, constituency_id=seat, vendor_name=payee, vendor_id=number, ia=office, amount=amount, paid_on=paid))
 
 
-def run(w, p, placed=None, **kw):
-    w, p = pd.DataFrame(w), pd.DataFrame(p)
-    return standout.run(w, p, set(w.id) if placed is None else placed, TODAY, **kw)
+def run(w, p):
+    return standout.run(pd.DataFrame(w), pd.DataFrame(p), TODAY)
 
 
 def plant(w, p):
@@ -49,7 +48,7 @@ def test_a_planted_pattern_is_found_with_its_reasons():
     one = r["found"][0]
     assert {"offices", "price", "late"} <= set(one["odd"]) and one["luck"] < .05
     assert one["offices"] == 8 and one["price_n"] == one["price_of"] == 16 and one["late_n"] == 16
-    assert r["all"]["offices"][one["row"]] == 8          # the orange dot is this name
+    assert one["by_seat"] == {"MP-PC-01": round(sum(2499900 + j for j in range(16)))}
 
 
 def test_luck_alone_names_almost_no_one():
@@ -60,7 +59,7 @@ def test_luck_alone_names_almost_no_one():
 def test_same_result_every_time():
     w, p = records(3)
     plant(w, p)
-    assert run(w, p) == run(w, p)
+    assert run(w, p)["names"] == run(w, p)["names"]
 
 
 def test_a_shared_name_is_joined_only_through_the_same_office():
@@ -70,15 +69,27 @@ def test_a_shared_name_is_joined_only_through_the_same_office():
     assert a == b and len({a, c, d}) == 3
 
 
-def test_copied_descriptions_without_a_place():
+def test_works_that_cannot_be_told_apart():
     w, p = [], []
     for j in range(8):
         add(w, p, f"c{j}", "MP-PC-01", "35 Solar  Street lights" if j % 2 else "35 solar street lights.", 500_000.0, 30, 0, "Firm", "5", "PWD")
-        add(w, p, f"k{j}", "MP-PC-01", "Community hall", 500_000.0, 30, 0, "Firm", "5", "PWD")
-    c = run(w, p, placed={f"k{j}" for j in range(8)})["copied"]
-    assert c["works"] == 8 and c["paid"] == 4_000_000 and c["of_paid"] == 8_000_000
-    assert [(g["works"], g["name"]) for g in c["groups"]] == [(8, "Firm")]
-    assert not run(w, p, placed=set(), silent={"MP-PC-01"})["copied"]["groups"]
+        add(w, p, f"k{j}", "MP-PC-01", "Community hall", 500_000.0, 30, 0, "Firm", "5", f"PWD {j}")                 # each by its own office
+        add(w, p, f"g{j}", "MP-PC-01", "CC road", 500_000.0, 30, 0, "Firm", "5", "Gram Panchayat Rampur")          # one village: the place is known
+    c = run(w, p)["copied"]
+    assert c["works"] == 8 and c["paid"] == 4_000_000 and c["of_paid"] == 12_000_000
+    assert [(g["works"], g["name"], g["office"]) for g in c["groups"]] == [(8, "Firm", "PWD")]
+
+
+def test_a_name_is_compared_inside_its_state():
+    """A state where everything is slow and everyone shares one price must not fill the list with its names."""
+    w, p = records(5, payees=60)
+    w2, p2 = records(6, payees=60)
+    for a, b in zip(w2, p2):
+        a.update(id="s" + a["id"], constituency_id="X" + a["constituency_id"], sanctioned_amount=1_000_000.0, completed_on=None)
+        b.update(work_id="s" + b["work_id"], constituency_id="X" + b["constituency_id"], vendor_id="s" + b["vendor_id"], amount=1_000_000.0, ia="X" + b["ia"])
+    a, b = pd.DataFrame(w).assign(state="A"), pd.DataFrame(w2).assign(state="B")
+    r = standout.run(pd.concat([a, b]), pd.DataFrame(p + p2), TODAY)["names"]
+    assert r["tested"] > 90 and len(r["found"]) <= 1
 
 
 @pytest.mark.parametrize("low, high, found", [
@@ -86,6 +97,7 @@ def test_copied_descriptions_without_a_place():
     (("Rangmanch nirman", 200000), ("Rangmanch nirman", 300000), False),                          # round sums are allotments
     (("RCC bench three seater", 63635), ("RCC bench three seater", 127270), False),               # two benches
     (("Water tanker 5000 litre", 199604), ("Water tanker 5000 litre with chiller", 480118), False),   # something more was bought
+    (("mini high mast light", 205501), ("high mast light", 996038), False),                       # "mini" is another thing
     (("8 street lights", 361248), ("10-street lights", 451560), False),                           # one price, two sizes of order
 ])
 def test_two_prices(low, high, found):
@@ -104,4 +116,4 @@ def test_nothing_to_compare():
     add(w, p, "a", "MP-PC-01", "road", 1000.0, 3, 0, "A", "1", "x")
     r = run(w, p)
     assert r["names"]["found"] == [] and r["prices"] == []
-    assert standout.run(pd.DataFrame(w).iloc[:0], pd.DataFrame(p), set(), TODAY)["copied"] is None
+    assert standout.run(pd.DataFrame(w).iloc[:0], pd.DataFrame(p), TODAY)["copied"] is None

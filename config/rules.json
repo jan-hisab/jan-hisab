@@ -72,12 +72,12 @@
       "min_office_amount": 500000,
       "shuffles": 4000,
       "seed": 1,
-      "max_false_share": 0.1,
+      "min_names_in_state": 40,
+      "max_false_share": 0.05,
       "odd_rank": 0.1,
-      "_note": "max_false_share: luck may explain at most one in ten of the names listed. odd_rank: a test is shown as unusual for a name in the top tenth."
+      "_note": "max_false_share: luck may explain at most one in twenty of the names listed. min_names_in_state: states with fewer names to compare are taken together. odd_rank: a test is shown as unusual for a name in the top tenth."
     },
     "copied": {
-      "min_works": 5,
       "min_amount": 2500000
     },
     "prices": {

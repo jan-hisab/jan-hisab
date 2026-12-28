@@ -99,6 +99,35 @@ def fetch(state: str = "Madhya Pradesh", tenures: list[str] | None = None,
     return out
 
 
+INDIA_KINDS = ("sanctioned", "completed", "payments", "allocated")     # what the all-India checks read
+
+
+def fetch_india(raw_dir: Path, client: Client | None = None, log=print) -> list[str]:
+    """Download the tables the all-India checks need, for every state and term, one request at a time. Files already
+    in raw_dir are kept, so a download that stopped goes on where it was. Returns what could not be fetched."""
+    c = client or Client()
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    states, tenures, failed = c.post("getStateData", {}), c.tenures(), []
+    for s in states:
+        name = s["STATE_NAME"].strip()
+        for t in tenures:
+            for tile, kind in TILES.items():
+                f = raw_dir / f"{name.lower().replace(' ', '_')}_{t['CAPTION'].split()[0]}_{kind}.json.gz"
+                if kind not in INDIA_KINDS or f.exists():
+                    continue
+                try:
+                    rows = c.table(s["STATE_ID"], t["ID"], tile)
+                except (requests.RequestException, ValueError) as e:
+                    failed.append(f"{f.name}: {type(e).__name__}")
+                    continue
+                part = f.with_suffix(".part")
+                with gzip.open(part, "wt", encoding="utf-8") as h:
+                    json.dump(rows, h, ensure_ascii=False)
+                part.replace(f)                          # a file that exists is always a whole one
+        log(f"{name}: done", flush=True)
+    return failed
+
+
 def load(con, data: dict, state: str = "Madhya Pradesh", as_of: str | None = None) -> dict:
     """Load what fetch() returned into the database."""
     as_of = as_of or date.today().isoformat()

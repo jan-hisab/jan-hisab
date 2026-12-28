@@ -23,7 +23,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 180              # the first run of a day downloads every state, one request at a time
     outputs:
       public: ${{ steps.vis.outputs.public }}
     steps:
@@ -34,6 +34,22 @@ jobs:
       - run: pytest -q
       - name: Download, check and analyse
         run: python -m janhisab refresh site/data
+      - name: All India, once a day
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: india
+        with:
+          path: india-data
+          key: india-${{ steps.day.outputs.day }}-${{ hashFiles('janhisab/india.py', 'janhisab/standout.py', 'janhisab/redact.py', 'config/rules.json', 'config/payee_kinds.json') }}
+          restore-keys: india-
+      - name: Download and check every state
+        if: steps.india.outputs.cache-hit != 'true'
+        run: |
+          if python -m janhisab india india-new; then mkdir -p india-data && cp -r india-new/. india-data/;
+          elif [ -f india-data/top.json ]; then echo "::warning::All-India download failed; publishing the last good data";
+          else exit 1; fi
+      - run: mkdir -p site/data/india && cp -r india-data/. site/data/india/
       - name: Archive raw downloads
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

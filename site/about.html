@@ -18,9 +18,9 @@
     </div>
   </div>
   <nav class="wrap nav" aria-label="Pages">
-    <a href="./"><span class="l-en">Look up</span><span class="l-hi" lang="hi">हिसाब देखें</span></a>
-    <a href="./#flags"><span class="l-en">Worth asking about</span><span class="l-hi" lang="hi">पूछने लायक</span></a>
-    <a href="./#compare"><span class="l-en">Compare seats</span><span class="l-hi" lang="hi">सीटों की तुलना</span></a>
+    <a href="./"><span class="l-en">All India</span><span class="l-hi" lang="hi">पूरा भारत</span></a>
+    <a href="mp.html#flags"><span class="l-en">Worth asking about</span><span class="l-hi" lang="hi">पूछने लायक</span></a>
+    <a href="mp.html#compare"><span class="l-en">Compare seats</span><span class="l-hi" lang="hi">सीटों की तुलना</span></a>
     <a href="about.html" aria-current="page"><span class="l-en">How it works</span><span class="l-hi" lang="hi">साइट कैसे काम करती है</span></a>
   </nav>
 </header>
@@ -91,13 +91,13 @@
     <h2>3. How flags are raised</h2>
     <p>A “question” on the site is what this page calls a flag. In the same way, “approved” means sanctioned and “suggested” means recommended in the official records.</p>
     <p>Flags come from a small number of simple, published rules. No one picks which constituency or person to flag: the same rules run on every constituency, every time the data refreshes. The rules and their thresholds are in the open-source code (<a href="https://github.com/jan-hisab/jan-hisab/blob/main/config/rules.json">config/rules.json</a>) and anyone can re-run them.</p>
-    <p><strong>“What stands out”</strong> works differently. It has no list of suspects and no fixed limits for names: it ranks every payee with enough works against all the others on six tests, puts the ranks together, and then deals the same results out at random thousands of times to see how often luck does the same. A name is shown only when luck explains at most one in ten of the names listed. The page also shows works whose descriptions are word for word the same and name no place we could find, and two prices for one thing in one seat. The method is in <a href="https://github.com/jan-hisab/jan-hisab/blob/main/janhisab/standout.py">janhisab/standout.py</a>.</p>
+    <p><strong>The front page, for all of India,</strong> works differently. It has no list of suspects and no fixed limits for names. It ranks every payee with enough works against the others in its state on six tests, puts the ranks together, and then deals the same results out at random thousands of times to see how often luck does the same. A name is shown only when luck explains at most one in twenty of the names listed. The page also shows works that one office entered five or more times in a seat with word for word the same description, and two prices for one thing in one seat. The method is in <a href="https://github.com/jan-hisab/jan-hisab/blob/main/janhisab/standout.py">janhisab/standout.py</a>.</p>
   </div>
   <div class="l-hi" lang="hi">
     <h2>3. फ़्लैग कैसे लगते हैं</h2>
     <p>साइट पर जिसे “सवाल” कहा गया है, उसे इस पृष्ठ पर फ़्लैग कहा गया है। इसी तरह “मंज़ूर” का मतलब सरकारी रिकॉर्ड में स्वीकृत और “सुझाया” का मतलब अनुशंसित है।</p>
     <p>फ़्लैग कुछ सरल, सार्वजनिक नियमों से लगते हैं। कोई व्यक्ति यह तय नहीं करता कि किस क्षेत्र या व्यक्ति पर फ़्लैग लगे: हर बार डेटा अपडेट होने पर वही नियम हर क्षेत्र पर चलते हैं। नियम और उनकी सीमाएँ ओपन-सोर्स कोड में हैं (<a href="https://github.com/jan-hisab/jan-hisab/blob/main/config/rules.json">config/rules.json</a>) और कोई भी उन्हें दोबारा चला सकता है।</p>
-    <p><strong>“सबसे अलग”</strong> का तरीका अलग है। इसमें न संदिग्धों की कोई सूची है, न नामों के लिए कोई तय सीमा: पर्याप्त कामों वाले हर प्राप्तकर्ता की छह जाँचों पर बाकी सभी से तुलना होती है, नतीजे जोड़े जाते हैं, और फिर वही नतीजे हज़ारों बार बेतरतीब बाँटकर देखा जाता है कि संयोग से ऐसा कितनी बार होता है। नाम तभी दिखता है जब दिखाए गए नामों में से ज़्यादा से ज़्यादा दस में एक संयोग से हो। यह पृष्ठ वे काम भी दिखाता है जिनका विवरण शब्दशः एक जैसा है और जिनमें पहचानने लायक जगह नहीं है, और एक ही सीट में एक चीज़ के दो दाम। तरीका <a href="https://github.com/jan-hisab/jan-hisab/blob/main/janhisab/standout.py">janhisab/standout.py</a> में है।</p>
+    <p><strong>पूरे भारत वाला पहला पृष्ठ</strong> अलग तरीके से काम करता है। इसमें न संदिग्धों की कोई सूची है, न नामों के लिए कोई तय सीमा। पर्याप्त कामों वाले हर प्राप्तकर्ता की छह जाँचों पर उसके राज्य के बाकी नामों से तुलना होती है, नतीजे जोड़े जाते हैं, और फिर वही नतीजे हज़ारों बार बेतरतीब बाँटकर देखा जाता है कि संयोग से ऐसा कितनी बार होता है। नाम तभी दिखता है जब दिखाए गए नामों में से ज़्यादा से ज़्यादा बीस में एक संयोग से हो। यह पृष्ठ वे काम भी दिखाता है जिन्हें एक कार्यालय ने एक सीट में पाँच या ज़्यादा बार शब्दशः एक ही विवरण से दर्ज किया, और एक ही सीट में एक चीज़ के दो दाम। तरीका <a href="https://github.com/jan-hisab/jan-hisab/blob/main/janhisab/standout.py">janhisab/standout.py</a> में है।</p>
   </div>
   <div class="scroll"><table class="tbl" id="rule-table"><thead><tr>
     <th><span class="l-en">Flag</span><span class="l-hi" lang="hi">फ़्लैग</span></th>
@@ -211,7 +211,7 @@
 </main>
 
 <footer class="wrap foot">
-  <p><a href="./"><span class="l-en">← Back to the map</span><span class="l-hi" lang="hi">← नक़्शे पर वापस</span></a> · <a href="mailto:janhisab@proton.me">janhisab@proton.me</a></p>
+  <p><a href="./"><span class="l-en">← Back to the start</span><span class="l-hi" lang="hi">← शुरुआत पर वापस</span></a> · <a href="mailto:janhisab@proton.me">janhisab@proton.me</a></p>
   <p class="muted" id="generated"></p>
 </footer>
 
