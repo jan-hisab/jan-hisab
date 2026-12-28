@@ -79,7 +79,7 @@ def made(closed=()):
     w = pd.DataFrame([{"id": str(i), "constituency_id": "a.x" if i % 3 else "a.y", "term": 17 + i % 2 if i % 3 else 18, "district": f"D{i % 6}", "sanctioned_amount": 5e5, "sanctioned_on": pd.NaT, "sector": "1.1 Roads"} for i in range(12)])
     pay = pd.DataFrame([{"work_id": str(i), "constituency_id": w.constituency_id[i], "vendor_name": f"Firm {i % 9}", "vendor_id": str(i % 9), "entity": str(i % 9), "ia": f"Office {i % 7}", "amount": 4e5, "paid_on": pd.NaT} for i in range(10)]
                        + [{"work_id": "1", "constituency_id": "a.x", "vendor_name": "Small", "vendor_id": "77", "entity": "77", "ia": "Office 1", "amount": 40_000.0, "paid_on": pd.NaT}])
-    return graph.Graph(w, pay, mps, {}, {"1"}, closed).rows()
+    return graph.Graph(w, pay, mps, {"1"}, closed).rows()
 
 
 def test_one_mp_in_two_terms_is_one_circle_and_small_payees_are_counted_not_named():

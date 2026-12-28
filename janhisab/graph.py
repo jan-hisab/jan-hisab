@@ -46,8 +46,8 @@ def _largest(sums, n) -> list:
 
 
 class Graph:
-    def __init__(self, w, pay, mps, kinds, ask=(), closed=()):
-        """ask: ids of works with a question. closed: seats whose payees get no page of their own (election silence)."""
+    def __init__(self, w, pay, mps, ask=(), closed=()):
+        """pay: with "public" where the payee is known to be a body of the state. ask: ids of works with a question. closed: seats whose payees get no page of their own (election silence)."""
         self.nodes, self.lines, self.of, self.small = {}, {}, defaultdict(list), {}
         w, pay = w[w.sanctioned_amount > 0], pay[pay.amount > 0]
         # one circle for each MP: the same person in two terms of one seat is one
@@ -86,7 +86,7 @@ class Graph:
         silent = set(named[named.constituency_id.isin(set(closed))].p)
         for i, x in named.groupby("p"):
             name = x.vendor_name.iloc[0]
-            self.nodes[i] = [name, x.amount.sum(), 0, 0 if i in silent or (x.o.nunique() == 1 and x.constituency_id.nunique() == 1) else f"payee/{i[2:]}", [int(x.work_id.nunique()), int(kinds.get(name) != "other")]]
+            self.nodes[i] = [name, x.amount.sum(), 0, 0 if i in silent or (x.o.nunique() == 1 and x.constituency_id.nunique() == 1) else f"payee/{i[2:]}", [int(x.work_id.nunique()), int("public" in x and bool(x.public.iloc[0]))]]
 
         for i, n in list(self.nodes.items()):
             if i[0] == "m" and n[1]:

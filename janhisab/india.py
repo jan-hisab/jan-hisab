@@ -8,7 +8,7 @@ and write the small files behind the front page.
   payee/<id>.json   one payee that was paid by several offices or from several seats, and all of them
   near/<id>.json    the links of one district and its offices, which the page opens when a circle is touched
 
-Payees are told apart by resolve.py, not by name.
+Payees are told apart by resolve.py, not by name. Private people are written with their initials: people.py.
 
 Each amount comes with its "block": the works and the names it was paid to, so that the page can cut
 the same money by person, office, kind of work or year. See block(). A seat and a payee also
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import graph, redact, resolve, standout
+from . import graph, people, redact, resolve, standout
 from .graph import NAMED, slug
 from .ingest.esakshi import SOURCE
 
@@ -119,8 +119,9 @@ def block(pay, w) -> dict:
     return {**lists, "works": works, "cells": cells}
 
 
-def questions(r, pay, w) -> list[dict]:
-    """What the three checks found, as one list of plain records, largest amount first. 'id' stays the same between updates."""
+def questions(r, pay, w, shown=lambda n: n) -> list[dict]:
+    """What the three checks found, as one list of plain records, largest amount first. 'id' stays the same between updates.
+    shown: a payee's name as the site may write it; the names in pay are already so."""
     x = r["works"].set_index("id")
     pay = pay[(pay.amount > 0) & pay.work_id.isin(x.index)]
     w, of_work, of_payee = w.set_index("id"), pay.groupby("work_id").indices, _with_entity(pay).groupby("entity").indices
@@ -132,14 +133,14 @@ def questions(r, pay, w) -> list[dict]:
         return [int(y.min()), int(y.max())] if len(y) else None
     for g in r["copied"]["groups"] if r["copied"] else []:
         out.append({"q": "same", "ids": g["ids"], "id": f"s{min(g['ids'], key=int)}", "seat": g["seat"], "amount": g["paid"], "n": g["works"], "words": g["title"][:200],
-                    "office": g["office"], "name": g["name"], "years": years(g["ids"]), "block": block(rows(of_work, g["ids"]), w)})
+                    "office": g["office"], "name": shown(g["name"]), "years": years(g["ids"]), "block": block(rows(of_work, g["ids"]), w)})
     for f in r["names"]["found"]:
         ids = list(r["works"].id[r["works"].key == f["key"]])
         keep = ("name", "offices", "price_n", "price_of", "price_at", "share", "share_seat", "copied_n", "days", "days_usual", "late_n", "late_of", "late_usual", "odd", "luck", "numbers")
         out.append({"q": "name", "ids": ids, "id": f"n{f['key']}", "seat": f["main"], "seats": f["seats"], "in": f["by_seat"], "amount": round(f["amount"]), "n": f["works"],
-                    "offices_all": f["offices_all"], **{k: f.get(k) for k in keep}, "years": years(ids), "block": block(rows(of_payee, [f["key"]]), w)})
+                    "offices_all": f["offices_all"], **{k: f.get(k) for k in keep}, "name": shown(f["name"]), "years": years(ids), "block": block(rows(of_payee, [f["key"]]), w)})
     for p in r["prices"]:
-        side = lambda s: {"words": s["title"][:200], "unit": round(s["unit"]), "n": s["works"], "on": s["on"], "name": (s["names"] or [None])[0]}  # noqa: E731
+        side = lambda s: {"words": s["title"][:200], "unit": round(s["unit"]), "n": s["works"], "on": s["on"], "name": shown((s["names"] or [None])[0])}  # noqa: E731
         out.append({"q": "price", "ids": p["high"]["ids"], "id": f"p{min(p['high']['ids'], key=int)}", "seat": p["seat"], "amount": p["extra"], "ratio": p["ratio"],
                     "n": p["high"]["works"], "low": side(p["low"]), "high": side(p["high"]), "years": years(p["high"]["ids"]), "block": block(rows(of_work, p["high"]["ids"]), w)})
     return sorted(out, key=lambda q: -q["amount"])
@@ -159,7 +160,7 @@ def payees(net, known, maybe, received, dump) -> list:
     def one(e):
         p, i, seats = rows.iloc[of[e]], page[e][2:], received[e]
         name, amount, _, _, (works, public) = net.nodes[page[e]]
-        dump(f"payee/{i}.json", {"id": i, "name": name, "public": public, "owner": resolve.owner(name), "seats": seats, "offices": int(p.ia.nunique()),
+        dump(f"payee/{i}.json", {"id": i, "name": name, "public": public, "seats": seats, "offices": int(p.ia.nunique()),
                                  "paid": amount, "works": works, "numbers": int(p.vendor_id.nunique()), "net": net.one(i),
                                  "maybe": [[called[x], round(total[x]), [s for s, _ in received[x]][:3], place] for x, _, place in sorted(like.get(e, []), key=lambda m: m[1])[:5] if total[x] >= NAMED]})
         return None if public or len(seats) < 2 else [i, name, len(seats), int(p.ia.nunique()), amount]
@@ -204,20 +205,25 @@ def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
     kinds = standout.kinds(pay)
     pay["entity"], maybe = resolve.entities(pay, kinds, lambda n: standout._name(n, ()), standout._office, standout._VILLAGE)
     r = standout.run(w, pay, today)
-    qs = [q for q in questions(r, pay, w) if q["seat"] not in silent and not set(q.get("seats", ())) & set(silent)]
+    # everything has been compared with the full names; from here on private people have initials only
+    who = people.People(pay.vendor_name.dropna().unique())
+    write = {n: who.shown(n, kinds.get(n) != "other") for n in pay.vendor_name.dropna().unique()}
+    office = {n: who.shown(n, people.OFFICE) for n in pay.ia.dropna().unique()}
+    pay = pay.assign(public=pay.vendor_name.map(kinds).ne("other") & pay.vendor_name.notna(), vendor_name=pay.vendor_name.map(write), ia=pay.ia.map(office))
+    qs = [q for q in questions(r, pay, w, lambda n: write.get(n, n)) if q["seat"] not in silent and not set(q.get("seats", ())) & set(silent)]
     by_seat: dict = {}
     for q in qs:
         for s in q.get("seats") or [q["seat"]]:
             by_seat.setdefault(s, []).append(q)
     known = pay[pay.amount > 0]
-    net = graph.Graph(w, known, mps, kinds, {k for q in qs for k in q["ids"]}, silent).rows()
+    net = graph.Graph(w, known, mps, {k for q in qs for k in q["ids"]}, silent).rows()
     paid, works = known.groupby("constituency_id").amount.sum(), known.groupby("constituency_id").work_id.nunique()
     received = known.groupby(["entity", "constituency_id"]).amount.sum()
     received = {e: sorted(((s, round(a)) for s, a in g.droplevel(0).items()), key=lambda x: -x[1]) for e, g in received.groupby(level=0)}
     names = pd.concat([mps[["constituency_id", "seat", "state"]], w[["constituency_id", "seat", "state"]]]).drop_duplicates("constituency_id")
-    people: dict = {}
+    members: dict = {}
     for m in mps.sort_values("term", ascending=False).itertuples():
-        people.setdefault(m.constituency_id, []).append([m.term, m.mp])
+        members.setdefault(m.constituency_id, []).append([m.term, m.mp])
     (out / "seat").mkdir(parents=True, exist_ok=True)
     for folder in ("payee", "near"):         # ids come and go with the data, so files of an earlier run must not stay
         shutil.rmtree(out / folder, ignore_errors=True)
@@ -227,7 +233,7 @@ def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
 
     def seat(s):
         i, mine = s.constituency_id, by_seat.get(s.constituency_id, [])
-        row = {"id": i, "name": s.seat, "state": s.state, "mps": people.get(i, []), "paid": round(float(paid.get(i, 0))), "works": int(works.get(i, 0))}
+        row = {"id": i, "name": s.seat, "state": s.state, "mps": members.get(i, []), "paid": round(float(paid.get(i, 0))), "works": int(works.get(i, 0))}
         mine = sorted(mine, key=lambda q: -q.get("in", {}).get(i, q["amount"]))
         dump(f"seat/{i}.json", {**row, "net": net.seat(i), "questions": [light(q) for q in mine]})
         return [i, s.seat, s.state, [m[1] for m in row["mps"]], row["paid"], len(mine)]

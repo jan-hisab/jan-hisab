@@ -112,6 +112,11 @@ Dealing the names out at random inside each state shows how often this goes wron
 shown as "May be the same" and never counted. Payees paid by several offices have their own page (`#p/3584`), and the start page lists those
 paid from most seats. An MP who served two terms is one person.
 
+**Private people have initials only**, in the files as well as on the page; firms and public bodies are written in full. The record does not say who is a person,
+so `janhisab/people.py` goes by the words of the name, and takes a name for a person when in doubt. "Ramesh Patel, contractor" and "M/s Ramesh Patel" are people too.
+`config/firm_names.json` lists firms whose name gives no sign of it; an AI assistant picked them from the names alone and nobody has checked them. This is for
+the front page; the Madhya Pradesh pages still write names in full.
+
 ## The Madhya Pradesh pages (`mp.html`)
 
 The visitor steers. The site opens with a search box and a few things to pick, and shows nothing else until something is picked.
