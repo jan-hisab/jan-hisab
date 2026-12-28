@@ -251,6 +251,23 @@ def test_people_who_share_a_name_are_told_apart():
     assert len(anomalies.vendor_share(agro, {"min_share": 0.25, "min_payments": 5})) == 1
 
 
+def test_the_page_knows_a_shared_name_and_shows_initials():
+    from janhisab.cli import Look, _shorten
+    look = Look({"RAM KUMAR": "R K", "RAJ KHAN": "R K"})
+    works = [dict(id=f"W{i}", sanctioned_amount=1e6, sanctioned_on="2025-01-01", sector="1.1 Roads", stage="full", tenure="18", title="Road") for i in range(3)]
+    pays = [dict(work_id=f"W{i}", vendor_name=n, vendor_id=v, amount=9e5, paid_on="2025-02-01", payee_kind="other", corp=None)
+            for i, (n, v) in enumerate((("RAM KUMAR", "1"), ("RAJ KHAN", "2"), ("RAM KUMAR", "3")))]
+    flag = dict(rule="vendor_share", entity_type="vendor", entity_id="S|MPLADS|RAM KUMAR|1", severity="info", score=.5, explanation="RAM KUMAR received", explanation_hi=None,
+                evidence={"vendor": "RAM KUMAR", "vendor_id": "1"})
+    look.add("S", works, pays, [flag])
+    f = look.files()
+    assert [r[1:2] + r[4:] for r in f["look.json"]["payees"][1:]] == [["R K", ["3"]], ["R K"], ["R K", ["1"]]]        # not the other R K
+    (a,) = f["asks.json"]
+    assert a["e"]["payees"] == ["1"] and "RAM" not in json.dumps(a)
+    _shorten(flag, look.shown)
+    assert "RAM" not in json.dumps(flag)
+
+
 def test_no_question_for_a_seat_below_the_state_average():
     import pandas as pd
     rows = []
@@ -289,7 +306,17 @@ def test_export_writes_one_file_per_seat(con, tmp_path):
     ids = {x["id"] for x in ok}
     assert sum(p["a"]) == sum(round(x["amount"]) for x in seat["payments"] if x["work_id"] in ids)
     assert sum(k[1] for k in summary["kinds"]) == sum(w["a"]) and len(asks) == len(seat["flags"])
+    # private people have initials, wherever their name is written; a shared name is still told
+    from janhisab import flows, people
+    full = [n for (n,) in con.execute("SELECT DISTINCT vendor_name FROM payment").fetchall()]
+    who = people.People(full)
+    private = [n for n in full if who.shown(n, flows.classify(n)[0] != "other") != " ".join(n.split())]
+    fields = [r[1] for r in look["payees"]] + [x["vendor_name"] for x in seat["payments"]] + [f["e"].get("vendor") for f in asks]
+    fields += [r["name"] for r in json.loads((tmp_path / "network.json").read_text(encoding="utf-8"))["payees"].values()]
+    assert private and not set(private) & set(fields)
+    assert not [n for n in private if len(n.split()) > 1 and any(n in f["explanation"] + f["explanation_hi"] + f["entity_id"] for f in seat["flags"])]
     keys = [r[0] for r in look["payees"]]
+    assert all(k in keys for r in look["payees"] for k in (r[4] if len(r) > 4 else []))
     assert all(k in keys for f in asks for k in f["e"].get("payees", []))
     # people paid small sums are counted together and not named
     tot = {}

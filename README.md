@@ -114,8 +114,9 @@ paid from most seats. An MP who served two terms is one person.
 
 **Private people have initials only**, in the files as well as on the page; firms and public bodies are written in full. The record does not say who is a person,
 so `janhisab/people.py` goes by the words of the name, and takes a name for a person when in doubt. "Ramesh Patel, contractor" and "M/s Ramesh Patel" are people too.
-`config/firm_names.json` lists firms whose name gives no sign of it; an AI assistant picked them from the names alone and nobody has checked them. This is for
-the front page; the Madhya Pradesh pages still write names in full.
+`config/firm_names.json` lists firms whose name gives no sign of it; an AI assistant picked them from the names alone and nobody has checked them. This holds for
+the front page and the Madhya Pradesh pages. Descriptions of works stay as the record has them, and some mention people. The raw downloads (Releases) and the sample
+tables in `data/sources` are copies of the official record, with the names in full.
 
 ## The Madhya Pradesh pages (`mp.html`)
 

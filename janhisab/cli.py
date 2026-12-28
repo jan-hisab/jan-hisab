@@ -20,7 +20,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from . import anomalies, boundaries, categorise, flows, india, places
+from . import anomalies, boundaries, categorise, flows, india, people, places
 from .db import DEFAULT_DB, ROOT, connect
 from .ingest import datagovin, esakshi, mplads, procurement
 
@@ -134,7 +134,12 @@ def export(con, out: Path):
     work_cols = ("id, tenure, title, sector, district, implementing_agency, estimated_cost, sanctioned_amount, "
                  "spent_amount, status, recommended_on, sanctioned_on, completed_on")
     seats, found, located = {}, {}, {}
-    look = Look()
+    # everything is counted, compared and placed with the full names; what is written has initials for private people
+    names = [n for (n,) in con.execute("SELECT DISTINCT vendor_name FROM payment WHERE vendor_name IS NOT NULL").fetchall()]
+    who = people.People(names)
+    payee = {n: who.shown(n, flows.classify(n)[0] != "other") for n in names}
+    office = lambda n: n and who.shown(n, people.OFFICE)  # noqa: E731
+    look = Look(payee)
     gaz = places.Gazetteer.load(pc_of=dict(con.execute("SELECT id, pc_id FROM constituency WHERE kind = 'AC'").fetchall()))
     for (cid,) in con.execute("SELECT DISTINCT constituency_id FROM work WHERE constituency_id IS NOT NULL").fetchall():
         works = q(f"SELECT {work_cols} FROM work WHERE constituency_id = ? ORDER BY sanctioned_amount DESC NULLS LAST", cid)
@@ -148,6 +153,12 @@ def export(con, out: Path):
         _place(gaz, cid, works, pays, found, located)
         fl = by_seat.get(cid, [])
         look.add(cid, works, pays, fl)
+        for p in pays:
+            p["vendor_name"], p["ia"], p["agency"] = payee.get(p["vendor_name"]), office(p["ia"]), office(p["agency"])
+        for w in works:
+            w["implementing_agency"] = office(w["implementing_agency"])
+        for f in fl:
+            _shorten(f, payee)
         (seats_dir / f"{cid}.json").write_text(json.dumps({"works": works, "payments": pays, "flags": fl},
                                                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         tot = con.execute("SELECT tenure, count(*), sum(sanctioned_amount), sum(spent_amount) FROM work "
@@ -155,6 +166,8 @@ def export(con, out: Path):
         seats[cid] = {"works": sum(t[1] for t in tot), "flags": len(fl),
                       "tenures": {t[0]: {"works": t[1], "sanctioned": t[2], "paid": t[3]} for t in tot}}
 
+    for fl in flags:                     # also those that belong to no seat
+        _shorten(fl, payee)
     # state-wide summary: counts per rule and the strongest few examples of each
     rules: dict = {}
     for fl in flags:
@@ -165,8 +178,13 @@ def export(con, out: Path):
     w = con.execute("SELECT * FROM work").df()
     p = con.execute("SELECT * FROM payment").df()
     metrics = anomalies.seat_metrics(w, p, json.loads((ROOT / "config" / "rules.json").read_text(encoding="utf-8")), date.today())
-    d = flows.payments(w, p)
-    dump("network.json", flows.network(d), separators=(",", ":"))
+    for m in metrics.values():
+        if m.get("top_vendor"):
+            m["top_vendor"] = payee[m["top_vendor"]]
+    net = flows.network(flows.payments(w, p))
+    for r in net["payees"].values():
+        r["name"] = payee.get(r["name"])
+    dump("network.json", net, separators=(",", ":"))
     dump("places.json", {"cols": ["name", "tehsil", "district", "seat", "lat", "lon", "works", "amount", "id"],
                          "rows": sorted(found.values(), key=lambda r: r[0].lower())}, separators=(",", ":"))
     dump("summary.json", {"seats": seats, "located": located, "rules": rules, "metrics": metrics, "kinds": look.kinds_total()},
@@ -180,6 +198,15 @@ def export(con, out: Path):
     print(f"Wrote site data for {len(seats)} seats to {out}")
 
 
+def _shorten(flag, payee):
+    """Write the payee of a flag as the site shows it, in every field that has the name."""
+    full = flag["evidence"].get("vendor")
+    if full and payee.get(full, full) != full:
+        for k in ("entity_id", "explanation", "explanation_hi"):
+            flag[k] = flag[k] and flag[k].replace(full, payee[full])
+        flag["evidence"]["vendor"] = payee[full]
+
+
 class Look:
     """Every approved work and its payments in one small file (look.json), so that a visitor can go from any
     place, kind of work or name to any other. Lists are parallel; numbers point into the lists of names.
@@ -188,7 +215,9 @@ class Look:
     STAGES = ["done", "full", "part", "none"]
     SMALL = 100_000                      # as on the rest of the site: ordinary names paid less than this in a seat are counted, not named
 
-    def __init__(self):
+    def __init__(self, shown=None):
+        """shown: how the site writes each payee's name (people.py)."""
+        self.shown, self.full = shown or {}, []
         self.seats, self.kinds, self.payees, self.places = [], {}, {"small": 0}, {}
         self.payee_rows, self.place_rows = [["small", "", "other", None]], []
         self.w = {k: [] for k in ("s", "k", "a", "st", "y", "t", "pl", "n")}     # seat, kind, amount, stage, year, term, place, payments
@@ -226,7 +255,8 @@ class Look:
                     k = "small"
                 if k not in self.payees:
                     self.payees[k] = len(self.payee_rows)
-                    self.payee_rows.append([k, " ".join((p["vendor_name"] or "").split()), p["payee_kind"], p["corp"]])
+                    self.payee_rows.append([k, " ".join((self.shown.get(p["vendor_name"], p["vendor_name"]) or "").split()), p["payee_kind"], p["corp"]])
+                    self.full.append(people.plain(p["vendor_name"]))
                 self.p["p"].append(self.payees[k])
                 self.p["a"].append(round(p["amount"] or 0))
                 self.p["d"].append((date.fromisoformat(p["paid_on"][:10]) - self.DAY0).days if p["paid_on"] else -1)
@@ -240,6 +270,7 @@ class Look:
                 e["payees"] = sorted({k for k, _ in by_work.get(f["entity_id"], [])})
             if "works" in f["evidence"]:
                 e["n"] = len(f["evidence"]["works"])
+            _shorten(f := {**f, "evidence": e}, self.shown)
             self.asks.append({"rule": f["rule"], "id": f["entity_id"], "seat": cid, "severity": f["severity"], "score": f["score"], "e": e})
 
     def kinds_total(self):
@@ -253,6 +284,14 @@ class Look:
 
     def files(self):
         kinds = json.loads((ROOT / "config" / "payee_kinds.json").read_text(encoding="utf-8"))
+        # others in the record with exactly this name: perhaps the same payee, perhaps not. Initials cannot tell, so it is said here
+        same: dict = {}
+        for r, n in zip(self.payee_rows[1:], self.full):
+            if not r[3] and r[0].isdigit():
+                same.setdefault(n, []).append(r[0])
+        for r, n in zip(self.payee_rows[1:], self.full):
+            if not r[3] and (others := [k for k in same.get(n, ()) if k != r[0]]):
+                r.append(others)
         return {"look.json": {"day0": self.DAY0.isoformat(), "seats": self.seats, "kinds": list(self.kinds), "payees": self.payee_rows,
                               "corps": {c["id"]: [c["name"], c["name_hi"]] for c in kinds["corporations"]}, "places": self.place_rows, "w": self.w, "p": self.p},
                 "titles.json": {"id": self.ids, "t": self.titles}, "asks.json": self.asks}

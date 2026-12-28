@@ -7,6 +7,8 @@ initials can write to us, a person named in full cannot be un-named. "M/s Ramesh
 people for this purpose, for the name is still theirs. So is a name inside another: "President Ramesh Patel, Village
 Council" keeps the council, and "Patel Traders prop Ramesh Patel" keeps the firm.
 """
+import csv
+import gzip
 import json
 import re
 from collections import Counter
@@ -18,7 +20,7 @@ from rapidfuzz import fuzz
 ROOT = Path(__file__).resolve().parents[1]
 # titles and trades that go with a person's own name; they do not make it a firm
 _TITLE = {"mr", "mrs", "ms", "m", "s", "shri", "shree", "sri", "smt", "sh", "er", "dr", "md", "mohd", "contractor", "thekedar", "thekadar", "je", "ae", "jr", "so", "do", "wo", "co", "mesars", "messrs"}
-_BODY = re.compile(r"^(?:construct\w*|const|constn|constr|enterp\w*|interp\w*|entp|trad\w*|tarding|treders?|teaders|tradres|compan\w*|suppl\w*|agenc\w*|agency|pvt|ltd|private|limited|electric\w*|electro\w*|engineering|engineers|engg|works?|"
+_BODY = re.compile(r"^(?:construct\w*|const|constn|constr|enterp\w*|interp\w*|entp|trad\w*|tredar\w*|soc[aei]+t[aeiy]+|tarding|sfc|mulbhoot|yojna|yojana|budget|workshop|educare|associy\w*|hardw\w*|sis+hu|shishu|bilding|materiyal|treders?|teaders|tradres|compan\w*|suppl\w*|agenc\w*|agency|pvt|ltd|private|limited|electric\w*|electro\w*|engineering|engineers|engg|works?|"
                    r"associat\w*|industr\w*|infra\w*|buil[dt]\w*|bulders|servic\w*|solution\w*|contractors|contracts?|contracting|stores?|sales|systems?|tech|\w*techn\w*|techon\w*|\w+tech|hitech|infosys\w*|\w+systems?|\w*systemes|micro\w*|power|solar\w*|international|corporation|corp|"
                    r"brothers|bros|sons|groups?|projects?|samit(?:[iy]|tee|hi$|ty)\w*|smiti|society|societies|soc|trust|schools?|college|vidyala\w*|vidhyala\w*|vidya?p\w*|mahavid\w*|vidhaly|siksha\w*|sikshan|\w*mahasangh|sangh|sangham?|sangam|sanghatan\w*|develop\w*|steel\w*|furnitures?|furnishing\w*|hardwares?|"
                    r"computers?|computech|sports?|creations?|udyog\w*|udhyog\w*|udhog|uddyog|udyoga|nirman|energy|energies|labou?r\w*|co-?op\w*|coop|sah[ak]+[ak]?ri|\w*sahakar\w*|\w+construction\w*|\w+company|\w+industries\w*|\w*majoor\w*|\w+majur\w*|\w+groups|\w+solutions|inc|incorporation|committee|foundation|materials?|cements?|concretes?|bricks?|\w*motors?|\w+corp|auto\w*|"
@@ -40,17 +42,26 @@ _WEAK = re.compile(r"^(?:bal|bhawan|bhavan|kisan|jal|math|gram|star|prime|super|
 # next to these stands the name of whoever holds the post or did the work
 _POST = re.compile(r"^(?:president|preident|chairman|secretary|sachiv|treasurer|sarpanch|incharge|vlc|sgp|chwc|hwc|care|je|ae|junior|engineer|overseer)$")
 # misspelt words of trade: long enough that no person's name comes this near
+# "Patel Traders Suresh Patel": after such a word, people's names are the owner's
+_TRADE = re.compile(r"^(?:enter?p\w*|trad\w*|con\w*tions?|suppl\w*|agenc\w*|compan\w*|power|electric\w*|hardware)$")
 _NEAR = ("construction", "constructions", "enterprises", "enterprise", "supplier", "suppliers", "associates", "fabrication", "fabricators", "engineering", "industries", "electricals", "electronics", "manufacturer", "furniture", "infrastructure", "services", "technologies")
 OFFICE = "office"             # for shown(): an office, often of a school or temple that has a person's name
 _OWNER = re.compile(r"(?i)^(.*?\S)[\s,(-]+(prop(?:rietor|rieter)?|pro|owner)\b[\s.:-]*(\S.*)$")
 
 
-def _plain(name) -> str:
+def plain(name) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", str(name).lower().replace("&", " and ")).split())
 
 
 def _known() -> frozenset:
-    return frozenset(_plain(n) for n in json.loads((ROOT / "config" / "firm_names.json").read_text(encoding="utf-8"))["names"])
+    return frozenset(plain(n) for n in json.loads((ROOT / "config" / "firm_names.json").read_text(encoding="utf-8"))["names"])
+
+
+@lru_cache(1)
+def _villages() -> frozenset:
+    """Villages of Madhya Pradesh. Village bodies are often paid under the bare name of the village."""
+    with gzip.open(ROOT / "data" / "gazetteer" / "mp_villages.csv.gz", "rt", encoding="utf-8") as f:
+        return frozenset(plain(r["village"]) for r in csv.DictReader(f))
 
 
 def _contractor(w) -> bool:
@@ -66,8 +77,8 @@ def _strong(w) -> bool:
 def initials(name) -> str:
     """'Shri RAMESH K. Patel (contractor)' -> 'R K P'."""
     s = re.sub(r"(?i)\b(?:[sdw]\s*/\s*o|son of|wife of|daughter of)\b", " ", re.sub(r"(?i)^\s*m\s*/\s*s\b", " ", str(name)))
-    words = [w for w in _plain(s).split() if len(w) == 1 or not (w in _TITLE or w == "and" or _contractor(w))]
-    return " ".join(w[0].upper() for w in words) or _plain(name)[:1].upper()
+    words = [w for w in plain(s).split() if len(w) == 1 or not (w in _TITLE or w == "and" or _contractor(w))]
+    return " ".join(w[0].upper() for w in words) or plain(name)[:1].upper()
 
 
 class People:
@@ -75,7 +86,7 @@ class People:
 
     def __init__(self, names=()):
         self.known, self.common, self._is = _known(), frozenset(), {}
-        n = Counter(w for name in {_plain(x) for x in names if x} if self.is_person(name) for w in set(name.split()))
+        n = Counter(w for name in {plain(x) for x in names if x} if self.is_person(name) for w in set(name.split()))
         self.common, self._is = frozenset(w for w, c in n.items() if c >= 4 and len(w) > 2 and w not in _TITLE), {}
 
     def is_person(self, name) -> bool:
@@ -84,12 +95,15 @@ class People:
         return self._is[name]
 
     def _person(self, name) -> bool:
-        words = _plain(re.sub(r"(?i)\b(?:son|wife|daughter) of\b", " ", name)).split()
+        words = plain(re.sub(r"(?i)\b(?:son|wife|daughter) of\b", " ", name)).split()
         if not words or " ".join(words) in self.known or " ".join(w for w in words if w not in _TITLE) in self.known:
             return False
         if any(_strong(w) and not _WEAK.match(w) for w in words) or re.search(r"\bm (?:s s m|k s s)\b|\band (?:sons?|com?|brothers?)\b", " ".join(words)):
             return False
         if any(_WEAK.match(w) for w in words) and not any(w in self.common and not _WEAK.match(w) for w in words):
+            return False
+        place = " ".join(words[:-1] if len(words) > 1 and words[-1] in ("b", "ns", "hp") else words)
+        if len(place) > 3 and place in _villages() and not any(w in self.common for w in words):
             return False
         if words[0] in ("vc", "cn", "cc", "aen", "ee") or words[0] in ("je", "ae") and len(words) == 2 or words[-1] == "co" and not re.search(r"(?i)c\s*/\s*o", name):
             return False
@@ -108,22 +122,27 @@ class People:
             firm, owner = m[1], m[3]
             if not self.is_person(owner):
                 return f"{self.shown(firm)} {m[2].lower()} {self.shown(owner)}"
-            own = set(_plain(firm).split()) & set(_plain(owner).split()) and self.is_person(firm)
+            own = set(plain(firm).split()) & set(plain(owner).split()) and self.is_person(firm)
             return f"{initials(firm) if own else firm} {m[2].lower()} {initials(owner)}"
         if self.is_person(name):
-            words = _plain(name).split()
+            words = plain(name).split()
             return name if public and not (len(words) > 1 and words[0] not in ("vikas", "nagar") and all(w in self.common for w in words)) else initials(name)
-        return name if public is OFFICE or not any(_POST.match(w) for w in _plain(name).split()) else self._inside(name)
+        parts = name.split()
+        trade = max((i for i, w in enumerate(parts) if i and _TRADE.match(plain(w))), default=len(parts))
+        after = [plain(w) for w in parts[trade + 1:]]
+        if not public and sum(w in self.common for w in after) > 1 and all((w in self.common or len(w) == 1) and w != "nagar" for w in after):
+            return " ".join(parts[:trade + 1] + [w[0].upper() for w in after])
+        return name if public is OFFICE or not any(_POST.match(w) for w in plain(name).split()) else self._inside(name)
 
     def _inside(self, name) -> str:
         """Two or more words in a row that are common in people's names, in the name of a post, are its holder."""
         parts, out, run = name.split(), [], []
         for w in [*parts, ""]:
-            p = _plain(w)
+            p = plain(w)
             if p and (p in self.common or len(p) == 1) and not _POST.match(p) and not _strong(p):
                 run.append(w)
                 continue
-            person = len(run) > 1 and any(_plain(x) in self.common for x in run)
+            person = len(run) > 1 and any(plain(x) in self.common for x in run)
             out += [x[0].upper() for x in run] if person else run
             run = []
             out += [w] if w else []

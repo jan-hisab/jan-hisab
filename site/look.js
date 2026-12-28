@@ -49,8 +49,7 @@ const Look = (() => {
   const nice = (s) => (s !== s.toUpperCase() ? s : s.split(" ").map((w) => (SHORT.test(w) || (!/[AEIOUY]/.test(w) && !/^(LTD|PVT|SMT|DR|SHRI|MR|MRS|KM)\.?$/.test(w)) ? w : w[0] + w.slice(1).toLowerCase())).join(" "));
   const payee = (k) => { if (k === "small") return t("small"); const p = D.payees[D.byKey.get(k)]; return !p ? k : p[3] ? D.corps[p[3]][lang === "hi" ? 1 : 0] : nice(p[1]); };
   // others in the record with exactly this name: perhaps the same payee, perhaps not
-  const plain = (s) => s.toUpperCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const namesakes = (k) => { const p = D.payees[D.byKey.get(k)]; return !p || p[3] || k === "small" ? [] : D.payees.filter((q, i) => i && q !== p && !q[3] && plain(q[1]) === plain(p[1])).map((q) => q[0]).filter((x) => /^\d+$/.test(x)); };
+  const namesakes = (k) => D.payees[D.byKey.get(k)]?.[4] || [];
   const kindOf = (k) => D.payees[D.byKey.get(k)]?.[2] || "other";
   const placeRow = (v) => D.places.find((p) => p[0] === v), placeOf = (p) => (p ? (p[2] ? `${p[1]} (${t("block")})` : p[1]) : "");
   const mpOf = (seat, term) => cleanName(state.cAlloc.find((a) => a.constituency_id === seat && a.financial_year === `cumulative ${term}th Lok Sabha`)?.representative);

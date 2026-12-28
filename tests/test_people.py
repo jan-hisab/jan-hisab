@@ -23,13 +23,14 @@ def test_people(who, name, shown):
 
 
 @pytest.mark.parametrize("name", ["Patel Traders", "RAMESH TREDERS", "Ramesh Kumar Contruction", "MAHA LAXMI ENTER PRISES", "R K Construction", "Alam Brothers", "Patel and Sons", "Jai Mata Majur Sahkari Sanstha",
-                                  "GRAM PANCHAYAT KUMAR", "Sarpanch Gram Panchyat Patel", "Village Council Hmunpui", "RCS", "Bal Vidya Mandir", "Gyan Ganga", "KRN CO", "A & B"])
+                                  "GRAM PANCHAYAT KUMAR", "Sarpanch Gram Panchyat Patel", "Village Council Hmunpui", "RCS", "Bal Vidya Mandir", "Gyan Ganga", "KRN CO", "Red Cross Soceity", "A & B", "Tarsama", "TARSAMA B", "SFC MULBHOOT LUNI", "Saraswati Sishu Mandir Kanti"])
 def test_firms_and_bodies(who, name):
     assert who.shown(name) == name
 
 
 def test_a_person_inside_another_name(who):
     assert who.shown("Patel Traders Prop. Suresh Patel") == "Patel Traders prop S P"
+    assert who.shown("Verma Traders Suresh Kumar Patel") == "Verma Traders S K P" and who.shown("Verma Traders Kumar Nagar") == "Verma Traders Kumar Nagar"
     assert who.shown("PRESIDENT K RAMESH REDDY VLC BOMMAVARAM GP") == "PRESIDENT K R R VLC BOMMAVARAM GP"
     assert who.shown("SURESH KUMAR JUNIOR ENGINEER") == "S K JUNIOR ENGINEER" and who.shown("Executive Engineer PWD Patel") == "Executive Engineer PWD Patel"
     assert who.shown("Ramesh Patel [contact removed]") == "R P" and who.shown("[contact removed]") == who.shown(None) == ""

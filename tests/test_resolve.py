@@ -50,12 +50,6 @@ def test_a_weaker_match_is_only_a_question():
     assert e["x"] != e["y"] and frozenset((e["x"], e["y"])) in maybe
 
 
-def test_the_owner_named_in_the_record():
-    assert resolve.owner("Sourav Traders prop Sourav Panda") == "Sourav Panda"
-    assert resolve.owner("MADAN MOHAN ENTERPRISE Prop. Shri Radheshyam Mandal") == "Radheshyam Mandal"
-    assert resolve.owner("Property Dealers and Sons") is None and resolve.owner("Prop Construction") is None
-
-
 def test_one_mp_in_two_terms():
     assert resolve.same_person("Dr. Rajesh Mishra", "Rajesh Mishra") and resolve.same_person("DILESHWAR KAMAIT", "Dileshwar  Kamait")
     assert not resolve.same_person("Kavita Singh", "Vijaylakshmi Devi") and not resolve.same_person("", "")

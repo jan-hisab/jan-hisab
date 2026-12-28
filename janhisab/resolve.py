@@ -37,17 +37,10 @@ _FIRM = re.compile(r"\b(?:construct\w*|enterpri\w*|trad\w*|compan\w*|co|suppl\w*
                    r"computer\w*|sports?|creation\w*|udyog\w*|nirman|energy|labou?r|cooperative|sahakar\w*|committee|foundation|material\w*|cement|brick\w*|"
                    r"motors?|auto\w*|books?|digital|media|light\w*|equipment\w*|fabricat\w*|jv|llp|india|marketing|products?|cent(?:er|re)|house|export\w*|"
                    r"fitness|vehicles?|crusher\w*|tractors?|jcb|transport\w*|earth\s?movers?)\b")
-_OWNER = re.compile(r"(?i)\b(?:prop(?:rietor|rieter)?|owner)\b[\s.:-]*(?:(?:shri|smt|mr|mrs|ms)\b\.?\s*)?(.+)$")
 
 
 def is_firm(name) -> bool:
     return bool(_FIRM.search(re.sub(r"[^a-z ]", " ", str(name).lower())))
-
-
-def owner(name) -> str | None:
-    """'Sourav Traders prop Sourav Panda' -> 'Sourav Panda': the person the record itself names behind a firm."""
-    m = _OWNER.search(str(name))
-    return m.group(1).strip(" .)") if m and len(m.group(1).split()) >= 2 else None
 
 
 class Names:
