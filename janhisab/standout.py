@@ -80,6 +80,13 @@ _VILLAGE = re.compile(r"(?i)\bgram|\bg\.? ?p\b|village|sarpanch|panchayat secret
 SAME = 5                    # this many works with the same words cannot be told apart by a reader
 
 
+def kinds(pay) -> dict:
+    """Name -> "other" for a contractor or a person, anything else for a public body.
+    Someone who also appears as the office that carries out works is not only a contractor."""
+    offices = {_name(n, ()) for n in pay.ia.dropna().unique()}
+    return {n: "agency" if _name(n, ()) in offices or _PUBLIC.search(n) else classify(n)[0] for n in pay.vendor_name.dropna().unique()}
+
+
 def prepare(w, pay, today):
     """(works that were paid for, payments to names that are not public bodies)."""
     w = w[w.constituency_id.notna() & (w.sanctioned_amount > 0)].copy()
@@ -91,10 +98,7 @@ def prepare(w, pay, today):
     pay = pay[(pay.amount > 0) & pay.work_id.isin(w.id)].copy()
     pay["paid_on"] = pd.to_datetime(pay.paid_on)
     pay["office"] = pay.ia.map({n: _office(n) for n in pay.ia.dropna().unique()}).fillna("")
-    # someone who also appears as the office that carries out works is not only a contractor
-    offices = {_name(n, ()) for n in pay.ia.dropna().unique()}
-    kind = {n: "agency" if _name(n, ()) in offices or _PUBLIC.search(n) else classify(n)[0] for n in pay.vendor_name.dropna().unique()}
-    pay["kind"] = pay.vendor_name.map(kind)
+    pay["kind"] = pay.vendor_name.map(kinds(pay))
     districts = {x for d in w.district.dropna().unique() for x in words(d).split() if len(x) > 3}
     pay["name"] = pay.vendor_name.map({n: _name(n, districts) for n in pay.vendor_name.dropna().unique()})
     private = pay[pay.kind == "other"].copy()

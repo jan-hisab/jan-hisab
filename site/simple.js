@@ -1,6 +1,6 @@
 // The front page, for all of India. Type a seat, an MP or a state; read what does not add up, in plain sentences.
 // Addresses: # (start), #s/<seat>, #s/<seat>/<question> (that question open; this is what the share button sends).
-// Data (data/india, written by janhisab/india.py): index.json, top.json, seat/<id>.json.
+// Data (data/india, written by janhisab/india.py): index.json, top.json, seat/<id>.json. The pictures are in pictures.js.
 "use strict";
 
 const TXT = {
@@ -9,17 +9,20 @@ const TXT = {
     lead: "Every MP gets public money for local works. Type your seat and see what does not add up.",
     ph: "Your seat, MP or state", none: "Nothing found. Try another spelling.", loading: "Loading…", failed: "This did not load.", again: "Try again",
     topT: "From across India", back: "Search again", mp: "MP", mps: "MPs", before: "before",
-    paid: (a, n) => `${a} paid for ${n} works since 2023.`,
     count: (n) => (n === 1 ? "1 thing to ask about" : `${n} things to ask about`),
     zero: "Our checks found nothing unusual here. That does not prove everything is fine.",
     noMoney: "The record shows no payments here yet.",
     see: "See more", less: "Close", share: "Share", copied: "Link copied", all: (n) => `Show all ${n}`, reply: "Reply or report an error",
     in: (s, y) => `${s}, ${y}`, cr: "crore", lakh: "lakh",
+    riverT: "Where the money went", given: "set aside for works the MP picks", unused: "not yet approved for any work", unpaid: "approved, but not yet paid",
+    offices: (n) => (n === 1 ? "paid out by one office, to:" : `paid out by ${n} offices, to:`), body: "government body", more: (n) => `${num(n)} other names`, nworks: (n) => (n === 1 ? "1 work" : `${num(n)} works`),
+    left: (m) => `${m} left`, nothing: "Nothing left", orange: "Orange is worth asking about.", end: "The record ends with these names. It does not say whom they paid next.",
+    cutBy: "Divide the money by", cuts: { who: "Who got it", office: "Which office paid", what: "What for", seat: "Which seat", when: "Year approved", done: "Finished?" }, others: "Others",
+    square: "Each square is a work. Touch one to see it.", each: (m) => `${m} each`, extra: (n) => `The orange part, over ${n} works, makes the amount above.`,
     same: (q) => `${q.n} works, one description`,
-    sameBody: (q) => (/^(n ?\/? ?a|nil|na|test|\W*)$/i.test(q.words.trim()) ? `One office described ${q.n} works only as “${q.words}”. The public list does not say what or where they are.` : `One office wrote “${q.words}” for all ${q.n}. The public list does not tell one from another.`),
-    sameWho: (n) => `Most of the money went to ${n}.`,
+    sameBody: (q) => (/^(n ?\/? ?a|nil|na|test|\W*)$/i.test(q.words.trim()) ? `One office described ${q.n} works only as “${q.words}”. The public list does not say what or where they are.` : `All ${q.n} say “${short(q.words)}”. The public list does not tell one from another.`),
     name: (q) => `All to one name: ${q.name}`,
-    nameBody: (q, here) => (here ? `In all, ${money(q.amount)} for ${q.n} works in ${q.seats.length} seats.` : `For ${q.n} works${q.seats.length > 1 ? ` in ${q.seats.length} seats` : ""}, paid by ${q.offices_all === 1 ? "one office" : `${q.offices_all} offices`}.`),
+    nameBody: (q, here) => (here ? `In all, ${money(q.amount)} for ${q.n} works in ${q.seats.length} seats.` : ""),
     oddT: "What is unusual",
     facts: {
       share: (q) => `It got ${pc(q.share)} of what ${seatOf(q.share_seat)?.[1] || "the seat"} paid to private names.`,
@@ -30,7 +33,6 @@ const TXT = {
       late: (q) => `${q.late_n} of ${q.late_of} works were paid in full, but marked complete over six months later or not at all.`,
     },
     price: (q) => `Similar item, ${pc(q.ratio - 1)} dearer`,
-    priceBody: (q) => `“${q.low.words}” cost ${rupees(q.low.unit)} each. “${q.high.words}” cost ${rupees(q.high.unit)} each, ${q.high.n} times. The amount above is the difference.`,
     fineT: "It may be fine if", worksT: "The works", first: (n, a) => `The ${n} largest of ${a}`,
     fine: { same: "it was one bulk order, and the office keeps the list of places.", name: "few firms work in the area, or one tender covered all the works.", price: "the size or quality was different, or rates changed with time." },
     done: "marked complete", open: "not marked complete",
@@ -42,17 +44,20 @@ const TXT = {
     lead: "हर सांसद को स्थानीय कामों के लिए सरकारी पैसा मिलता है। अपनी सीट लिखें और देखें कि क्या मेल नहीं खाता।",
     ph: "सीट, सांसद या राज्य (अंग्रेज़ी में)", none: "कुछ नहीं मिला। दूसरी वर्तनी लिखकर देखें।", loading: "लोड हो रहा है…", failed: "यह लोड नहीं हुआ।", again: "फिर कोशिश करें",
     topT: "देश भर से", back: "फिर से खोजें", mp: "सांसद", mps: "सांसद", before: "पहले",
-    paid: (a, n) => `2023 से ${n} कामों के लिए ${a} का भुगतान।`,
     count: (n) => `पूछने लायक ${n} ${n === 1 ? "बात" : "बातें"}`,
     zero: "हमारी जाँच में यहाँ कुछ असामान्य नहीं मिला। इससे यह साबित नहीं होता कि सब ठीक है।",
     noMoney: "रिकॉर्ड में यहाँ अभी कोई भुगतान नहीं है।",
     see: "और देखें", less: "बंद करें", share: "शेयर करें", copied: "लिंक कॉपी हुआ", all: (n) => `सभी ${n} दिखाएँ`, reply: "जवाब दें या ग़लती बताएँ",
     in: (s, y) => `${s}, ${y}`, cr: "करोड़", lakh: "लाख",
+    riverT: "पैसा कहाँ गया", given: "सांसद के चुने कामों के लिए", unused: "अभी किसी काम के लिए मंज़ूर नहीं", unpaid: "मंज़ूर, पर भुगतान बाकी",
+    offices: (n) => (n === 1 ? "एक कार्यालय ने बाँटे, इन्हें:" : `${n} कार्यालयों ने बाँटे, इन्हें:`), body: "सरकारी संस्था", more: (n) => `${num(n)} और नाम`, nworks: (n) => `${num(n)} काम`,
+    left: (m) => `${m} बचे`, nothing: "कुछ नहीं बचा", orange: "नारंगी हिस्सा पूछने लायक है।", end: "रिकॉर्ड इन्हीं नामों पर ख़त्म हो जाता है। इन्होंने आगे किसे पैसा दिया, यह उसमें नहीं है।",
+    cutBy: "पैसे को बाँटकर देखें", cuts: { who: "किसे मिला", office: "किस कार्यालय ने दिया", what: "किस लिए", seat: "कौन सी सीट", when: "मंज़ूरी का साल", done: "पूरा हुआ?" }, others: "बाकी",
+    square: "हर खाना एक काम है। देखने के लिए छुएँ।", each: (m) => `${m} प्रति नग`, extra: (n) => `${n} कामों में नारंगी हिस्सा जोड़ें तो ऊपर की राशि बनती है।`,
     same: (q) => `${q.n} काम, एक ही विवरण`,
-    sameBody: (q) => (/^(n ?\/? ?a|nil|na|test|\W*)$/i.test(q.words.trim()) ? `एक कार्यालय ने ${q.n} कामों का विवरण सिर्फ़ “${q.words}” लिखा। सार्वजनिक सूची से पता नहीं चलता कि वे क्या हैं और कहाँ हैं।` : `एक कार्यालय ने सभी ${q.n} के लिए “${q.words}” लिखा। सार्वजनिक सूची से एक को दूसरे से अलग नहीं पहचाना जा सकता।`),
-    sameWho: (n) => `ज़्यादातर पैसा ${n} को मिला।`,
+    sameBody: (q) => (/^(n ?\/? ?a|nil|na|test|\W*)$/i.test(q.words.trim()) ? `एक कार्यालय ने ${q.n} कामों का विवरण सिर्फ़ “${q.words}” लिखा। सार्वजनिक सूची से पता नहीं चलता कि वे क्या हैं और कहाँ हैं।` : `सभी ${q.n} में “${short(q.words)}” लिखा है। सार्वजनिक सूची से एक को दूसरे से अलग नहीं पहचाना जा सकता।`),
     name: (q) => `सब एक ही नाम को: ${q.name}`,
-    nameBody: (q, here) => (here ? `कुल ${q.seats.length} सीटों में ${q.n} कामों के लिए ${money(q.amount)}।` : `${q.seats.length > 1 ? `${q.seats.length} सीटों में ` : ""}${q.n} कामों के लिए, ${q.offices_all === 1 ? "एक कार्यालय" : `${q.offices_all} कार्यालयों`} से।`),
+    nameBody: (q, here) => (here ? `कुल ${q.seats.length} सीटों में ${q.n} कामों के लिए ${money(q.amount)}।` : ""),
     oddT: "क्या असामान्य है",
     facts: {
       share: (q) => `${seatOf(q.share_seat)?.[1] || "सीट"} में निजी नामों को मिले पैसे का ${pc(q.share)} इसे मिला।`,
@@ -63,7 +68,6 @@ const TXT = {
       late: (q) => `${q.late_of} में से ${q.late_n} कामों का पूरा भुगतान हो गया, पर वे छह महीने से ज़्यादा बाद पूरे दर्ज हुए, या अब तक नहीं हुए।`,
     },
     price: (q) => `मिलती-जुलती चीज़, ${pc(q.ratio - 1)} महँगी`,
-    priceBody: (q) => `“${q.low.words}” का दाम ${rupees(q.low.unit)} प्रति नग। “${q.high.words}” का दाम ${rupees(q.high.unit)} प्रति नग, ${q.high.n} बार। ऊपर की राशि इन्हीं का अंतर है।`,
     fineT: "यह ठीक भी हो सकता है, अगर", worksT: "काम", first: (n, a) => `${a} में से ${n} सबसे बड़े`,
     fine: { same: "यह एक थोक ऑर्डर था और जगहों की सूची कार्यालय के पास है।", name: "इलाके में कम फ़र्में काम करती हैं, या सभी कामों का एक ही टेंडर हुआ।", price: "आकार या गुणवत्ता अलग थी, या समय के साथ दरें बदलीं।" },
     done: "पूरा दर्ज", open: "पूरा दर्ज नहीं",
@@ -82,38 +86,44 @@ const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,
 const seatOf = (id) => index.find((r) => r[0] === id);
 // names typed in capitals are easier to read in ordinary letters; short forms without vowels stay
 const nice = (s) => (s && s === s.toUpperCase() ? s.split(" ").map((w) => (/^[^AEIOU]+$/.test(w) && !/^(LTD|PVT|SMT|SHRI|DR)\.?$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(" ") : s);
+const short = (t) => (t.length > 90 ? `${t.slice(0, 88).trim()}…` : t);
+const date = (d) => d && new Date(`${d}T00:00`).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" });
 const years = (y) => (!y ? "" : y[0] === y[1] ? `${y[0]}` : `${y[0]}–${y[1]}`);
 
 // ------------------------------------------------------------ one question
-// here: the card is on a seat's page, so it shows what was paid in that seat
-function card(q, seat, open, here) {
-  const T = S(), x = { ...q, name: nice(q.name) }, part = here && q.seats?.length > 1 ? q.in[seat] : null, sum = money(part ?? q.amount);
-  const body = q.q === "same" ? `<p>${esc(T.sameBody(x))}</p>${x.name ? `<p>${esc(T.sameWho(x.name))}</p>` : ""}`
-    : q.q === "price" ? `<p>${esc(T.priceBody(x))}</p>`
-    : `<p>${esc(T.nameBody(x, part != null))}</p>`;
+// here: the card is on a seat's page, so it shows what was paid in that seat. big: the largest amount on the page
+function card(q, seat, open, here, big) {
+  const T = S(), x = { ...q, name: nice(q.name) }, part = here && q.seats?.length > 1 ? q.in[seat] : null, sum = money(part ?? q.amount), b = here ? only(q.block, seat) : q.block;
+  const text = q.q === "same" ? T.sameBody(x) : q.q === "name" ? T.nameBody(x, part != null) : "";
   const where = [(q.seats || [q.seat]).map((s) => seatOf(s)).filter(Boolean).slice(0, 3).map((r) => r[1]).join(", ") + (q.seats?.length > 3 ? ` +${q.seats.length - 3}` : ""), years(q.years)].filter(Boolean).join(", ");
   const href = `#s/${seat}/${q.id}`;
-  return `<article class="card${open ? " on" : ""}" id="${esc(q.id)}"><span class="sum">${sum}</span><h3>${esc(T[q.q](x))}</h3>${body}<p class="where">${esc(where)}</p>
-    ${open ? more(q) : ""}
+  // the largest block is the tallest; the others are to the same scale unless they would be too small to read
+  const height = open ? 230 : big ? Math.max(84, Math.round((190 * (part ?? q.amount)) / big)) : 150;
+  return `<article class="card${open ? " on" : ""}" id="${esc(q.id)}"><p class="where">${esc(where)}</p><span class="sum">${sum}</span><h3>${esc(T[q.q](x))}</h3>${text ? `<p>${esc(text)}</p>` : ""}
+    ${q.q === "price" ? pricesHTML(q) : blockHTML(q, b, !open, height)}
+    ${open ? more(q, b) : ""}
     <div class="go"><a class="btn" href="${open ? `#s/${seat}` : href}" ${open ? `data-close="${esc(q.id)}"` : ""}>${T[open ? "less" : "see"]}</a><button type="button" class="btn" data-share="${esc(href)}" data-say="${esc(`${sum}: ${T[q.q](x)} (${where})`)}">${T.share}</button></div></article>`;
 }
-function more(q) {
-  const T = S(), w = q.works || [];
-  const subject = `Reply / correction: ${q.id}, ${q.seat}`;
-  return `<div class="more">${q.q === "name" ? `<h4>${T.oddT}</h4><ul>${q.odd.map((k) => `<li>${esc(T.facts[k](q))}</li>`).join("")}</ul>` : ""}<h4>${T.fineT}</h4><p>${T.fine[q.q]}</p><p class="soft">${T.note}</p><h4>${T.worksT}</h4>${w.length < q.n ? `<p class="soft">${T.first(w.length, num(q.n))}</p>` : ""}
-    <ul class="works">${w.map(([t, a, d, c]) => `<li><span>${esc(t)}</span><b>${money(a)}</b><small>${[d && new Date(`${d}T00:00`).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" }), T[c ? "done" : "open"]].filter(Boolean).join(" · ")}</small></li>`).join("")}</ul>
+function more(q, b) {
+  const T = S(), paid = b.works.map(() => 0), subject = `Reply / correction: ${q.id}, ${q.seat}`;
+  b.cells.forEach((c) => (paid[c[0]] += c[1]));
+  return `<div class="more">${q.q === "name" ? `<h4>${T.oddT}</h4><ul>${q.odd.map((k) => `<li>${esc(T.facts[k](q))}</li>`).join("")}</ul>` : ""}<h4>${T.fineT}</h4><p>${T.fine[q.q]}</p><p class="soft">${T.note}</p>
+    <details><summary>${T.worksT} (${num(paid.length)})</summary>${paid.length > 60 ? `<p class="soft">${T.first(60, num(paid.length))}</p>` : ""}
+    <ul class="works">${b.works.slice(0, 60).map((w, i) => `<li><span>${esc(b.title[w[0]])}</span><b>${money(paid[i])}</b><small>${[date(w[1]), T[w[2] ? "done" : "open"]].filter(Boolean).join(" · ")}</small></li>`).join("")}</ul></details>
     <p style="margin-top:14px"><a href="mailto:janhisab@proton.me?subject=${encodeURIComponent(subject)}">${T.reply}</a></p></div>`;
+}
+// after the page is written: draw the blocks
+function paint(list, seat) {
+  document.querySelectorAll("[data-pic]").forEach((el) => { const q = list.find((x) => x.id === el.dataset.pic); mountBlock(el, q, seat ? only(q.block, seat) : q.block); });
 }
 
 // ------------------------------------------------------------ the two pages
 function drawHome() {
-  const T = S(), { top } = home;
-  // the largest of each kind in turn, one from a seat, so that the first screen is not one story told five times
-  const seen = new Set(), pick = [], lists = [top.name, top.same, top.price].map((l) => l.slice());
-  while (pick.length < 6 && lists.some((l) => l.length)) for (const l of lists) { const i = l.findIndex((q) => !seen.has(q.seat)); if (i < 0) { l.length = 0; continue; } const [q] = l.splice(0, i + 1).slice(-1); seen.add(q.seat); if (pick.length < 6) pick.push(q); }
+  const T = S(), list = home.home, big = Math.max(...list.filter((q) => q.q !== "price").map((q) => q.amount));
   $("#page").innerHTML = `<h1 tabindex="-1">${T.title}</h1><p>${T.lead}</p>
     <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${T.ph}" aria-label="${T.ph}" value="${esc(typed)}"><div id="hits"></div>
-    <h2>${T.topT}</h2>${pick.sort((a, b) => b.amount - a.amount).map((q) => card(q, q.seat)).join("")}`;
+    <h2>${T.topT}</h2>${list.map((q) => card(q, q.seat, false, false, big)).join("")}`;
+  paint(list);
   $("#q").addEventListener("input", (e) => { typed = e.target.value; hits(); });
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#hits a")?.click(); });
   hits();
@@ -131,9 +141,11 @@ function drawSeat(d, open) {
   const T = S(), n = d.questions.length, some = all || n <= 6 || (open && d.questions.findIndex((q) => q.id === open) > 4) ? d.questions : d.questions.slice(0, 5), mps = [...new Set(d.mps.map((m) => m[1]))];
   $("#page").innerHTML = `<a class="back" href="#">← ${T.back}</a><h1 tabindex="-1">${esc(d.name)}</h1>
     <p class="soft">${esc(d.state)}${mps[0] ? ` · ${T.mp}: ${esc(mps[0])}${mps[1] ? ` (${T.before}: ${esc(mps[1])})` : ""}` : ""}</p>
-    ${d.paid ? `<p>${T.paid(money(d.paid), num(d.works))}</p>` : `<p>${T.noMoney}</p>`}
+    ${d.river ? `<h2>${T.riverT}</h2>${riverHTML(d.river)}` : `<p>${T.noMoney}</p>`}
     ${n ? `<p class="big"><span class="ask">${T.count(n)}</span></p>` : d.paid ? `<p class="big">${T.zero}</p>` : ""}
     ${some.map((q) => card(q, d.id, q.id === open, true)).join("")}${some.length < n ? `<button type="button" class="btn full" id="all">${T.all(n)}</button>` : ""}`;
+  if (d.river) mountRiver($(".river"), d.river, d.id);
+  paint(some, d.id);
   $("#all")?.addEventListener("click", () => { all = true; drawSeat(d, open); });
 }
 

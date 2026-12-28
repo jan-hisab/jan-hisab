@@ -3,6 +3,7 @@ import gzip
 import json
 from datetime import date
 
+import pandas as pd
 import pytest
 
 from janhisab import india
@@ -48,10 +49,36 @@ def test_a_question_carries_what_the_page_shows(built):
     _, tmp = built
     q, = json.loads((tmp / "out" / "seat" / "bihar.aurangabad.json").read_text(encoding="utf-8"))["questions"]
     assert (q["q"], q["n"], q["amount"], q["years"], q["words"]) == ("same", 7, 6_300_000, [2025, 2025], "High mast light")
-    assert len(q["works"]) == 7 and sorted(w[3] for w in q["works"]) == [0] * 6 + [1]
+    b = q["block"]
+    assert len(b["works"]) == 7 and sorted(w[2] for w in b["works"]) == [0] * 6 + [1]
+    assert b["title"] == ["High mast light"] and b["what"] == ["Lighting"] and b["office"] == ["DPO GAYA"]
+    assert sum(c[1] for c in b["cells"]) == q["amount"]                      # the squares add up to the amount
     assert "9876543210" not in json.dumps(q)                                 # private numbers never reach the site
-    top = json.loads((tmp / "out" / "top.json").read_text(encoding="utf-8"))["top"]["same"]
-    assert top[0]["id"] == q["id"] and "works" not in top[0]
+    home, = json.loads((tmp / "out" / "top.json").read_text(encoding="utf-8"))["home"]
+    assert home == q
+
+
+def test_the_river_loses_nothing(built):
+    """Limit = not approved + approved but not paid + every name, and the part worth asking about is marked."""
+    _, tmp = built
+    r = json.loads((tmp / "out" / "seat" / "bihar.aurangabad.json").read_text(encoding="utf-8"))["river"]
+    assert (r["limit"], r["approved"], r["paid"], r["offices"]) == (10_000_000, 6_300_000, 6_300_000, 1)
+    (name, amount, works, asked, public), = r["names"]
+    assert (amount, works, asked, public) == (6_300_000, 7, 6_300_000, 0) and r["others"] == [0, 0, 0, 0]
+
+
+def test_small_payees_are_not_named_but_still_counted():
+    w = pd.DataFrame([{"id": "1", "title": "Road", "sanctioned_on": pd.NaT, "completed_on": pd.NaT, "sector": "1.2 Roads", "constituency_id": "a.b"}])
+    pay = pd.DataFrame([{"work_id": "1", "vendor_name": n, "vendor_id": n, "ia": "PWD", "amount": a} for n, a in (("Big Firm", 500_000.0), ("Ram Lal", 40_000.0))])
+    b = india.block(pay, w.set_index("id"))
+    assert b["who"] == ["Big Firm"] and b["cells"] == [[0, 500_000, 0, 0], [0, 40_000, -1, 0]]
+    r = india.river(1e6, 6e5, pay, {"Big Firm": "other"}, {"1"})
+    assert [n[0] for n in r["names"]] == ["Big Firm"] and r["others"] == [1, 40_000, 1, 40_000]
+
+
+def test_the_start_page_mixes_kinds_and_seats():
+    qs = [{"q": k, "seat": s, "amount": a} for k, s, a in (("same", "a", 90), ("same", "a", 80), ("name", "a", 70), ("same", "b", 60), ("price", "c", 5), ("name", "d", 4))]
+    assert [(q["q"], q["seat"]) for q in india.pick(qs)] == [("name", "a"), ("same", "b"), ("price", "c"), ("name", "d")]
 
 
 def test_election_silence_and_missing_data(tmp_path):

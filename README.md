@@ -84,8 +84,10 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 
 `site/index.html`, `simple.js`, `simple.css`: all of India. One box (seat, MP or state), then plain sentences about what does not add up. Rules for changing it:
 
-* a card is an amount, one line and one or two short sentences. Reasons, innocent explanations and the works are behind "See more"
-* no charts, tabs, filters or statistics. If it needs explaining, it does not belong here
+* a card is an amount, one line, at most one short sentence and one picture. Reasons, innocent explanations and the works are behind "See more"
+* two pictures only (`site/pictures.js`), both to scale and with the same facts as text beside them: the **river** (a seat's money from the limit
+  down to the last names on record, with what is left at every stop) and the **block** (one amount cut into its works, by person, office, kind of
+  work, seat or year). No axes, no statistics. If it needs explaining, it does not belong here
 * every question has its own address (`#s/bihar.siwan/s12345`), which is what "Share" sends
 * all wording is in `TXT`, English and Hindi; orange is only for what is worth asking about
 

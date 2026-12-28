@@ -2,8 +2,12 @@
 and write the small files behind the front page.
 
   index.json        every seat: id, name, state, MPs, money paid, how many questions
-  top.json          the totals, and the largest questions in the country
+  top.json          the totals, and the questions shown on the start page
   seat/<id>.json    one seat: its MPs, its money, its questions and the works behind each
+
+Each amount comes with its "block": the works and the names it was paid to, so that the page can cut
+the same money by person, office, kind of work or year. See block(). A seat also has its "river": the
+money from the limit given to the MP down to the names it reached. See river().
 """
 import gzip
 import json
@@ -16,8 +20,9 @@ import pandas as pd
 from . import redact, standout
 from .ingest.esakshi import SOURCE
 
-LIST = 60                   # works listed under a question; the full list is in the official record
-TOP = 30
+HOME = 6                    # questions on the start page
+NAMED = 100_000             # nobody paid less than this in a block is named
+RIVER_NAMES = 6             # names in the river of a seat; the rest are "others"
 
 
 def slug(s) -> str:
@@ -72,31 +77,89 @@ def read(raw: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return w, pay, mps
 
 
-def questions(r) -> list[dict]:
+def block(pay, w) -> dict:
+    """Money as it was paid, ready to be cut in different ways.
+
+      works  [title, approved on, marked complete, kind of work, seat], most money first
+      cells  [work, amount, who got it, who paid]: one for each work and name, so they add up to the amount
+      who, office, what, seat, title    the words these numbers point to; -1 is "not named"
+    """
+    paid = pay.assign(vendor_name=pay.vendor_name.fillna(""), ia=pay.ia.fillna("")).groupby(["work_id", "vendor_name", "ia"], as_index=False).amount.sum()
+    order = paid.groupby("work_id").amount.sum().sort_values(ascending=False, kind="stable").index
+    total = paid[paid.vendor_name != ""].groupby("vendor_name").amount.sum().sort_values(ascending=False, kind="stable")
+    who = list(total[total >= NAMED].index)
+    lists: dict = {"who": who, "office": [], "what": [], "seat": [], "title": []}
+    place: dict = {k: {n: i for i, n in enumerate(v)} for k, v in lists.items()}
+
+    def at(kind, value):
+        if value not in place[kind]:
+            place[kind][value] = len(lists[kind])
+            lists[kind].append(value)
+        return place[kind][value]
+    works = []
+    for i, r in zip(order, w.loc[order, ["title", "sanctioned_on", "completed_on", "sector", "constituency_id"]].itertuples(index=False)):
+        what = re.sub(r"^[\d.]+\s*", "", str(r.sector or "")) if pd.notna(r.sector) else ""
+        works.append([at("title", " ".join(str(r.title).split())[:220]), str(r.sanctioned_on.date()) if pd.notna(r.sanctioned_on) else None,
+                      int(pd.notna(r.completed_on)), at("what", what) if what else -1, at("seat", r.constituency_id)])
+    row = {i: n for n, i in enumerate(order)}
+    paid["row"] = paid.work_id.map(row)
+    cells = [[int(c.row), round(c.amount), place["who"].get(c.vendor_name, -1), at("office", c.ia) if c.ia else -1]
+             for c in paid.sort_values(["row", "amount"], ascending=[True, False], kind="stable").itertuples()]
+    return {**lists, "works": works, "cells": cells}
+
+
+def river(limit, approved, pay, kinds, ask) -> dict:
+    """One seat's money from its source to the last names on record: the limit given to its MPs, what was approved,
+    what was paid, by how many offices, and to whom. Each step is part of the one before.
+
+      names  [name, amount, works, amount worth asking about, public body], most money first
+      others [names, amount, works, amount worth asking about]
+    """
+    pay = pay.assign(asked=pay.amount.where(pay.work_id.isin(ask), 0.0))
+    by = pay.groupby("vendor_name").agg(amount=("amount", "sum"), works=("work_id", "nunique"), asked=("asked", "sum")).sort_values("amount", ascending=False, kind="stable")
+    top = by[by.amount >= NAMED].head(RIVER_NAMES)
+    rest = pay[~pay.vendor_name.isin(top.index)]
+    return {"limit": round(limit), "approved": round(approved), "paid": round(pay.amount.sum()), "offices": int(pay.ia.nunique()),
+            "names": [[n, round(r.amount), int(r.works), round(r.asked), int(kinds.get(n) != "other")] for n, r in top.iterrows()],
+            "others": [len(by) - len(top), round(rest.amount.sum()), int(rest.work_id.nunique()), round(rest.asked.sum())]}
+
+
+def questions(r, pay, w) -> list[dict]:
     """What the three checks found, as one list of plain records, largest amount first. 'id' stays the same between updates."""
     x = r["works"].set_index("id")
+    pay = pay[(pay.amount > 0) & pay.work_id.isin(x.index)]
+    w, of_work, of_vendor = w.set_index("id"), pay.groupby("work_id").indices, pay.groupby("vendor_id").indices
+    rows = lambda index, keys: pay.iloc[sorted(i for k in keys for i in index.get(k, ()))]  # noqa: E731
     out = []
 
     def years(ids):
         y = x.loc[ids].sanctioned_on.dropna().dt.year
         return [int(y.min()), int(y.max())] if len(y) else None
-
-    def works(ids):
-        g = x.loc[ids].sort_values("paid", ascending=False)
-        return [[" ".join(str(t).split())[:220], round(p), str(o.date()) if pd.notna(o) else None, 1 if pd.notna(c) else 0]
-                for t, p, o, c in zip(g.title.head(LIST), g.paid, g.sanctioned_on, g.completed_on)]
     for g in r["copied"]["groups"] if r["copied"] else []:
-        out.append({"q": "same", "id": f"s{min(g['ids'], key=int)}", "seat": g["seat"], "amount": g["paid"], "n": g["works"], "words": g["title"][:200],
-                    "office": g["office"], "name": g["name"], "years": years(g["ids"]), "works": works(g["ids"])})
+        out.append({"q": "same", "ids": g["ids"], "id": f"s{min(g['ids'], key=int)}", "seat": g["seat"], "amount": g["paid"], "n": g["works"], "words": g["title"][:200],
+                    "office": g["office"], "name": g["name"], "years": years(g["ids"]), "block": block(rows(of_work, g["ids"]), w)})
     for f in r["names"]["found"]:
         ids = list(r["works"].id[r["works"].key == f["key"]])
         keep = ("name", "offices", "price_n", "price_of", "price_at", "share", "share_seat", "copied_n", "days", "days_usual", "late_n", "late_of", "late_usual", "odd", "luck", "numbers")
-        out.append({"q": "name", "id": f"n{f['key']}", "seat": f["main"], "seats": f["seats"], "in": f["by_seat"], "amount": round(f["amount"]), "n": f["works"],
-                    "offices_all": f["offices_all"], **{k: f.get(k) for k in keep}, "years": years(ids), "works": works(ids)})
+        out.append({"q": "name", "ids": ids, "id": f"n{f['key']}", "seat": f["main"], "seats": f["seats"], "in": f["by_seat"], "amount": round(f["amount"]), "n": f["works"],
+                    "offices_all": f["offices_all"], **{k: f.get(k) for k in keep}, "years": years(ids), "block": block(rows(of_vendor, f["numbers"]), w)})
     for p in r["prices"]:
         side = lambda s: {"words": s["title"][:200], "unit": round(s["unit"]), "n": s["works"], "on": s["on"], "name": (s["names"] or [None])[0]}  # noqa: E731
-        out.append({"q": "price", "id": f"p{min(p['high']['ids'], key=int)}", "seat": p["seat"], "amount": p["extra"], "ratio": p["ratio"],
-                    "n": p["high"]["works"], "low": side(p["low"]), "high": side(p["high"]), "years": years(p["high"]["ids"]), "works": works(p["high"]["ids"])})
+        out.append({"q": "price", "ids": p["high"]["ids"], "id": f"p{min(p['high']['ids'], key=int)}", "seat": p["seat"], "amount": p["extra"], "ratio": p["ratio"],
+                    "n": p["high"]["works"], "low": side(p["low"]), "high": side(p["high"]), "years": years(p["high"]["ids"]), "block": block(rows(of_work, p["high"]["ids"]), w)})
+    return sorted(out, key=lambda q: -q["amount"])
+
+
+def pick(qs, n=HOME) -> list[dict]:
+    """For the start page: the largest of each kind in turn, one from a seat, so that it is not one story told six times."""
+    lists, seen, out = [[q for q in qs if q["q"] == k] for k in ("name", "same", "price")], set(), []
+    while len(out) < n and any(lists):
+        for one in lists:
+            while one and one[0]["seat"] in seen:
+                one.pop(0)
+            if one and len(out) < n:
+                seen.add(one[0]["seat"])
+                out.append(one.pop(0))
     return sorted(out, key=lambda q: -q["amount"])
 
 
@@ -105,12 +168,14 @@ def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
     today = today or date.today()
     w, pay, mps = read(raw)
     r = standout.run(w, pay, today)
-    qs = [q for q in questions(r) if q["seat"] not in silent and not set(q.get("seats", ())) & set(silent)]
+    qs = [q for q in questions(r, pay, w) if q["seat"] not in silent and not set(q.get("seats", ())) & set(silent)]
     by_seat: dict = {}
     for q in qs:
         for s in q.get("seats") or [q["seat"]]:
             by_seat.setdefault(s, []).append(q)
     known = pay[pay.amount > 0]
+    of_seat, kinds = known.groupby("constituency_id").indices, standout.kinds(known)
+    limit, approved = mps.groupby("constituency_id").limit.sum(), w.groupby("constituency_id").sanctioned_amount.sum()
     paid, works = known.groupby("constituency_id").amount.sum(), known.groupby("constituency_id").work_id.nunique()
     names = pd.concat([mps[["constituency_id", "seat", "state"]], w[["constituency_id", "seat", "state"]]]).drop_duplicates("constituency_id")
     people: dict = {}
@@ -118,17 +183,19 @@ def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
         people.setdefault(m.constituency_id, []).append([m.term, m.mp])
     (out / "seat").mkdir(parents=True, exist_ok=True)
     dump = lambda f, o: (out / f).write_text(json.dumps(o, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")  # noqa: E731
+    light = lambda q: {k: v for k, v in q.items() if k != "ids"}  # noqa: E731
     index = []
     for s in names.sort_values(["state", "seat"]).itertuples():
         i, mine = s.constituency_id, by_seat.get(s.constituency_id, [])
         row = {"id": i, "name": s.seat, "state": s.state, "mps": people.get(i, []), "paid": round(float(paid.get(i, 0))), "works": int(works.get(i, 0))}
         mine = sorted(mine, key=lambda q: -q.get("in", {}).get(i, q["amount"]))
-        dump(f"seat/{i}.json", {**row, "questions": mine})
+        ask = {k for q in mine for k in q["ids"]}
+        flow = river(limit.get(i, 0), approved.get(i, 0), known.iloc[of_seat.get(i, [])], kinds, ask) if limit.get(i, 0) > 0 else None
+        dump(f"seat/{i}.json", {**row, "river": flow, "questions": [light(q) for q in mine]})
         index.append([i, s.seat, s.state, [m[1] for m in row["mps"]], row["paid"], len(mine)])
     total = {"date": today.isoformat(), "seats": len(index), "states": int(names.state.nunique()), "paid": round(float(known.amount.sum())),
              "works": int(known.work_id.nunique()), "questions": len(qs), "same_paid": r["copied"]["paid"], "same_works": r["copied"]["works"],
              "names_tested": r["names"]["tested"], "names_found": len(r["names"]["found"]), "prices_found": len(r["prices"]), "source": SOURCE}
     dump("index.json", index)
-    light = lambda q: {k: v for k, v in q.items() if k != "works"}  # noqa: E731
-    dump("top.json", {"total": total, "top": {k: [light(q) for q in qs if q["q"] == k][:TOP] for k in ("name", "same", "price")}})
+    dump("top.json", {"total": total, "home": [light(q) for q in pick(qs)]})
     return total
