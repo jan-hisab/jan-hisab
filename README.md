@@ -85,15 +85,20 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 `site/index.html`, `simple.js`, `simple.css`: all of India. One box (seat, MP or state), then plain sentences about what does not add up. Rules for changing it:
 
 * a card is an amount, one line, at most one short sentence and one picture. Reasons, innocent explanations and the works are behind "See more"
-* two pictures only (`site/pictures.js`), both to scale and with the same facts as text: the **network** (everyone the money passed through,
-  the ministry in the centre and each hop a ring further out, to the names that were paid; touch a circle to follow its money, a line to see amount, reason and dates) and the **block**
-  (one amount cut into its works, by person, office, kind of work, seat or year). No axes, no statistics
-* the network ends in "Not public": no public record says whom a payee paid next. Never draw a line that is not in the record
+* two pictures only, both with the same facts as text: the **network** (`site/network.js`: who gave money to whom, the ministry in the centre and each
+  hop a ring further out) and the **block** (`site/pictures.js`: one amount cut into its works, by person, office, kind of work, seat or year, to scale).
+  No axes, no statistics
+* the network opens as it is touched: a circle opens its largest links, 8 at a time (6 on a phone), and `+12` on it says how many are left. Circles and lines can
+  be dragged. Sizes grow with the amount, within limits, so the words carry the exact sums. One line is one fact: all the money between the two, from every seat
+* the network ends at the names paid: no public record says whom a payee paid next. Never draw a line that is not in the record
 * every question has its own address (`#s/bihar.siwan/s12345`), which is what "Share" sends
 * all wording is in `TXT`, English and Hindi; orange is only for what is worth asking about
 
 Data: `python -m janhisab india` downloads every state (about an hour, one request at a time; run it again to go on after a stop) and writes
 `site/data/india/`. `--raw FOLDER` reads tables already saved. The scheduled job does this once a day and keeps the result between runs.
+
+The network is written by `janhisab/graph.py`, which also explains the files: a district's file (`near/`) has every link of its offices, a seat's file those of its
+MPs, a payee's file those of the payee. Payees paid less than ₹1 lakh in all are counted but not named.
 
 ### Who is who
 
@@ -104,8 +109,8 @@ repeat: "Rajendra Singh" has more than fifty vendor numbers. `janhisab/resolve.p
 * they share a registered company name ("Pvt Ltd", "Limited"), which the law keeps unique.
 
 Dealing the names out at random inside each state shows how often this goes wrong: at most about 6% of the joins made through an office. Weaker matches are
-shown as "May be the same" and never counted. Payees paid from several seats have their own page (`#p/3584`), and the start page lists those with
-most links. An MP who served two terms is one person.
+shown as "May be the same" and never counted. Payees paid by several offices have their own page (`#p/3584`), and the start page lists those
+paid from most seats. An MP who served two terms is one person.
 
 ## The Madhya Pradesh pages (`mp.html`)
 
