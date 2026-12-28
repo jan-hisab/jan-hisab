@@ -41,7 +41,7 @@ jobs:
         id: india
         with:
           path: india-data
-          key: india-${{ steps.day.outputs.day }}-${{ hashFiles('janhisab/india.py', 'janhisab/standout.py', 'janhisab/resolve.py', 'janhisab/graph.py', 'janhisab/people.py', 'config/firm_names.json', 'janhisab/redact.py', 'config/rules.json', 'config/payee_kinds.json') }}
+          key: india-${{ steps.day.outputs.day }}-${{ hashFiles('janhisab/india.py', 'janhisab/standout.py', 'janhisab/resolve.py', 'janhisab/graph.py', 'janhisab/people.py', 'config/firm_names.json', 'config/same_payee.json', 'janhisab/redact.py', 'config/rules.json', 'config/payee_kinds.json') }}
           restore-keys: india-
       - name: Download and check every state
         if: steps.india.outputs.cache-hit != 'true'

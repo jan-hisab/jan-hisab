@@ -11,8 +11,9 @@ were paid in (an office, a district, a state, the country)?
 
 A name is as common as its words are, or as it turns out to be in that state, whichever is more. Two numbers are
 taken as one payee only when an office paid both and that is very unlikely to be chance ("same"). When it is merely unlikely, the link is
-kept as "maybe": it can be shown as a question, and is never counted. Sharing only a district or a state is never enough, with
-one exception: the law lets no two registered companies ("Pvt Ltd", "Limited") have the same name.
+kept as "maybe": it is shown as a hint and never counted, until a person has looked at it (review.py) and written the decision
+in config/same_payee.json. Sharing only a district is never enough to join, and a name shared only in a state is not even a hint:
+with names dealt out at random there are as many of those. There is one exception: the law lets no two registered companies ("Pvt Ltd", "Limited") have the same name.
 
 One name is often written in several ways, so names are also compared by how they sound: sound() makes "Neelawati Devi" and
 "NILAWATI DEVI" one, and "Contruction" and "Constructions". How common such a name is, is then counted by sound as well. People's
@@ -183,7 +184,7 @@ def match(v: pd.DataFrame) -> tuple[list, list]:
             same.append((a, b, 0.0, "registered name"))
         elif place == "offices" and e <= SAME:
             same.append((a, b, e, place))
-        elif e <= MAYBE and place != "country":
+        elif e <= MAYBE and place in ("offices", "districts"):
             maybe.append((a, b, e, place))
     v = v.assign(sound=v.name.map(sound))
     names, done = Names(v.assign(name=v.sound)), {frozenset(m[:2]) for m in same + maybe}
@@ -227,8 +228,10 @@ def decoys(v: pd.DataFrame, seed=1) -> pd.DataFrame:
     return v
 
 
-def entities(pay: pd.DataFrame, kinds: dict, name_of, office_of, village) -> tuple[pd.Series, list]:
+def entities(pay: pd.DataFrame, kinds: dict, name_of, office_of, village, reviewed=None) -> tuple[pd.Series, list]:
     """(the payee of every payment, pairs of payees that may be one). pay needs vendor_id, vendor_name, ia, district, state.
+
+    reviewed: {"same": pairs of numbers, "different": pairs of numbers}, decided by a person; they go before the rules.
 
     Public bodies are simpler: a name is an office. One name in one district is one body; a corporation or a board
     is one body in its whole state, except in villages, where every state has many of one name.
@@ -249,6 +252,11 @@ def entities(pay: pd.DataFrame, kinds: dict, name_of, office_of, village) -> tup
             j = first.setdefault((_body(r["name"]), place), i)
             if j != i:
                 same.append((j, i, 0.0, "public body"))
+    reviewed = reviewed or {}
+    apart = {frozenset(map(str, x)) for x in reviewed.get("different", ())}
+    same = [x for x in same if frozenset(map(str, x[:2])) not in apart]
+    same += [(a, b, 0.0, "reviewed") for a, b in (map(str, x) for x in reviewed.get("same", ())) if a in v.index and b in v.index]
     at = groups(v.index, same)
-    pairs = {tuple(sorted((at[a], at[b]))): (e, place) for a, b, e, place in sorted(maybe, key=lambda m: -m[2]) if at[a] != at[b]}
+    apart = {frozenset(at.get(i, i) for i in x) for x in apart}
+    pairs = {tuple(sorted((at[a], at[b]))): (e, place) for a, b, e, place in sorted(maybe, key=lambda m: -m[2]) if at[a] != at[b] and {at[a], at[b]} not in apart}
     return number.map(at), [(*k, e, place) for k, (e, place) in pairs.items()]

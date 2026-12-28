@@ -110,7 +110,11 @@ repeat: "Rajendra Singh" has more than fifty vendor numbers. `janhisab/resolve.p
 
 Names are compared as written and as they sound, so "Neelawati Devi" and "NILAWATI DEVI", or "Contruction" and "Constructions", can be one payee, on the same
 condition: one office paid both and the name is rare. A person's name with a letter missing or another vowel is only a "maybe", because "Nirmal" and "Nirmala"
-are two people. The Madhya Pradesh pages do not use this: they count by vendor number and say when a name appears again.
+are two people.
+
+A "maybe" is shown as a hint and not counted. To decide such pairs by hand: `python -m janhisab review payee-review.html --raw data/raw/india/<day>` writes a private page
+with both sides and their full names (never publish it), and `python -m janhisab reviewed answers.txt` adds the answers to `config/same_payee.json`, as pairs of
+vendor numbers. These decisions go before the rules at every update. The Madhya Pradesh pages do not use this: they count by vendor number and say when a name appears again.
 
 Dealing the names out at random inside each state shows how often this goes wrong: at most about 6% of the joins made through an office. Weaker matches are
 shown as "May be the same" and never counted. Payees paid by several offices have their own page (`#p/3584`), and the start page lists those

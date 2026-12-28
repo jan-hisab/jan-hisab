@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 templates/rti_log*.csv
 site/data/
+# the list for checking payees by hand has full names
+payee-review*

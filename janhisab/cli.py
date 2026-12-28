@@ -12,6 +12,8 @@
   fetch-state-mplads           MPLADS state totals for MP from data.gov.in
   categorise                   re-run item categorisation after editing config/categories.json
   flags                        run all anomaly rules and print a summary
+  review PAGE --raw DIR        write a private page for deciding, by hand, which payees are one
+  reviewed FILE                add the answers from that page to config/same_payee.json
   export OUTDIR                write JSON files for the static website
 """
 import argparse
@@ -20,7 +22,7 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from . import anomalies, boundaries, categorise, flows, india, people, places
+from . import anomalies, boundaries, categorise, flows, india, people, places, review
 from .db import DEFAULT_DB, ROOT, connect
 from .ingest import datagovin, esakshi, mplads, procurement
 
@@ -45,6 +47,8 @@ def main(argv=None):
     rf = sub.add_parser("refresh"); rf.add_argument("outdir", nargs="?", default="site/data")
     ia = sub.add_parser("india"); ia.add_argument("outdir", nargs="?", default="site/data/india")
     ia.add_argument("--raw", help="read a folder of saved tables instead of downloading")
+    rv = sub.add_parser("review"); rv.add_argument("page"); rv.add_argument("--raw", required=True)
+    ra = sub.add_parser("reviewed"); ra.add_argument("answers")
     sub.add_parser("fetch-state-mplads")
     sub.add_parser("categorise")
     sub.add_parser("flags")
@@ -52,6 +56,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "india":
         return all_india(Path(a.outdir), Path(a.raw) if a.raw else None)
+
+    if a.cmd == "review":
+        return print(f"{review.page(Path(a.raw), Path(a.page))} pairs to look at in {a.page}. It has full names: do not publish it.")
+    if a.cmd == "reviewed":
+        return print(review.save(Path(a.answers).read_text(encoding="utf-8")))
 
     con = connect(a.db)
     unit = "lakhs" if getattr(a, "lakhs", False) else "rupees"

@@ -1,0 +1,5 @@
+{
+ "_note": "What a person decided after looking at two payees that may be one (python -m janhisab review). Each entry is a pair of eSAKSHI vendor numbers, never a name. These decisions go before the rules in janhisab/resolve.py.",
+ "same": [],
+ "different": []
+}

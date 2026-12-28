@@ -71,3 +71,26 @@ def test_a_weaker_match_is_only_a_question():
 def test_one_mp_in_two_terms():
     assert resolve.same_person("Dr. Rajesh Mishra", "Rajesh Mishra") and resolve.same_person("DILESHWAR KAMAIT", "Dileshwar  Kamait")
     assert not resolve.same_person("Kavita Singh", "Vijaylakshmi Devi") and not resolve.same_person("", "")
+
+
+def test_a_person_decides():
+    rows = [*crowd(), ("91", "Sadguru Sai Infra World", 3), ("92", "SADGURU SAI INFRA WORLD", 13), ("93", "Neelawati Thakral", 5), ("94", "NILAVATI THAKRAL", 5)]
+    pay = pd.DataFrame([{"vendor_id": i, "vendor_name": n, "ia": f"Office {o}", "district": f"D{o % 10}", "state": "bihar"} for i, n, o in rows])
+
+    def ask(**reviewed):
+        e, maybe = resolve.entities(pay, standout.kinds(pay), lambda n: standout._name(n, ()), standout._office, standout._VILLAGE, reviewed)
+        return dict(zip(pay.vendor_id, e)), {frozenset(m[:2]) for m in maybe}
+    e, maybe = ask()
+    assert e["91"] != e["92"] and {"91", "92"} in maybe and e["93"] == e["94"]            # one district: a hint; one office: joined
+    e, maybe = ask(same=[["91", "92"], ["91", "777"]], different=[["93", "94"]])          # 777 is no longer in the record
+    assert e["91"] == e["92"] and e["93"] != e["94"] and not {frozenset(("91", "92")), frozenset(("93", "94"))} & maybe
+    e, maybe = ask(different=[["91", "92"]])
+    assert e["91"] != e["92"] and {"91", "92"} not in maybe
+
+
+def test_answers_are_kept_as_numbers(tmp_path):
+    from janhisab import review
+    f = tmp_path / "same.json"
+    f.write_text('{"_note": "x", "same": [], "different": [["5", "6"]]}')
+    assert review.save("same 90 12\nDifferent 3 4\nsame 6 5\nhello 1 2\n", f).startswith("3 answers")
+    assert pd.read_json(f, typ="series")["same"] == [["12", "90"], ["5", "6"]] and pd.read_json(f, typ="series")["different"] == [["3", "4"]]

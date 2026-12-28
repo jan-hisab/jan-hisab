@@ -25,6 +25,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import graph, people, redact, resolve, standout
+from .db import ROOT
 from .graph import NAMED, slug
 from .ingest.esakshi import SOURCE
 
@@ -159,7 +160,7 @@ def payees(net, known, maybe, received, dump) -> list:
 
     def one(e):
         p, i, seats = rows.iloc[of[e]], page[e][2:], received[e]
-        name, amount, _, _, (works, public) = net.nodes[page[e]]
+        name, amount, _, _, (works, public, *_) = net.nodes[page[e]]
         dump(f"payee/{i}.json", {"id": i, "name": name, "public": public, "seats": seats, "offices": int(p.ia.nunique()),
                                  "paid": amount, "works": works, "numbers": int(p.vendor_id.nunique()), "net": net.one(i),
                                  "maybe": [[called[x], round(total[x]), [s for s, _ in received[x]][:3], place] for x, _, place in sorted(like.get(e, []), key=lambda m: m[1])[:5] if total[x] >= NAMED]})
@@ -197,13 +198,20 @@ def pick(qs, n=HOME) -> list[dict]:
     return sorted(out, key=lambda q: -q["amount"])
 
 
-def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
-    """Read, check and write. Returns the totals."""
-    today = today or date.today()
+def told_apart(raw: Path):
+    """The three tables, with the payee of every payment as "entity"; the kinds of names; and pairs of payees that may be one."""
     w, pay, mps = read(raw)
     pay = pay.assign(district=pay.work_id.map(w.set_index("id").district), state=pay.constituency_id.str.split(".").str[0])
     kinds = standout.kinds(pay)
-    pay["entity"], maybe = resolve.entities(pay, kinds, lambda n: standout._name(n, ()), standout._office, standout._VILLAGE)
+    pay["entity"], maybe = resolve.entities(pay, kinds, lambda n: standout._name(n, ()), standout._office, standout._VILLAGE,
+                                          json.loads((ROOT / "config" / "same_payee.json").read_text(encoding="utf-8")))
+    return w, pay, mps, kinds, maybe
+
+
+def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
+    """Read, check and write. Returns the totals."""
+    today = today or date.today()
+    w, pay, mps, kinds, maybe = told_apart(raw)
     r = standout.run(w, pay, today)
     # everything has been compared with the full names; from here on private people have initials only
     who = people.People(pay.vendor_name.dropna().unique())
@@ -216,7 +224,7 @@ def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
         for s in q.get("seats") or [q["seat"]]:
             by_seat.setdefault(s, []).append(q)
     known = pay[pay.amount > 0]
-    net = graph.Graph(w, known, mps, {k for q in qs for k in q["ids"]}, silent).rows()
+    net = graph.Graph(w, known, mps, {k for q in qs for k in q["ids"]}, silent, maybe).rows()
     paid, works = known.groupby("constituency_id").amount.sum(), known.groupby("constituency_id").work_id.nunique()
     received = known.groupby(["entity", "constituency_id"]).amount.sum()
     received = {e: sorted(((s, round(a)) for s, a in g.droplevel(0).items()), key=lambda x: -x[1]) for e, g in received.groupby(level=0)}
