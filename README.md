@@ -108,6 +108,10 @@ repeat: "Rajendra Singh" has more than fifty vendor numbers. `janhisab/resolve.p
 * they share a name **and** a paying office, and fewer than 0.002 unrelated namesakes would be expected there, or
 * they share a registered company name ("Pvt Ltd", "Limited"), which the law keeps unique.
 
+Names are compared as written and as they sound, so "Neelawati Devi" and "NILAWATI DEVI", or "Contruction" and "Constructions", can be one payee, on the same
+condition: one office paid both and the name is rare. A person's name with a letter missing or another vowel is only a "maybe", because "Nirmal" and "Nirmala"
+are two people. The Madhya Pradesh pages do not use this: they count by vendor number and say when a name appears again.
+
 Dealing the names out at random inside each state shows how often this goes wrong: at most about 6% of the joins made through an office. Weaker matches are
 shown as "May be the same" and never counted. Payees paid by several offices have their own page (`#p/3584`), and the start page lists those
 paid from most seats. An MP who served two terms is one person.

@@ -14,11 +14,18 @@ taken as one payee only when an office paid both and that is very unlikely to be
 kept as "maybe": it can be shown as a question, and is never counted. Sharing only a district or a state is never enough, with
 one exception: the law lets no two registered companies ("Pvt Ltd", "Limited") have the same name.
 
+One name is often written in several ways, so names are also compared by how they sound: sound() makes "Neelawati Devi" and
+"NILAWATI DEVI" one, and "Contruction" and "Constructions". How common such a name is, is then counted by sound as well. People's
+names may also stand in another order ("G Durairaj", "DURAIRAJ G"). A name of a person with a letter missing, moved or with another
+vowel ("Shakuntla", "Shakuntala") is only ever a "maybe", for "Nirmal" and "Nirmala" are two people; with another consonant
+("Ravinder", "Rajinder") it is another name.
+
 decoys() measures the mistakes: names are dealt out again at random inside each state, so that every match is a
 coincidence, and the same rules are applied. That is an upper limit: it also counts pairs that really are one payee.
 """
 import re
 from collections import Counter, defaultdict
+from functools import lru_cache
 from itertools import combinations
 
 import numpy as np
@@ -41,6 +48,35 @@ _FIRM = re.compile(r"\b(?:construct\w*|enterpri\w*|trad\w*|compan\w*|co|suppl\w*
 
 def is_firm(name) -> bool:
     return bool(_FIRM.search(re.sub(r"[^a-z ]", " ", str(name).lower())))
+
+
+_TRADES = ("construction", "enterprise", "trader", "supplier", "electrical", "industry", "associate", "engineering", "infrastructure", "brother", "contractor",
+           "hardware", "technology", "agency", "service", "company", "builder", "developer", "computer", "furniture", "material", "solution")
+_SHORT = {**dict.fromkeys(("kr", "kmr", "kumr", "kumer", "kuamr"), "kumar"), **dict.fromkeys(("md", "mohd", "mohammad", "mohammed", "muhammad", "mohammd"), "mohamad")}
+_TITLES = {"shri", "shree", "sri", "smt", "mr", "mrs", "ms", "sh"}
+_LETTERS = (("chh", "ch"), ("ck", "k"), ("ph", "f"), ("sh", "s"), ("w", "v"), ("z", "j"), ("q", "k"), ("aa", "a"), ("ee", "i"), ("oo", "u"), ("ou", "u"), ("ow", "au"),
+            ("th", "t"), ("x", "ks"))
+
+
+@lru_cache(300_000)
+def _sound(w) -> str:
+    if w in _SHORT or re.fullmatch(r"[ivx]+|.*\d.*|.", w):       # "II" and "III" are two offices
+        return _SHORT.get(w, w)
+    if len(w) >= 5:
+        one = re.sub(r"s$", "", re.sub(r"ies$", "y", w))
+        best = max(_TRADES, key=lambda t: fuzz.ratio(one, t))
+        if one[0] == best[0] and fuzz.ratio(one, best) >= (84 if len(one) >= 7 else 92):
+            return best
+    for a, b in _LETTERS:
+        w = w.replace(a, b)
+    w = re.sub(r"(.)\1+", r"\1", re.sub(r"c(?!h)", "k", w))
+    return re.sub(r"ay|ey|ai", "e", re.sub(r"(?<=.)y$", "i", w))
+
+
+def sound(name) -> str:
+    """A name (small letters, no signs) as it sounds, so that the ways of writing one name agree."""
+    w = re.sub(r"^m s (?=\S)", "", name).split()
+    return " ".join(_sound(x) for x in [x for x in w if x not in _TITLES] or w)
 
 
 class Names:
@@ -94,6 +130,48 @@ def _pairs(v):
                     yield a, b
 
 
+def _body(name) -> str:
+    """A public body's name with its office words spelt right ("Panchyat"). The name of the place must agree to the letter."""
+    fix = lambda w: next((c for c in ("panchayat", "committee") if len(w) > 6 and w[0] == c[0] and fuzz.ratio(w, c) >= 84), {"garam": "gram"}.get(w, w))  # noqa: E731
+    return " ".join(map(fix, name.split()))
+
+
+def _other_spelling(v):
+    """(a, b, sure) for two numbers paid by one office under names spelt differently. v: with the column sound."""
+    rows, at = v.to_dict("index"), defaultdict(lambda: defaultdict(set))
+    for i, r in rows.items():
+        t = r["sound"].split()
+        if len(r["sound"].replace(" ", "")) < 4:
+            continue
+        keys = [("same", r["sound"].replace(" ", ""))]
+        if not r["firm"] and len(t) > 1:
+            keys += [("order", " ".join(sorted(t)))] + [("but one", j, len(t), " ".join(t[:j] + t[j + 1:])) for j in range(len(t)) if len(t[j]) >= 5]
+        for o in r["offices"]:
+            for k in keys:
+                at[o][r["firm"], *k].add(i)
+    sure, perhaps = set(), set()
+    for groups_ in at.values():
+        for k, ids in groups_.items():
+            for a, b in combinations(sorted(ids), 2) if len(ids) > 1 else ():
+                x, y = rows[a], rows[b]
+                if x["name"].replace(" ", "") == y["name"].replace(" ", ""):
+                    continue
+                if k[1] != "but one":
+                    sure.add((a, b))
+                elif _slip(x["sound"].split()[k[2]], y["sound"].split()[k[2]]):
+                    perhaps.add((a, b))
+    yield from ((a, b, True) for a, b in sorted(sure))
+    yield from ((a, b, False) for a, b in sorted(perhaps - sure))
+
+
+def _slip(s, t) -> bool:
+    """One letter missing or moved, or another vowel. "Kumar" and "Kumari" are a man and a woman."""
+    if s == t or {s, t} == {"kumar", "kumari"} or s[0] != t[0] or max(len(s), len(t)) < 6 or OSA.distance(s, t, score_cutoff=1) > 1:
+        return False
+    odd = [c for c in zip(s, t) if c[0] != c[1]]
+    return len(s) != len(t) or len(odd) == 2 or set(odd[0]) <= set("aeiou")
+
+
 def match(v: pd.DataFrame) -> tuple[list, list]:
     """(pairs that are one payee, pairs that may be), each pair as (number, number, expected namesakes, place).
     v: one row for each vendor number with raw (the name as written), name, firm, offices, districts, states (sets)."""
@@ -107,6 +185,15 @@ def match(v: pd.DataFrame) -> tuple[list, list]:
             same.append((a, b, e, place))
         elif e <= MAYBE and place != "country":
             maybe.append((a, b, e, place))
+    v = v.assign(sound=v.name.map(sound))
+    names, done = Names(v.assign(name=v.sound)), {frozenset(m[:2]) for m in same + maybe}
+    for a, b, sure in _other_spelling(v):
+        x, y = rows[a], rows[b]
+        if frozenset((a, b)) in done:
+            continue
+        e = max(names.expected(n, x["firm"], x, y)[0] for n in {v.sound[a], v.sound[b]})
+        if e <= MAYBE:
+            (same if sure and e <= SAME else maybe).append((a, b, e, "offices"))
     return same, maybe
 
 
@@ -154,12 +241,12 @@ def entities(pay: pd.DataFrame, kinds: dict, name_of, office_of, village) -> tup
     sets = {k: x.drop_duplicates(["number", c]).groupby("number")[c].agg(frozenset) for k, c in (("offices", "office"), ("districts", "district"), ("states", "state"))}
     v = pd.DataFrame({"raw": x.drop_duplicates("number").set_index("number").raw, **sets})
     v["name"], v["public"] = v.raw.map(names), v.raw.map(kinds) != "other"
-    v["firm"] = v.raw.map(is_firm)
+    v["firm"] = [is_firm(r) or any(w in _TRADES for w in sound(n).split()) for r, n in zip(v.raw, v.name)]
     same, maybe = match(v[~v.public & (v.name != "")])
     wide, first = re.compile(r"(?i)\b(?:corp\w*|nigam|board|authority|ltd|limited|agenc\w*)\b"), {}
     for i, r in v[v.public].iterrows():
         for place in (r.states if wide.search(r.raw) and not re.search(village, r.raw) else r.districts):
-            j = first.setdefault((r["name"], place), i)
+            j = first.setdefault((_body(r["name"]), place), i)
             if j != i:
                 same.append((j, i, 0.0, "public body"))
     at = groups(v.index, same)
