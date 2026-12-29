@@ -41,6 +41,16 @@ def adds_up(nodes, lines, parts):
             assert links == 1, i
 
 
+def says_why(nodes, lines, parts):
+    """Whoever has money worth asking about says which questions it is in, and every file has those questions."""
+    for asked, asks in [(n[6], n[7]) for n in nodes.values() if len(n) > 5] + [(x[5], x[7]) for x in lines.values()]:
+        assert max((a[1] for a in asks), default=0) <= asked + 1 and sum(a[1] for a in asks) >= asked - 1
+        assert asks == sorted(asks, key=lambda a: -a[1])
+    for part in parts.values():
+        used = {a[0] for n in part["n"].values() if len(n) > 5 for a in n[7]} | {a[0] for e in part["e"] for a in e[9]}
+        assert used == set(part["q"]) and not any("ids" in q or "block" in q for q in part["q"].values())
+
+
 def test_the_files_lose_nothing(built):  # noqa: F811
     _, tmp = built
     nodes, lines, parts = whole(tmp / "out")
@@ -49,9 +59,10 @@ def test_the_files_lose_nothing(built):  # noqa: F811
     assert nodes["m-bihar.aurangabad-18"] == ["A Kumar", 10_000_000, 2, "seat/bihar.aurangabad", ["bihar.aurangabad", 3_700_000]]
     assert nodes["d-bihar-gaya"][:3] == ["Gaya", 6_300_000, 2]
     payee, = [i for i in nodes if i[0] == "p"]
-    assert nodes[payee][1:] == [8_100_000, 2, f"payee/{payee[2:]}", [9, 0], 1]                 # one vendor number, paid in two states
+    assert nodes[payee][1:5] == [8_100_000, 2, f"payee/{payee[2:]}", [9, 0]]                 # one vendor number, paid in two states
     office, = [a for a, b in lines if b == payee and lines[a, b][0] == 6_300_000]
-    assert lines[office, payee] == [6_300_000, 7, "2025-02-05", "2025-02-05", [["Lighting", 6_300_000, 7]], 6_300_000, [["bihar.aurangabad", 6_300_000]]]
+    assert lines[office, payee] == [6_300_000, 7, "2025-02-05", "2025-02-05", [["Lighting", 6_300_000, 7]], 6_300_000, [["bihar.aurangabad", 6_300_000]], nodes[payee][7]]
+    says_why(nodes, lines, parts)
     assert lines["m-bihar.aurangabad-18", "d-bihar-gaya"][2] == "2025-01-05"                  # approved on, not paid on
     one = json.loads((tmp / "out" / "payee" / f"{payee[2:]}.json").read_text(encoding="utf-8"))
     assert (one["paid"], one["works"], [s for s, _ in one["seats"]]) == (8_100_000, 9, ["bihar.aurangabad", "uttar-pradesh.aurangabad"])
@@ -79,7 +90,7 @@ def made(closed=()):
     w = pd.DataFrame([{"id": str(i), "constituency_id": "a.x" if i % 3 else "a.y", "term": 17 + i % 2 if i % 3 else 18, "district": f"D{i % 6}", "sanctioned_amount": 5e5, "sanctioned_on": pd.NaT, "sector": "1.1 Roads"} for i in range(12)])
     pay = pd.DataFrame([{"work_id": str(i), "constituency_id": w.constituency_id[i], "vendor_name": f"Firm {i % 9}", "vendor_id": str(i % 9), "entity": str(i % 9), "ia": f"Office {i % 7}", "amount": 4e5, "paid_on": pd.NaT} for i in range(10)]
                        + [{"work_id": "1", "constituency_id": "a.x", "vendor_name": "Small", "vendor_id": "77", "entity": "77", "ia": "Office 1", "amount": 40_000.0, "paid_on": pd.NaT}])
-    return graph.Graph(w, pay, mps, {"1"}, closed).rows()
+    return graph.Graph(w, pay, mps, [{"q": "same", "id": "s1", "ids": ["1"], "seat": "a.x", "n": 1}], closed).rows()
 
 
 def test_one_mp_in_two_terms_is_one_circle_and_small_payees_are_counted_not_named():

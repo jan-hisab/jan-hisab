@@ -7,14 +7,15 @@
 
 const KINDS = "gmdop";                 // the order the money goes through: ministry, MP, district, office, payee
 const NETS = new Map();                // page -> its network as the visitor left it, so that nothing is lost when the page is written again
-const KNOWN = { n: new Map(), e: new Map(), of: new Map(), files: new Set() };     // every circle and line loaded so far
+const KNOWN = { n: new Map(), e: new Map(), of: new Map(), files: new Set(), q: new Map() };     // every circle and line loaded so far
 const SCALE = 2.5e8;                   // the amount drawn at full size
 
 function learn(part, file) {
   for (const [i, n] of Object.entries(part.n)) KNOWN.n.set(i, n);
-  for (const [a, b, amount, works, first, last, why, asked, seats] of part.e) {
+  for (const [i, q] of Object.entries(part.q)) KNOWN.q.set(i, q);
+  for (const [a, b, amount, works, first, last, why, asked, seats, asks] of part.e) {
     const k = `${a}>${b}`;
-    KNOWN.e.set(k, { k, a, b, amount, works, first, last, why: why.map(([w, s, c]) => [part.w[w], s, c]), asked, seats });
+    KNOWN.e.set(k, { k, a, b, amount, works, first, last, why: why.map(([w, s, c]) => [part.w[w], s, c]), asked, seats, asks });
     for (const i of [a, b]) { if (!KNOWN.of.has(i)) KNOWN.of.set(i, new Set()); KNOWN.of.get(i).add(k); }
   }
   if (file) KNOWN.files.add(file);
@@ -31,12 +32,23 @@ async function near(id) {
 const nodeName = (id) => { const T = S(), n = KNOWN.n.get(id); return id === "g" ? T.net.gov : nice(n[0]) || (id[0] === "m" ? T.mp : T.net.unnamed); };
 // how much of its money has a question (graph.py): 2 most of it and a crore or more, 1 some of it, 0 nothing found
 const level = (id) => KNOWN.n.get(id)[5] || 0, rate = (e) => (e.asked >= 1e7 && e.asked > e.amount / 2 ? 2 : e.asked >= e.amount / 10 && e.asked ? 1 : 0);
+const say = (id) => S().net.risk[level(id)] && (KNOWN.n.get(id)[6] && !level(id) ? S().net.little : S().net.risk[level(id)]);
+// why a circle or a line has its colour: each question it is in, in words, with a way to its works
+function whyHTML(lv, asked, amount, asks, seat, all) {
+  if (!asks?.length || asked < 1) return "";
+  const T = S(), N = T.net, list = all ? asks : asks.slice(0, 2);
+  const words = (q) => (q.q === "same" ? T.sameBody(q) : q.q === "price" ? `${T.price(q)}. ${N.dear(rupees(q.high.unit), rupees(q.low.unit))}` : `${N.one(nice(q.name))} ${q.odd.slice(0, 2).map((k) => T.facts[k](q)).join(" ")}`);
+  return `<div class="why${lv === 2 ? " high" : ""}"><h4>${N.whyT[lv]}</h4><p>${N.askOf(money(asked), money(amount), pc(asked / amount))}</p><ol>${list.map(([id, v, n]) => {
+    const q = KNOWN.q.get(id);
+    return `<li><b>${money(v)}</b> <small>${[n < q.n && q.q !== "price" ? N.part(num(n), num(q.n)) : T.nworks(n), q.seat !== seat && seatOf(q.seat)?.[1]].filter(Boolean).map(esc).join(" · ")}</small><p>${esc(words(q))}</p><a href="#s/${esc(q.seat)}/${esc(id)}">${N.seeWorks}</a></li>`;
+  }).join("")}</ol>${asks.length > list.length ? `<button type="button" class="btn" data-act="whys">${N.moreWhy(asks.length - list.length)}</button>` : ""}<p class="soft">${asks.reduce((s, a) => s + a[1], 0) > asked + asks.length ? `${N.twice} ` : ""}${N.noProof}</p></div>`;
+}
 
 function netHTML(net, inward) {
   const T = S().net, li = (c, words) => `<li class="${c}"><i></i>${words}</li>`, b = (act, words, label) => `<button type="button" data-act="${act}"${label ? ` aria-label="${label}" title="${label}"` : ""}>${words}</button>`;
   return `<section class="net" aria-label="${T.title}"><p class="soft">${inward ? T.hintP : T.hint}</p>
     <div class="tools">${b("out", "−", T.zoomOut)}${b("in", "+", T.zoomIn)}${b("fit", T.fit)}${b("full", T.full)}${b("reset", "↺", T.reset)}</div>
-    <ul class="types">${[0, 1, 2].map((v) => li(`round c${v}`, T.risk[v])).join("")}${li("round cx", T.unrated)}</ul><ul class="types">${(inward ? [4, 3, 2, 1] : [1, 2, 3, 4]).map((i) => li(`l${i}`, T.kinds[i])).join("")}</ul>
+    <ul class="types">${[0, 1, 2].map((v) => li(`round c${v}`, v ? T.risk[v] : T.blue)).join("")}${li("round cx", T.unrated)}</ul><ul class="types">${(inward ? [4, 3, 2, 1] : [1, 2, 3, 4]).map((i) => li(`l${i}`, T.kinds[i])).join("")}</ul>
     <div class="web"><svg aria-hidden="true"><g class="rings"></g><g class="lines"></g></svg><div class="nodes"></div></div><div class="sheet" hidden></div>
     <p class="soft key1">${T.risks} ${T.ends} ${T.totals}</p></section>`;
 }
@@ -134,7 +146,7 @@ function mountNet(el, net, page, first) {
       const p = spot(n), r = radius(n.id), more = busy === n.id ? "…" : hidden(n.id) > 0 ? `+${hidden(n.id)}` : "";
       at.set(n.id, { p, r }); b.style.cssText = `transform:translate(${p[0] - r}px,${p[1] - r}px);width:${2 * r}px;height:${2 * r}px`;
       b.className = `nd l${KINDS.indexOf(n.id[0])}${G.pick && !on.has(n.id) ? " dim" : ""}${n.id === G.pick ? " me" : ""}${level(n.id) ? ` v${level(n.id)}` : ""}`;
-      b.setAttribute("aria-pressed", n.id === G.pick); b.setAttribute("aria-label", `${nodeName(n.id)}, ${money(KNOWN.n.get(n.id)[1])}${"op".includes(n.id[0]) ? `. ${T.net.risk[level(n.id)]}` : ""}${more ? `. ${T.net.more(hidden(n.id))}` : ""}`);
+      b.setAttribute("aria-pressed", n.id === G.pick); b.setAttribute("aria-label", `${nodeName(n.id)}, ${money(KNOWN.n.get(n.id)[1])}${"op".includes(n.id[0]) ? `. ${say(n.id)}` : ""}${more ? `. ${T.net.more(hidden(n.id))}` : ""}`);
       if (b.children[1].textContent !== more) b.children[1].textContent = more;
     }
     const keep = new Set(list.map((e) => e.k)), cap = wide ? 20 : 14;
@@ -222,21 +234,21 @@ function mountNet(el, net, page, first) {
 
   // ---- the words for what is touched
   const show = () => {
-    const pick = G.pick, N = T.net; sheet.hidden = !pick;
+    const pick = G.pick, N = T.net; sheet.hidden = !pick; if (G.whyOf !== pick) { G.whyOf = pick; G.whys = false; }
     if (!pick) return;
     let h;
     const li = (words, v, k) => `<li>${k ? `<button type="button" data-row="${esc(k)}">` : ""}<span>${words}</span><b>${money(v)}</b>${k ? "</button>" : ""}</li>`;
     if (pick.includes(">")) {
       const e = KNOWN.e.get(pick), when = e.first ? (e.first === e.last ? date(e.first) : `${date(e.first)} – ${date(e.last)}`) : "";
-      h = `<h3>${esc(nodeName(e.a))} → ${esc(nodeName(e.b))}</h3><p class="amt">${money(e.amount)}${e.works ? ` <small>${T.nworks(e.works)}</small>` : ""}</p><p>${N.act[KINDS.indexOf(e.b[0])]}</p>
+      h = `<h3>${esc(nodeName(e.a))} → ${esc(nodeName(e.b))}</h3><p class="amt">${money(e.amount)}${e.works ? ` <small>${T.nworks(e.works)}</small>` : ""}</p>${whyHTML(rate(e), e.asked, e.amount, e.asks, seat, G.whys)}<p>${N.act[KINDS.indexOf(e.b[0])]}</p>
         ${e.why.length ? `<h4>${N.why}</h4><ul class="key">${e.why.map(([n, s, c]) => li(`${esc(n || N.unnamed)}<small>${T.nworks(c)}</small>`, s)).join("")}</ul>` : ""}${when ? `<h4>${N.when}</h4><p>${when}</p>` : ""}
         ${e.seats.length > 1 ? `<h4>${N.seats}</h4><ul class="key">${e.seats.slice(0, 6).map(([s, v]) => li(esc(seatOf(s)?.[1] ?? ""), v)).join("")}</ul>` : ""}
-        ${e.asked >= 1 ? `<p class="ty l4 c${rate(e) || 1}"><i></i>${N.ask(money(e.asked))}</p>` : ""}`;
+`;
     } else {
       const n = KNOWN.n.get(pick), l = KINDS.indexOf(pick[0]), left = hidden(pick), x = n[4], into = linesOf(pick).filter((e) => e.b === pick), out = linesOf(pick).filter((e) => e.a === pick);
       const group = (words, list) => (list.length ? `<h4>${words}</h4><ul class="go2">${list.slice(0, 15).map((e) => li(esc(nodeName(otherEnd(e, pick))), e.amount, e.k)).join("")}</ul>${list.length > 15 ? `<p class="soft">${N.others(list.length - 15)}</p>` : ""}` : "");
-      const say = busy === pick ? T.loading : failed === pick ? T.failed : left > 0 ? N.more(left) : N.none;
-      h = `<h3>${esc(nodeName(pick))}</h3><p class="ty l${l} ${l > 2 ? `c${level(pick)}` : "cx"}"><i></i>${N.kinds[l]}${l > 2 ? ` · ${N.risk[level(pick)]}` : ""}</p><p class="amt">${money(n[1])}${l === 4 ? ` <small>${T.nworks(x[0])}</small>` : ""}</p><p>${N.role[l]}${l === 4 && x[1] ? ` ${N.body}` : ""}</p><p class="soft">${say}${l === 4 ? ` ${N.dark1}` : ""}</p>${l === 4 && x[2] ? `<p class="soft">${N.like(x[2].map(([a, v, s]) => `${esc(nice(a) || N.unnamed)} (${[esc(seatOf(s)?.[1] ?? ""), money(v)].filter(Boolean).join(", ")})`))}</p>` : ""}
+      const status = busy === pick ? T.loading : failed === pick ? T.failed : left > 0 ? N.more(left) : N.none;
+      h = `<h3>${esc(nodeName(pick))}</h3><p class="ty l${l} ${l > 2 ? `c${level(pick)}` : "cx"}"><i></i>${N.kinds[l]}${l > 2 ? ` · ${say(pick)}` : ""}</p><p class="amt">${money(n[1])}${l === 4 ? ` <small>${T.nworks(x[0])}</small>` : ""}</p>${whyHTML(level(pick), n[6], n[1], n[7], seat, G.whys)}<p>${N.role[l]}${l === 4 && x[1] ? ` ${N.body}` : ""}</p><p class="soft">${status}${l === 4 ? ` ${N.dark1}` : ""}</p>${l === 4 && x[2] ? `<p class="soft">${N.like(x[2].map(([a, v, s]) => `${esc(nice(a) || N.unnamed)} (${[esc(seatOf(s)?.[1] ?? ""), money(v)].filter(Boolean).join(", ")})`))}</p>` : ""}
         <div class="acts">${left > 0 && busy !== pick ? `<button type="button" class="btn full" data-act="more">${failed === pick ? T.again : N.openMore(Math.min(left, left <= batch() + 2 ? left : batch()))}</button>` : ""}${opened(pick) ? `<button type="button" class="btn" data-act="close">${N.close}</button>` : ""}<button type="button" class="btn" data-act="detail" aria-expanded="${G.open}">${G.open ? T.less : N.detail}</button></div>
         ${G.open ? `${group(N.from, into)}${group(N.to, out)}${l === 3 && x[0] ? `<p class="soft">${N.small(x[0], money(x[1]))}</p>` : ""}${(l === 1 || l === 2) && x[x.length - 1] >= 1 ? `<p class="soft">${N.left[l](money(x[x.length - 1]))}</p>` : ""}
           ${l === 1 && x[0] !== seat ? `<p><a class="btn" href="#s/${x[0]}">${N.open(esc(seatOf(x[0])?.[1] ?? ""))}</a></p>` : ""}${l === 4 && n[3] && page !== `p/${pick.slice(2)}` ? `<p><a class="btn" href="#p/${pick.slice(2)}">${N.links}</a></p>` : ""}` : ""}`;
@@ -312,6 +324,7 @@ function mountNet(el, net, page, first) {
     else if (act === "reset") again();
     else if (act === "more") open(G.pick);
     else if (act === "close") close(G.pick);
+    else if (act === "whys") { const n = sheet.querySelectorAll(".why li").length; G.whys = true; show(); sheet.querySelectorAll(".why li a")[n]?.focus({ preventScroll: true }); }
     else if (act === "detail") { G.open = !G.open; if (G.open) near(G.pick).then(() => el.isConnected && show(), () => {}); show(); sheet.querySelector('[data-act="detail"]').focus({ preventScroll: true }); }
     else if (row) { const x = KNOWN.e.get(row), i = otherEnd(x, G.pick), go = () => { G.pick = row; G.open = false; draw(true); show(); sheet.scrollTop = 0; }; if (G.nodes.has(i)) go(); else open(G.pick, i).then(() => G.nodes.has(i) && go()); }
     else if (line) choose(line.dataset.line);

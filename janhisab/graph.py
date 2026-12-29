@@ -5,15 +5,17 @@ Ids: "g" the ministry, "m-<seat>-<term>" an MP (one person, also over two terms)
 office that gave out the work and paid, "p-<payee>" the name paid. Money goes g > m > d > o > p, and no public record
 goes further.
 
-A part of the network is {"n": {id: circle}, "e": [line...], "w": [reasons]}:
+A part of the network is {"n": {id: circle}, "e": [line...], "w": [reasons], "q": {id: question}}:
 
-  circle  [name, amount, links, where its links are, more]
+  circle  [name, amount, links, where its links are, more]; an office or a payee with a question also has [..., level, amount worth asking about, asks]
           amount: set aside for an MP, approved by a district, paid by an office, paid to a name
           links: how many circles it is tied to. Where: the file that has every one of them, or 0 when there are no others
           more: MP [seat, not used yet]; district [approved but not paid]; office [names paid under Rs 1 lakh, their sum];
           payee [works, public body]
-  line    [from, to, amount, works, first day, last day, [[reason, amount, works]...], amount worth asking about, [[seat, amount]...]]
+  line    [from, to, amount, works, first day, last day, [[reason, amount, works]...], amount worth asking about, [[seat, amount]...], asks]
           MP to district: approved, by day of approval. After that: paid, by day of payment. Reasons are places in "w".
+  asks    [[question, amount here, works here]...], largest first: why it has its colour. One work can be in two questions, so these can
+          add up to more than the amount worth asking about. The questions themselves are in "q", as on the seat's page but without the works
 
 At every circle the lines that come in add up to its amount (tests/test_graph.py).
 """
@@ -32,6 +34,7 @@ START_PAYEE = 6             # offices, and MPs, that the page of a payee starts 
 # how much of the money of an office or a payee has a question. 2 (red): more than half, and at least a crore. 1 (orange): at least a tenth.
 # Only these two are rated: the checks are about whom an office paid for what, not about what a district or an MP did
 MOST, MUCH, PART = .5, 10_000_000, .1
+ASK_LESS = {"ids", "block", "in", "seats", "luck", "numbers", "offices_all", "price_of", "late_usual"}      # what a circle does not need of a question
 
 
 def level(asked, amount) -> int:
@@ -55,7 +58,7 @@ def _largest(sums, n) -> list:
 
 class Graph:
     def __init__(self, w, pay, mps, ask=(), closed=(), maybe=()):
-        """pay: with "public" where the payee is known to be a body of the state. ask: ids of works with a question. closed: seats whose payees get no page of their own (election silence).
+        """pay: with "public" where the payee is known to be a body of the state. ask: the questions (india.py), each with the "ids" of its works. closed: seats whose payees get no page of their own (election silence).
         maybe: pairs of payees that may be one (resolve.py); each gets a hint with the other's name, amount and main seat."""
         self.nodes, self.lines, self.of, self.small = {}, {}, defaultdict(list), {}
         w, pay = w[w.sanctioned_amount > 0], pay[pay.amount > 0]
@@ -81,9 +84,17 @@ class Graph:
             raise ValueError("two offices with one id")
         total = pay[pay.entity != ""].groupby("entity").amount.sum()
         self.payee = {e: f"p-{slug(e)}" for e in total[total >= NAMED].index}
-        pay = pay.assign(o=own.map(code), p=pay.entity.map(self.payee), asked=pay.amount.where(pay.work_id.isin(set(ask)), 0.0), on=pay.paid_on)
+        pay = pay.assign(o=own.map(code), p=pay.entity.map(self.payee), asked=pay.amount.where(pay.work_id.isin({k for q in ask for k in q["ids"]}), 0.0), on=pay.paid_on)
         self.pay = pay
         named = pay[pay.p.notna()]
+        self.ask = {q["id"]: {k: v for k, v in q.items() if k not in ASK_LESS} for q in ask}
+        hit = pay.merge(pd.DataFrame([(q["id"], k) for q in ask for k in dict.fromkeys(q["ids"])], columns=["ask", "work_id"], dtype=object), on="work_id")
+        self.asks = defaultdict(list)           # circle, or both ends of a line -> why
+        for by in (["o"], ["p"], ["d", "o"], ["o", "p"]):
+            for r in hit[hit[by].notna().all(axis=1)].groupby([*by, "ask"]).agg(s=("amount", "sum"), n=("work_id", "nunique")).reset_index().itertuples(index=False):
+                self.asks[r[0] if len(by) == 1 else r[:2]].append([r.ask, round(r.s), int(r.n)])
+        for x in self.asks.values():
+            x.sort(key=lambda y: (-y[1], y[0]))
 
         for i, x in w.groupby("d"):
             self.nodes[i] = [x.district.iloc[0] or "", x.amount.sum(), 0, f"near/{i[2:]}", [0.0]]
@@ -115,8 +126,8 @@ class Graph:
         self.nodes["g"] = ["", sum(n[1] for i, n in self.nodes.items() if i[0] == "m"), 0, "near/gov", []]
         for x in (pay.groupby("o"), named.groupby("p")):
             for i, asked in x.asked.sum().items():
-                if v := level(asked, self.nodes[i][1]):
-                    self.nodes[i].append(v)
+                if asked > 0:
+                    self.nodes[i] += [level(asked, self.nodes[i][1]), round(asked), self.asks[i]]
         for i, n in self.nodes.items():
             n[2] = len(self.of[i])
             if i[0] in "md":
@@ -146,9 +157,10 @@ class Graph:
         out = []
         for k in dict.fromkeys(lines):
             a, b, v, n, first, last, why, q, seats = self.lines[k]
-            out.append([a, b, round(v), n, first, last, [[words.setdefault(s, len(words)), x, c] for s, x, c in why], round(q), seats])
+            out.append([a, b, round(v), n, first, last, [[words.setdefault(s, len(words)), x, c] for s, x, c in why], round(q), seats, self.asks.get(k, [])])
         ids = dict.fromkeys([*more, *(i for line in out for i in line[:2])])
-        return {"n": {i: self.nodes[i] for i in ids}, "e": out, "w": list(words)}
+        asked = dict.fromkeys(a[0] for x in (*(n[7] for n in map(self.nodes.get, ids) if len(n) > 7), *(e[9] for e in out)) for a in x)
+        return {"n": {i: self.nodes[i] for i in ids}, "e": out, "w": list(words), "q": {i: self.ask[i] for i in asked}}
 
     def files(self):
         """(file, part) for the ministry and every district: a district's file has every link of its offices."""

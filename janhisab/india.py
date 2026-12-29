@@ -224,7 +224,7 @@ def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
         for s in q.get("seats") or [q["seat"]]:
             by_seat.setdefault(s, []).append(q)
     known = pay[pay.amount > 0]
-    net = graph.Graph(w, known, mps, {k for q in qs for k in q["ids"]}, silent, maybe).rows()
+    net = graph.Graph(w, known, mps, qs, silent, maybe).rows()
     paid, works = known.groupby("constituency_id").amount.sum(), known.groupby("constituency_id").work_id.nunique()
     received = known.groupby(["entity", "constituency_id"]).amount.sum()
     received = {e: sorted(((s, round(a)) for s, a in g.droplevel(0).items()), key=lambda x: -x[1]) for e, g in received.groupby(level=0)}
