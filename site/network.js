@@ -33,12 +33,22 @@ const nodeName = (id) => { const T = S(), n = KNOWN.n.get(id); return id === "g"
 // how much of its money has a question (graph.py): 2 most of it and a crore or more, 1 some of it, 0 nothing found
 const level = (id) => KNOWN.n.get(id)[5] || 0, rate = (e) => (e.asked >= 1e7 && e.asked > e.amount / 2 ? 2 : e.asked >= e.amount / 10 && e.asked ? 1 : 0);
 const say = (id) => S().net.risk[level(id)] && (KNOWN.n.get(id)[6] && !level(id) ? S().net.little : S().net.risk[level(id)]);
-// why a circle or a line has its colour: each question it is in, in words, with a way to its works
-function whyHTML(lv, asked, amount, asks, seat, all) {
+// why a circle or a line has its colour: the signs on which it is far from others like it, each with both numbers side by side
+// (reasons.py finds them), then the rule that gives the colour, then the works behind it
+function signHTML([sign, here, usual, high, k, n, place, sum], office, like) {
+  const N = S().net, days = sign === "fast", top = days ? Math.max(here, usual) : 1, show = (v) => (days ? N.days(Math.round(v)) : pc(v));
+  const where = sign === "one" && !office ? "" : (index.find((r) => r[0].startsWith(`${place}.`)) || [])[2], big = sign === "one" && !office;
+  const bar = (words, v, c) => `<div class="cmp ${c}"><span>${esc(words)}</span><u><i style="width:${Math.max(1, (100 * v) / top)}%"></i></u><b>${show(v)}</b></div>`;
+  return `<li><strong>${esc(N.sign[sign]({ k: num(k), n: num(n), p: pc(here), d: Math.round(here), office, seat: seatOf(place)?.[1] ?? "" }))}</strong>
+    ${bar(office ? N.thisOffice : N.thisName, here, "me1")}${bar(big ? N.bigName : N.others1(where, office), usual, "")}
+    <p>${big ? "" : `${N.rare(Math.round(100 * high), days)} `}${esc(N.askWhy[sign](sum ? rupees(sum) : like))}</p></li>`;
+}
+function whyHTML(lv, asked, amount, asks, seat, all, found, office = false) {
   if (!asks?.length || asked < 1) return "";
-  const T = S(), N = T.net, list = all ? asks : asks.slice(0, 2);
-  const words = (q) => (q.q === "same" ? T.sameBody(q) : q.q === "price" ? `${T.price(q)}. ${N.dear(rupees(q.high.unit), rupees(q.low.unit))}` : `${N.one(nice(q.name))} ${q.odd.slice(0, 2).map((k) => T.facts[k](q)).join(" ")}`);
-  return `<div class="why${lv === 2 ? " high" : ""}"><h4>${N.whyT[lv]}</h4><p>${N.askOf(money(asked), money(amount), pc(asked / amount))}</p><ol>${list.map(([id, v, n]) => {
+  const T = S(), N = T.net, signs = found || [], like = short(asks.map((a) => KNOWN.q.get(a[0])).find((q) => q.q === "same")?.words ?? ""), list = all ? asks : asks.slice(0, 2);
+  const words = (q) => (q.q === "same" ? (signs.length ? `“${short(q.words)}”` : T.sameBody(q)) : q.q === "price" ? `${T.price(q)}. ${N.dear(rupees(q.high.unit), rupees(q.low.unit))}` : `${N.one(nice(q.name))} ${q.odd.slice(0, 2).map((k) => T.facts[k](q)).join(" ")}`);
+  return `<div class="why${lv === 2 ? " high" : ""}"><h4>${N.whyT[lv]}</h4>${signs.length ? `<ol class="signs">${signs.map((x) => signHTML(x, office, like)).join("")}</ol>` : found ? `<p>${N.noSign}</p>` : ""}
+    <p class="rule">${N.rule[lv](money(asked), pc(asked / amount))}</p><h5>${N.theWorks}</h5><ol>${list.map(([id, v, n]) => {
     const q = KNOWN.q.get(id);
     return `<li><b>${money(v)}</b> <small>${[n < q.n && q.q !== "price" ? N.part(num(n), num(q.n)) : T.nworks(n), q.seat !== seat && seatOf(q.seat)?.[1]].filter(Boolean).map(esc).join(" · ")}</small><p>${esc(words(q))}</p><a href="#s/${esc(q.seat)}/${esc(id)}">${N.seeWorks}</a></li>`;
   }).join("")}</ol>${asks.length > list.length ? `<button type="button" class="btn" data-act="whys">${N.moreWhy(asks.length - list.length)}</button>` : ""}<p class="soft">${asks.reduce((s, a) => s + a[1], 0) > asked + asks.length ? `${N.twice} ` : ""}${N.noProof}</p></div>`;
@@ -248,7 +258,7 @@ function mountNet(el, net, page, first) {
       const n = KNOWN.n.get(pick), l = KINDS.indexOf(pick[0]), left = hidden(pick), x = n[4], into = linesOf(pick).filter((e) => e.b === pick), out = linesOf(pick).filter((e) => e.a === pick);
       const group = (words, list) => (list.length ? `<h4>${words}</h4><ul class="go2">${list.slice(0, 15).map((e) => li(esc(nodeName(otherEnd(e, pick))), e.amount, e.k)).join("")}</ul>${list.length > 15 ? `<p class="soft">${N.others(list.length - 15)}</p>` : ""}` : "");
       const status = busy === pick ? T.loading : failed === pick ? T.failed : left > 0 ? N.more(left) : N.none;
-      h = `<h3>${esc(nodeName(pick))}</h3><p class="ty l${l} ${l > 2 ? `c${level(pick)}` : "cx"}"><i></i>${N.kinds[l]}${l > 2 ? ` · ${say(pick)}` : ""}</p><p class="amt">${money(n[1])}${l === 4 ? ` <small>${T.nworks(x[0])}</small>` : ""}</p>${whyHTML(level(pick), n[6], n[1], n[7], seat, G.whys)}<p>${N.role[l]}${l === 4 && x[1] ? ` ${N.body}` : ""}</p><p class="soft">${status}${l === 4 ? ` ${N.dark1}` : ""}</p>${l === 4 && x[2] ? `<p class="soft">${N.like(x[2].map(([a, v, s]) => `${esc(nice(a) || N.unnamed)} (${[esc(seatOf(s)?.[1] ?? ""), money(v)].filter(Boolean).join(", ")})`))}</p>` : ""}
+      h = `<h3>${esc(nodeName(pick))}</h3><p class="ty l${l} ${l > 2 ? `c${level(pick)}` : "cx"}"><i></i>${N.kinds[l]}${l > 2 ? ` · ${say(pick)}` : ""}</p><p class="amt">${money(n[1])}${l === 4 ? ` <small>${T.nworks(x[0])}</small>` : ""}</p>${whyHTML(level(pick), n[6], n[1], n[7], seat, G.whys, n[8], l === 3)}<p>${N.role[l]}${l === 4 && x[1] ? ` ${N.body}` : ""}</p><p class="soft">${status}${l === 4 ? ` ${N.dark1}` : ""}</p>${l === 4 && x[2] ? `<p class="soft">${N.like(x[2].map(([a, v, s]) => `${esc(nice(a) || N.unnamed)} (${[esc(seatOf(s)?.[1] ?? ""), money(v)].filter(Boolean).join(", ")})`))}</p>` : ""}
         <div class="acts">${left > 0 && busy !== pick ? `<button type="button" class="btn full" data-act="more">${failed === pick ? T.again : N.openMore(Math.min(left, left <= batch() + 2 ? left : batch()))}</button>` : ""}${opened(pick) ? `<button type="button" class="btn" data-act="close">${N.close}</button>` : ""}<button type="button" class="btn" data-act="detail" aria-expanded="${G.open}">${G.open ? T.less : N.detail}</button></div>
         ${G.open ? `${group(N.from, into)}${group(N.to, out)}${l === 3 && x[0] ? `<p class="soft">${N.small(x[0], money(x[1]))}</p>` : ""}${(l === 1 || l === 2) && x[x.length - 1] >= 1 ? `<p class="soft">${N.left[l](money(x[x.length - 1]))}</p>` : ""}
           ${l === 1 && x[0] !== seat ? `<p><a class="btn" href="#s/${x[0]}">${N.open(esc(seatOf(x[0])?.[1] ?? ""))}</a></p>` : ""}${l === 4 && n[3] && page !== `p/${pick.slice(2)}` ? `<p><a class="btn" href="#p/${pick.slice(2)}">${N.links}</a></p>` : ""}` : ""}`;
@@ -324,7 +334,7 @@ function mountNet(el, net, page, first) {
     else if (act === "reset") again();
     else if (act === "more") open(G.pick);
     else if (act === "close") close(G.pick);
-    else if (act === "whys") { const n = sheet.querySelectorAll(".why li").length; G.whys = true; show(); sheet.querySelectorAll(".why li a")[n]?.focus({ preventScroll: true }); }
+    else if (act === "whys") { const n = sheet.querySelectorAll(".why li a").length; G.whys = true; show(); sheet.querySelectorAll(".why li a")[n]?.focus({ preventScroll: true }); }
     else if (act === "detail") { G.open = !G.open; if (G.open) near(G.pick).then(() => el.isConnected && show(), () => {}); show(); sheet.querySelector('[data-act="detail"]').focus({ preventScroll: true }); }
     else if (row) { const x = KNOWN.e.get(row), i = otherEnd(x, G.pick), go = () => { G.pick = row; G.open = false; draw(true); show(); sheet.scrollTop = 0; }; if (G.nodes.has(i)) go(); else open(G.pick, i).then(() => G.nodes.has(i) && go()); }
     else if (line) choose(line.dataset.line);

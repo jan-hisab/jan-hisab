@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import graph, people, redact, resolve, standout
+from . import graph, people, reasons, redact, resolve, standout
 from .db import ROOT
 from .graph import NAMED, slug
 from .ingest.esakshi import SOURCE
@@ -225,6 +225,10 @@ def build(raw: Path, out: Path, today: date | None = None, silent=()) -> dict:
             by_seat.setdefault(s, []).append(q)
     known = pay[pay.amount > 0]
     net = graph.Graph(w, known, mps, qs, silent, maybe).rows()
+    why = reasons.signs(net.pay, r["works"].set_index("id")) if r["works"] is not None else {}
+    for i, n in net.nodes.items():
+        if len(n) > 5:
+            n.append(why.get(i))
     paid, works = known.groupby("constituency_id").amount.sum(), known.groupby("constituency_id").work_id.nunique()
     received = known.groupby(["entity", "constituency_id"]).amount.sum()
     received = {e: sorted(((s, round(a)) for s, a in g.droplevel(0).items()), key=lambda x: -x[1]) for e, g in received.groupby(level=0)}

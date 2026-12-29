@@ -7,7 +7,7 @@ goes further.
 
 A part of the network is {"n": {id: circle}, "e": [line...], "w": [reasons], "q": {id: question}}:
 
-  circle  [name, amount, links, where its links are, more]; an office or a payee with a question also has [..., level, amount worth asking about, asks]
+  circle  [name, amount, links, where its links are, more]; an office or a payee with a question also has [..., level, amount worth asking about, asks, signs (reasons.py)]
           amount: set aside for an MP, approved by a district, paid by an office, paid to a name
           links: how many circles it is tied to. Where: the file that has every one of them, or 0 when there are no others
           more: MP [seat, not used yet]; district [approved but not paid]; office [names paid under Rs 1 lakh, their sum];

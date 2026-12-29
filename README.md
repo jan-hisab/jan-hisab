@@ -97,6 +97,7 @@ Use `--lakhs` when a file reports amounts in lakhs (common in MPLADS reports).
 Data: `python -m janhisab india` downloads every state (about an hour, one request at a time; run it again to go on after a stop) and writes
 `site/data/india/`. `--raw FOLDER` reads tables already saved. The scheduled job does this once a day and keeps the result between runs.
 
+Why an office or a payee has its colour is worked out by `janhisab/reasons.py`: each is compared on a few signs with others like it in its state, and only what is far from them is shown.
 The network is written by `janhisab/graph.py`, which also explains the files: a district's file (`near/`) has every link of its offices, a seat's file those of its
 MPs, a payee's file those of the payee. Payees paid less than ₹1 lakh in all are counted but not named.
 
